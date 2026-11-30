@@ -23,10 +23,12 @@
 `g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0`, empty-password key, funded
 100 GNOT). All 10 `addpkg` transactions landed with `success:true`
 (heights 1521792–1521801, consecutive; full table in § Deployment log).
-Balance before: **100000000ugnot**; balance after: **98470100ugnot**
+Balance before: **100000000ugnot**; balance after deploy: **98470100ugnot**
 (spent 1,529,900ugnot total ≈ 372,964 gas fees + ≈ 1,156,936
 deposits/charges; per-package deposit figures were not printed by the
-simulations — only the total is known).
+simulations — only the total is known). **After the RT-01 + RT-02
+re-submission (30 Nov 2026, § Re-submission): 98270100ugnot** (spent a
+further 200,000ugnot).
 
 **But the game is NOT live yet.** Onyx runs `code_submission_policy=inert`
 (active at genesis; proven from `misc/deployments/onyx.gno.land/README.md`
@@ -306,6 +308,27 @@ simulated 10/10 OK; per-package gas used: types 10,321,906; rules
 quests 49,325,312; world 52,561,824 (total ≈ 372,954,582). Earlier dry
 run #3 failed at players with "out of gas" at GAS_WANTED=30000000 —
 that is what motivated the raise to 80,000,000.
+
+### Re-submission — RT-01 + RT-02 fixes (30 Nov 2026, commit `5a8996d`)
+
+Luna red-team fixes (`docs/REDTEAM_LUNA.md`): RT-01 name uniqueness in
+`players.CreateCharacter`, RT-02 `craftsmans-proof` requirement text in
+`rules`. Only the two changed packages were re-submitted (both parked;
+`types` is live and `quests` code unchanged, so neither was touched).
+Simulated first (`-simulate only`, both OK), then broadcast with the
+same flags as `deploy.sh` (GAS_WANTED=80000000, GAS_FEE=100000ugnot),
+`KEY=realmcraft7`, empty password via `-insecure-password-stdin`.
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| rules | `U7RtDOdUW/ic5E3ipg/rQBKj5zJTPs+BFlJBkgn7klg=` | 1522528 | 26,728,710 | PARKED (inert) |
+| players | `MTXnnbjFYea1LnkZNAcZuELf2qxWzfZ5B77RG3IlML0=` | 1522534 | 41,294,843 | PARKED (inert) |
+
+Both txs `success:true`, verified individually via `/tx?hash=`. Balance
+98,470,100 → 98,270,100ugnot (spent 200,000ugnot ≈ 68,024 fees +
+≈ 131,976 deposits/charges). Still 9/9 parked at height 1,522,536 —
+the re-submissions replaced the parked entries (same paths, new
+content); gpao enablement still pending.
 
 ### Re-check activation (do this before claiming anything live)
 

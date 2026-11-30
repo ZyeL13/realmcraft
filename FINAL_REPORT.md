@@ -210,6 +210,26 @@ log; raw log `/root/realmcraft/.deploy-real.log`.
   (its only import, types, is live), then the rest level by level,
   ~30–60 min total. Not yet observed (still 9/9 parked at height
   1,522,031).
+- **Luna red-team fixes re-submitted (RT-01 + RT-02, commit `5a8996d`).**
+  Luna's red team (`docs/REDTEAM_LUNA.md`, 9 calls, $0.013) found 0
+  Critical/High/Medium and 2 Low, both gnodev-proven. RT-01: display
+  names were not unique — `CreateCharacter` now rejects a name already
+  taken by another address (case-insensitive fold; regression test
+  `TestDuplicateDisplayNameRejected`). RT-02: the `craftsmans-proof`
+  Requirement text ("Own an artifact you crafted yourself") disagreed
+  with the check (`PlayerHasCrafted`, ever-crafted) and the quest Desc;
+  the text was aligned to the check ("Forge any artifact with your own
+  hands") and the frontend table updated to match (regression test
+  `TestCraftsmansProofAfterTransferAway` documents the ever-crafted
+  semantics). Verified: fmt/lint clean, **101/101 tests** (99 + 2 new),
+  gnodev smoke 96/0/0. Only the two changed packages were re-submitted
+  (both were parked, neither live): rules tx
+  `U7RtDOdUW/ic5E3ipg/rQBKj5zJTPs+BFlJBkgn7klg=` (height 1522528, gas
+  26,728,710) and players tx
+  `MTXnnbjFYea1LnkZNAcZuELf2qxWzfZ5B77RG3IlML0=` (height 1522534, gas
+  41,294,843), both `success:true` (verified via `/tx?hash=`). Balance
+  98,470,100 → 98,270,100ugnot (spent 200,000). Still 9/9 parked at
+  height 1,522,536 (the re-submissions replaced the parked entries).
 - **Earlier blockers, all resolved:** SSH auth from this VM to the VPS
   (root cause: ssh looks in `/root/.ssh/`, key at
   `/home/hatch/.ssh/id_ed25519` — pass `-i` + proxy wrapper); the
