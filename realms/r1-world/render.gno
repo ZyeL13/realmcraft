@@ -29,7 +29,8 @@ var materialIDs = []string{
 // "player/<addr>/inventory", ".../techniques", ".../cultivation";
 // "world" / "world/locations" — locations; "world/quests" — quests;
 // "artifacts" — artifact totals; "sects" — sect list;
-// "leaderboard" — top 10 cultivators; anything else — unknown path.
+// "leaderboard" — top 10 cultivators; "leaderboard/<offset>" — the page
+// of 10 starting at that offset, with the total; anything else — unknown path.
 func Render(path string) string {
 	switch path {
 	case "":
@@ -67,7 +68,19 @@ func Render(path string) string {
 			}
 		}
 	}
-	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, `world/locations`, `world/quests`, `artifacts`, `sects`, or `leaderboard`.\n"
+	if len(parts) == 2 && parts[0] == "leaderboard" {
+		off, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || off < 0 {
+			return unknownPath(path)
+		}
+		return renderLeaderboardPage(off)
+	}
+	return unknownPath(path)
+}
+
+// unknownPath is the shared "no such route" page.
+func unknownPath(path string) string {
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, `world/locations`, `world/quests`, `artifacts`, `sects`, `leaderboard`, or `leaderboard/<offset>`.\n"
 }
 
 func renderHome() string {
@@ -330,7 +343,15 @@ func renderSects() string {
 }
 
 func renderLeaderboard() string {
-	top, total := players.TopPlayers(0, 10)
+	return renderLeaderboardPage(0)
+}
+
+// renderLeaderboardPage returns one page of the XP leaderboard:
+// TopPlayers(offset, 10) plus the total, so callers can page through
+// it. Ranks are absolute (offset + position). An offset past the end
+// returns an empty page and the total, not an error.
+func renderLeaderboardPage(offset int64) string {
+	top, total := players.TopPlayers(offset, 10)
 	var b strings.Builder
 	b.WriteString("# Leaderboard — Top Cultivators\n\n")
 	b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
@@ -339,11 +360,18 @@ func renderLeaderboard() string {
 		return b.String()
 	}
 	for i, p := range top {
-		b.WriteString(strconv.Itoa(i+1) + ". **" + p.Name + "** — " +
+		b.WriteString(strconv.Itoa(int(offset)+i+1) + ". **" + p.Name + "** — " +
 			p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
 	}
-	if total > 10 {
-		b.WriteString("\nNext page: `TopPlayers(10, 10)` on `gno.land/r/realmcraft/players`.\n")
+	if offset > 0 {
+		prev := offset - 10
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("\nPrevious page: `leaderboard/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(top)) < total {
+		b.WriteString("\nNext page: `leaderboard/" + strconv.FormatInt(offset+10, 10) + "`.\n")
 	}
 	return b.String()
 }

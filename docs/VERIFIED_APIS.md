@@ -24,6 +24,9 @@ Binaries: `~/workspace/realmcraft/.toolchain/{gno,gnokey}` (also
   Verified by probe: `/tmp/gnoexp` (beta calls alpha.Inc via cross(cur)),
   `gno test` green, 30 Nov 2026.
 - `init(cur realm)` — realm init takes the realm value (foo20 pattern).
+  RealmCraft itself uses plain `func init()` in all seven realms to
+  allocate state maps; both forms are valid Gno, and the plain form is
+  what the codebase actually does (see CONTRACTS.md §0).
 - `Render(path string) string` is a plain (non-crossing) function returning
   markdown. Source: foo20 `Render`, gnoblog `Render`.
 
@@ -66,6 +69,11 @@ Binaries: `~/workspace/realmcraft/.toolchain/{gno,gnokey}` (also
   `BankerTypeOriginSend`, `BankerTypeRealmSend`, `BankerTypeRealmIssue`;
   methods `GetCoins`, `GetCoin`, `SendCoins`, `TotalCoin`, `IssueCoin`,
   `RemoveCoin`. Source: `gno-src/gnovm/stdlibs/chain/banker/banker.gno`.
+  Two traps for any future economy work (same file): `NewBanker` panics
+  if passed `BankerTypeReadonly` (use `NewReadonlyBanker` for that type),
+  and a `BankerTypeOriginSend` banker panics unless instantiated by the
+  origin package (`rlm.Previous().IsUserCall()` must hold). Bankers panic
+  on errors instead of returning them.
 - RealmCraft gameplay uses NO GNOT payments (all actions are free apart
   from gas), so no banker is minted anywhere. This is a deliberate scope
   decision, documented in ARCHITECTURE.md.
@@ -84,12 +92,14 @@ Binaries: `~/workspace/realmcraft/.toolchain/{gno,gnokey}` (also
   (type-assert to `string`). It does NOT catch panics from non-crossing
   calls made directly. Source: interrealm doc §panic()/revive().
   Verified by probe (`/tmp/gnoexp` unauthorized-caller abort test).
+  Note: the interrealm doc says `revive(fn)` "will be available for
+  non-testing code" in the future — in v1.8.0 it is a testing construct;
+  RealmCraft uses it only in `*_test.gno`.
 - **State persists across test functions in one `gno test` run**
   (package-level vars are not reset). Proven 30 Nov 2026 (player count
   carried between tests). Tests must assert relative changes.
 - `gno fmt ./...`, `gno lint ./...`, `gno test ./...` all exist in v1.8.0
-  (`gno --help`). `gno mod init <pkgpath>` writes `gnomod.toml`
-  (`module = ...`, `gno = "0.9"`).
+  (`gno --help` — verified 30 Nov 2026; `gno mod init` is covered in §10).
 
 ## 6. Workspaces and imports
 
@@ -107,20 +117,26 @@ Binaries: `~/workspace/realmcraft/.toolchain/{gno,gnokey}` (also
   stdlib (`testing`, `strings`, `strconv`, `chain`, `chain/runtime`) plus
   its own packages. This is a deliberate dependency decision.
 
-## 7. Networks (docs.gno.land, 30 Nov 2026)
+## 7. Networks (docs.gno.land, re-checked 30 Nov 2026)
 
 - Current testnet: **Onyx**, chain-id **`onyx-1`**,
   RPC `https://rpc.onyx.testnets.gno.land:443`,
   `https://rpc.latest.testnets.gno.land:443` (alias to current testnet),
-  web `https://latest.testnets.gno.land`, faucet `https://faucet.gno.land`.
+  faucet `https://faucet.gno.land` (Onyx has a faucet and open transfers).
   Mainnet: `gnoland-1`, `https://rpc.gno.land:443` (no faucet).
-  Source: https://docs.gno.land/resources/gnoland-networks/,
-  https://docs.gno.land/builders/getting-started/ (network table).
+  Source: https://docs.gno.land/resources/gnoland-networks/ (page crawled
+  30 Nov 2026 08:52 UTC — table still lists Onyx/Test17 as current,
+  Pearl retired, Staging down since 2026-07-10).
+  NOT confirmed on that page: a `https://latest.testnets.gno.land` web
+  host (the page lists only the RPC alias). `scripts/deploy.sh` prints
+  `https://latest.testnets.gno.land/r/realmcraft/world` as its verify URL;
+  treat that host as unverified until a live check confirms it.
 - Deploy: `gnokey maketx addpkg -pkgpath <path> -pkgdir <dir>
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit <amount>
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>`.
   Call: `gnokey maketx call -pkgpath <path> -func <Fn> -args ... <key>`.
-  Verified from `gnokey maketx addpkg --help` / `call --help` (v1.8.0).
+  Verified from `gnokey maketx addpkg --help` / `call --help` (v1.8.0)
+  — see §10 for the full flag list.
 - Storage deposit: `addpkg` takes `-max-deposit`; the chain's default
   applies when none is declared. The exact deposit for our package sizes
   must be read from simulation output at deploy time, not pre-computed here.
@@ -136,3 +152,59 @@ Binaries: `~/workspace/realmcraft/.toolchain/{gno,gnokey}` (also
 - Map iteration, slices, structs, methods all work as in Go; panics abort
   the transaction (state reverts), which is why failure-with-cost mechanics
   return values instead of panicking (see CONTRACTS.md §0).
+
+## 9. `gnodev local` flags (used by `scripts/smoke-gnodev.sh`)
+
+Verified from `gnodev local --help` (v1.8.0, 30 Nov 2026). The smoke
+script starts the dev chain as:
+
+```sh
+gnodev local -home <keybase> -node-rpc-listener 127.0.0.1:26657 \
+  -web-listener 127.0.0.1:8888 -no-examples -no-watch -empty-blocks \
+  <10 package dirs, dependency order>
+```
+
+- `-home <dir>` — key home (the smoke script's scratch gnokey keybase).
+- `-node-rpc-listener 127.0.0.1:26657` / `-web-listener 127.0.0.1:8888`
+  — RPC and gnoweb listeners (defaults are the same addresses).
+- `-no-examples` — skip loading `$GNOROOT/examples` entirely.
+- `-no-watch` — do not watch for file changes.
+- `-empty-blocks` (bool, default false) — create empty blocks (~1s
+  interval, `-empty-blocks-interval 1`). REQUIRED for RealmCraft: gnodev
+  defaults to `CreateEmptyBlocks=false`, so without it the height only
+  advances when a tx lands and every cooldown wait hangs forever.
+- Positional `[package_dir...]` — the workspace packages to eager-load at
+  startup; gnodev auto-deploys them (no `addpkg` step exists for gnodev).
+  By default the workspace containing the current directory is loaded.
+- `-chain-id dev` (default `dev`) — the smoke chain id; `-deploy-key`
+  (default `g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5`) is gnodev's
+  built-in devtest deployer. Every key in the gnodev keybase is
+  pre-funded, so no faucet is needed locally.
+- `gnodev local -h` is the same help; `gnodev` with no subcommand also
+  starts local mode. `gnodev staging` exists but is not used here.
+
+## 10. `gnokey maketx` / `query` flags (used by `scripts/deploy.sh` and `docs/DEMO.md`)
+
+Verified from `gnokey maketx addpkg --help`, `gnokey maketx call --help`,
+`gnokey query --help` (v1.8.0, 30 Nov 2026). `scripts/deploy.sh` defaults:
+`-gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot
+-simulate test -chainid onyx-1 -remote
+https://rpc.onyx.testnets.gno.land:443` (all overridable by env).
+
+- `maketx addpkg`: `-pkgpath` (required), `-pkgdir` (required),
+  `-max-deposit`, `-gas-fee`, `-gas-wanted`, `-simulate test|skip|only`
+  (default `test`: simulate, then broadcast if the simulation succeeds;
+  `only` = dry run, no broadcast — `deploy.sh` sets this when `DRY_RUN=1`),
+  `-chainid` (default `dev`), `-remote` (default `127.0.0.1:26657`),
+  `-send`, `-broadcast` (default `true`), `-memo`, `-quiet`, `-home`.
+- `maketx call`: same flags plus `-func` (required) and repeatable
+  `-args` (one flag per argument). `deploy.sh` does not call; the smoke
+  script and DEMO.md use `call` with `-gas-fee 100000ugnot -gas-wanted
+  20000000` (smoke, local dev chain) and `-gas-fee 5000ugnot -gas-wanted
+  5000000` (DEMO.md, Onyx) respectively.
+- `gnokey query <path>`: `-remote`, `-data`, `-height`, `-prove`.
+  `deploy.sh` uses `query bank/balances/<addr>` (balance check) and
+  `gnokey query auth --remote <rpc> <address>` is the DEMO.md funded-key
+  check. `gnokey list` / `gnokey add <name>` manage keys.
+- `gno mod init <module-path>` writes `gnomod.toml`
+  (`module = ...`, `gno = "0.9"`) — verified via `gno mod init --help`.

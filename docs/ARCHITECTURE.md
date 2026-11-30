@@ -85,7 +85,7 @@ One owner per fact; everyone else reads through that owner's functions.
 | Harvest ledger (last harvest height per location) | `players` (`lastHarvest` map) | world (`GetLastHarvest`) |
 | Last cultivate height | `cultivation` | cultivation only |
 | Artifacts | `artifacts` (`artifacts` map, `nextID` from 1) | world, crafting, quests (`ListByOwner`, `GetArtifact`, `PlayerHasCrafted`) |
-| Learned techniques (level per technique) | `techniques` (`learned` map) | world, sects (`LearnedList`, `GetLevel`) |
+| Learned techniques (level per technique) | `techniques` (`learned` map) | world, sects, quests (`LearnedList`, `GetLevel`; quests sums levels for guardian combat power) |
 | Sects + members + achievements | `sects` (`sects`, `members` maps, `nextSectID` from 1) | world, quests (`ListSects`, `GetSect`, `GetMember`) |
 | Craft counts | `crafting` (`craftCounts`, `totalCrafted`) | crafting only (+ world home via artifacts total) |
 | Quest completions | `quests` (`completed` map) | world (`CompletedList`, `IsCompleted`) |

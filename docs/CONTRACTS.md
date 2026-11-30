@@ -36,7 +36,10 @@ this file first and notify the coordinator.
   the gno repo examples, not in this workspace. Use plain `t.Errorf`,
   literal test addresses, and charset validation (see rules.ValidateName).
 - Return VALUE copies from getters, never pointers/maps aliasing realm state.
-- `init(cur realm)` signature if an init is needed; omit otherwise.
+- `init()` is the plain package init used by all seven realms to allocate
+  their state maps (e.g. `func init() { players = make(...) }`).
+  `init(cur realm)` is the alternative realm-init form (see foo20) — it is
+  valid Gno but RealmCraft does not use it anywhere.
 - `Render(path string) string` is a plain function returning markdown.
 
 ## 1. Realm paths (module names in each gnomod.toml, gno = "0.9")
@@ -162,26 +165,39 @@ type GuardianRecord struct {
 - `HarvestCooldownBlocks int64 = 10`
 - `CultivateCooldownBlocks int64 = 5`; `CultivateXP int64 = 8`; `CultivateSpirit int64 = 5`
 - `StarterMaterials() [2]MaterialReq` — spirit_herb x2, iron_ore x1.
-- `Locations() []Location` — 6 locations:
-  forgotten-mountain (spirit_herb x1, Mortal, "Cold winds..."), azure-river
-  (spirit_herb x2, Mortal), ashen-ruins (iron_ore x2, Body Tempering),
-  spirit-forest (beast_core x1, Qi Gathering), sect-library (moon_petal x1,
-  Foundation), celestial-trial (ancient_shard x1, Golden Core).
-  Material IDs: spirit_herb, iron_ore, spirit_stone, beast_core, moon_petal,
-  ancient_shard. (spirit_stone comes from quest 2 reward + crafting? No:
-  spirit_stone must be obtainable — add ashen-ruins also grants spirit_stone?
-  Keep: ashen-ruins grants iron_ore x2 AND spirit_stone x1? A location grants
-  ONE material type; add spirit_stone to celestial-trial? No — breakthrough
-  stage 3 needs spirit_stone BEFORE Golden Core. Fix: sect-library grants
-  spirit_stone x1 (MinStage Foundation is too late). FINAL: ashen-ruins
-  (iron_ore x2, Body Tempering); spirit-forest (beast_core x1, Qi Gathering);
-  sect-library (moon_petal x1, Qi Gathering); celestial-trial (ancient_shard
-  x1, Golden Core); add 7th location? No — make azure-river grant
-  spirit_herb x2 and forgotten-mountain grant spirit_stone x1 at Body
-  Tempering. FINAL locations: forgotten-mountain: spirit_stone x1, Body
-  Tempering. azure-river: spirit_herb x2, Mortal. ashen-ruins: iron_ore x2,
-  Body Tempering. spirit-forest: beast_core x1, Qi Gathering. sect-library:
-  moon_petal x1, Qi Gathering. celestial-trial: ancient_shard x1, Golden Core.
+- `Locations() []Location` — 6 locations (verified against rules.gno):
+  forgotten-mountain (spirit_stone x1, Body Tempering, "A cold, silent
+  peak where spirit stones surface after storms."), azure-river
+  (spirit_herb x2, Mortal, "Mist curls over blue water. Spirit herbs grow
+  thick on the banks."), ashen-ruins (iron_ore x2, Body Tempering, "The
+  burnt husk of an old sect. Iron ore glints in the rubble."),
+  spirit-forest (beast_core x1, Qi Gathering, "Ancient trees hum with qi.
+  Beast cores can be taken from fallen beasts."), sect-library
+  (moon_petal x1, Qi Gathering, "Dusty shelves of forgotten manuals. Moon
+  petals bloom between the pages."), celestial-trial (ancient_shard x1,
+  Golden Core, "Floating stones above a sea of clouds. Ancient shards rain
+  from the sky."). Material IDs: spirit_herb, iron_ore, spirit_stone,
+  beast_core, moon_petal, ancient_shard. Note spirit_stone is harvestable
+  at forgotten-mountain from Body Tempering — one stage BEFORE it is first
+  needed (stage 2→3 breakthrough, Qi Gathering) — so the material is
+  reachable in time.
+- `GetLocation(id string) (types.Location, bool)`,
+  `GetRecipe(id string) (types.Recipe, bool)`,
+  `GetTechnique(id string) (types.Technique, bool)`,
+  `GetQuest(id string) (types.QuestDef, bool)` — single-entry lookups over
+  the tables above.
+- `IsMaterial(id string) bool` — true for the six material IDs above;
+  used by players.AddMaterial / ConsumeMaterialFor to reject unknown IDs.
+- `MaterialName(id string) string` — display names ("Spirit Herb",
+  "Iron Ore", "Spirit Stone", "Beast Core", "Moon Petal", "Ancient Shard";
+  unknown IDs pass through unchanged).
+- `ValidateMotto(m string) bool` — at most 80 chars, same charset as
+  names plus basic punctuation `.,!?'"`. `MaxMottoLen = 80`.
+- `SanitizeRender(s string) string` — strips markdown-breaking characters
+  (backticks → `'`, newlines/CR → space) and truncates to 80 runes before
+  a caller-controlled string is interpolated into Render output (audit
+  F-09, Phase 2).
+- `MaxNameLen = 24`, `MinNameLen = 2`.
 - `Recipes() []Recipe` — 3 recipes:
   ember-blade: 3x iron_ore -> "Ember Blade" Weapon Rare Power 25. Mats:
   iron_ore x3. MaterialOrigin "Ashen Ruins".
@@ -216,13 +232,11 @@ type GuardianRecord struct {
   (Craftsman's Proof: own an artifact with CraftedBy == you; rewards 200 XP,
   50 spirit, rep +15); sect-oath (Sect Oath: SectID != 0; rewards 80 XP,
   10 spirit, rep +5; also records a sect achievement via sects realm).
-- `MaterialName(id string) string` — display names.
-- `MaxNameLen = 24`, `MinNameLen = 2`.
 
 ## 4. Players realm (r2-players) — package `players`
 
 State: `players map[address]Player`, `materials map[address]map[string]int64`,
-`lastHarvest map[address]map[string]int64`, `totalPlayers int64`,
+`lastHarvest map[address]map[string]int64`, `total int64`,
 `order []address` (creation order, appended in CreateCharacter — map
 iteration order is not deterministic, so ListPlayers reads this slice).
 Crossing (user-facing, require `cur.Previous().IsUserCall()`):
@@ -263,15 +277,17 @@ Crossing (interrealm mutators — verify `cur.Previous().PkgPath()` exactly):
 - `RestoreHP(cur realm, addr address, amt int64)` — caller {quests};
   restores HP by amt, capped at MaxHP (victory renewal).
 - `ConsumeMaterialFor(cur realm, from address, matID string, amt int64)` —
-  caller {quests}; removes one material, sufficient balance or panic.
+  caller {quests}; removes one material, sufficient balance or panic;
+  matID must be a known material (rules.IsMaterial) or panic.
   This is the quests realm's own narrow mutator — `ConsumeMaterial`
   stays cultivation-only and its allow-list is NOT widened.
 Reads (plain functions): `HasPlayer(addr) bool`, `GetPlayer(addr) types.Player`
 (panic "player not found" if missing), `GetMaterial(addr, matID) int64`,
 `GetLastHarvest(addr, locID) int64`, `TotalPlayers() int64`,
 `ListPlayers(offset, limit int64) ([]types.Player, int64)` — all players
-in creation order (CreatedHeight, then address as tiebreak via the `order`
-slice), paginated, plus the total count.
+in creation (insertion) order via the `order` slice (appended in
+CreateCharacter; map iteration order is not deterministic), paginated,
+plus the total count.
 `TopPlayers(offset, limit int64) ([]types.Player, int64)` — top players by
 XP desc, then CreatedHeight asc, then address asc (fully deterministic),
 paginated, plus the total count.
@@ -281,8 +297,9 @@ returns an empty slice + the total (not an error). Returns are value copies.
 Trust note: interrealm mutators trust the calling realm to pass the true user
 address (it received it via its own `cur.Previous()`); the path check is the
 enforcement point. Document this in the realm file header.
-Render: `""` realm home; `"player/<addr>"` profile; `"leaderboard"` top 10;
-unknown path -> `"404\n"`-style message (return `"# Unknown path\n..."`).
+Render: `""` realm home; `"player/<addr>"` profile (incl. a `- Materials:`
+line listing held materials); `"leaderboard"` top 10;
+unknown path -> `"# The mists shift...\n\nUnknown path ..."` message.
 
 ## 5. Cultivation realm (r3-cultivation) — package `cultivation`
 
@@ -436,7 +453,8 @@ Reads: `GetSect(id int64) (types.Sect, bool)`, `ListSects() []types.Sect`,
 limit clamped to 50; offset beyond end returns empty + total),
 `GetMember(sectID int64, addr address) (types.Member, bool)`,
 `MemberSect(addr address) int64` (0 if none — read from players.GetPlayer),
-`GetSectReputation(id int64) int64`.
+`GetSectReputation(id int64) int64` (panics "sect not found" if the sect
+does not exist).
 Render: `""` sect list; `"sects/<id>"` detail incl. members + achievements.
 
 ## 9. Crafting realm (r7-crafting) — package `crafting`
@@ -449,8 +467,9 @@ Crossing:
   r.Mats[0], r.Mats[1], r.Mats[2]); id := artifacts.MintArtifact(cross(cur),
   me, r.ResultName, r.ResultRarity, r.ResultCategory, r.ResultPower,
   r.ResultDefense, r.ResultSpirit, types.RealmCrafting, me,
-  "Forged from <mats> by <name>", r.MaterialOrigin); craftCounts[me]++,
-  totalCrafted++; return id. History string format:
+  "Forged by <playerName> from <mats> at <origin>", r.MaterialOrigin);
+  craftCounts[me]++, totalCrafted++; return id. History string format
+  (built by the pure helper `BuildCraftHistory(playerName, r)`):
   `"Forged by <playerName> from 3x iron_ore at Ashen Ruins"` — build from
   recipe mats + MaterialOrigin + player name.
 Reads: `GetRecipe(id string) (types.Recipe, bool)`, `ListRecipes() []types.Recipe`,
@@ -563,24 +582,25 @@ world -> players, cultivation, artifacts, techniques, sects, quests, types, rule
 Interrealm integrations (real, tested): (1) crafting -> artifacts.MintArtifact
 + players.ConsumeMaterials; (2) sects -> techniques.GrantTechnique;
 (3) quests -> sects.RecordAchievement; (4) world -> players.AddMaterial/
-RecordHarvest; (5) cultivation -> players.SetStage/GrantXP/SpendXP.
+RecordHarvest; (5) cultivation -> players.SetStage/GrantXP/SpendXP/SpendSpirit/
+ConsumeMaterial/RecordBreakthrough.
 (6) quests -> players.SpendSpirit/ConsumeMaterialFor/DamageHP/RestoreHP
 + artifacts.ListByOwner + techniques.LearnedList (Ashen Guardian combat).
 
 ## 13. Test conventions (every realm)
 
 - File `<realm>_test.gno`, package = realm package, `import "testing"`.
-- Test addresses: literal `address("g1alice...")` — use these fixed values:
-  alice = `g1alice00000000000000000000000000000000000000` — INVALID: must be
-  valid bech32. Use REAL bech32 addresses derived from the probe: any
-  `g1...` 39-char string the VM accepts? The probe used
-  `g1testuser0000000000000000000000000000000000` (42 chars) and it worked.
-  Convention: alice = `g1alice0000000000000000000000000000000000`,
-  bob = `g1bob000000000000000000000000000000000000`,
-  carol = `g1carol0000000000000000000000000000000000`,
-  dave = `g1dave00000000000000000000000000000000000`.
-  (Probe-proven format: `g1` + name + zeros. Verify in your first test run;
-  if the VM rejects one, adjust and note it here.)
+- Test addresses: literal `address("g1...")` — use these fixed values
+  (all 42 chars, `g1` + name + zeros — verified against the test files;
+  an earlier draft of this contract listed 41-char versions, one zero
+  short each, which do NOT match the code):
+  alice = `g1alice00000000000000000000000000000000000`,
+  bob = `g1bob0000000000000000000000000000000000000`,
+  carol = `g1carol00000000000000000000000000000000000`,
+  dave = `g1dave000000000000000000000000000000000000`.
+  (Probe-proven format: `g1` + name + zeros to 42 chars total. Other
+  test files use the same shape with different names, e.g.
+  `g1artpg1...`, `g1cultb...`, `g1ash...`.)
 - Helper in each test file: `func asUser(cur realm, addr address)` — no;
   just call `testing.SetOriginCaller(addr)` before each user call.
 - Every test function takes `(cur realm, t *testing.T)`.

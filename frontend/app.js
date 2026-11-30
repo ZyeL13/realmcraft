@@ -12,20 +12,42 @@
 //   world  /player/<addr>              dashboard (stage/XP/spirit/sect/quests count)
 //   world  /player/<addr>/inventory    materials + artifacts + provenance
 //   world  /player/<addr>/techniques   learned techniques + library (sect-bound flags)
-//   quests /player/<addr>              per-quest [x]/[ ] completion
-//   world  /leaderboard                top 10 by XP (fixed — no paging param exists)
+//   quests /player/<addr>              per-quest [x]/[ ] completion + Ashen Guardian
+//                                        record (attempts/victories/defeats/last
+//                                        outcome/best power/win chance)
+//   world  /leaderboard                top 10 by XP (page 1)
+//   world  /leaderboard/<offset>       leaderboard page at that offset (10 per
+//                                        page), with the total — Next/Prev page
+//                                        through real pages (Phase-3 route)
 //   world  ""                          home: total characters registered
 //
-// Phase-2 status (checked 30 Nov 2026 against realms/ + docs/CONTRACTS.md):
-//   - No FightGuardian function exists in realms/r8-quests/quests.gno.
-//     The guardian encounter is the ashen-guardian quest (CompleteQuest).
-//     The Guardian panel says so and shows the real quest command.
-//   - No paged leaderboard: renderLeaderboard() always returns
-//     TopPlayers(10); "leaderboard/<n>" is an unknown path. Next stays
-//     disabled with the reason shown; see frontend/README.md.
-//   - No per-sect technique registry: sect-bound techniques are fixed to
-//     SectID 1 in the technique table. The Techniques panel shows which
-//     sect-bound arts the loaded player's sect unlocks, from live Render.
+// Phase-3 status (checked 30 Nov 2026 against realms/ + docs/CONTRACTS.md):
+//   - FightGuardian EXISTS in realms/r8-quests/quests.gno:
+//     FightGuardian() (bool, string) on the quests realm — no args besides
+//     the implicit caller. Per attempt: 30 spirit + 1 spirit_herb, 15-block
+//     cooldown, defeat -20 HP (floor 1), victory restores HP to full and
+//     grants the ashen-guardian quest reward once. CompleteQuest
+//     ashen-guardian is NOT a second claim path: it panics unless the
+//     guardian is already defeated. The Guardian panel reads the live
+//     record from quests Render player/<addr> and shows the real
+//     FightGuardian command.
+//   - Paged leaderboard EXISTS: world Render "leaderboard/<offset>" returns
+//     TopPlayers(offset, 10) plus the total. loadLeaderboard() pages
+//     through it; Next/Prev enable exactly when more pages exist.
+//   - Per-sect technique registry EXISTS: techniques.sectTechniques is
+//     sect ID -> set of technique IDs, written only by
+//     RegisterSectTechnique / RevokeSectTechnique (sects realm, leader
+//     only). Technique.SectID is legacy/unused (always 0); a sect-bound
+//     art (OriginRealm == RealmSects) is learnable only in a sect where
+//     it is registered, and learned levels are kept on leaving a sect.
+//     Render does NOT say which sects registered a given art — the
+//     library line reads "sect-bound (registered per sect)" with no sect
+//     number — so the Techniques panel reports that honestly instead of
+//     claiming an unlock.
+//   - Wire-format note (verified live 30 Nov 2026 against local gnodev):
+//     local gnodev puts Render markdown in ResponseBase.Data, not in
+//     Value (Onyx puts it in Value). qrender() reads Value first, then
+//     Data, so the page works against both.
 //
 // Pure parsers are exported under module.exports when loaded in Node so
 // they can be unit-tested against real Render markdown fixtures
@@ -65,14 +87,14 @@
   // gnokey command templates; {CHAIN} and {REMOTE} are replaced from the
   // live endpoint selection (see refreshCommands).
   var CMD_TEMPLATES = {
-    create: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/players --func CreateCharacter --args "YourName" --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    harvest: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    cultivate: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Cultivate --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    breakthrough: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Breakthrough --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    craft: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    quest: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    sect: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func CreateSect --args "Azure Sect" --args "The river remembers." --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    guardian: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest --args ashen-guardian --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id {CHAIN} --remote {REMOTE} ' + KEY_NAME
+    create: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/players --func CreateCharacter --args "YourName" --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    harvest: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    cultivate: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Cultivate --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    breakthrough: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Breakthrough --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    craft: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    quest: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    sect: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func CreateSect --args "Azure Sect" --args "The river remembers." --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    guardian: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func FightGuardian --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME
   };
 
   var state = {
@@ -190,11 +212,16 @@
         var lm = line.match(/^- \*\*(.+?)\*\* — level (\d+)\/(\d+)$/);
         if (lm) out.learned.push({ name: lm[1], level: parseInt(lm[2], 10), max: parseInt(lm[3], 10) });
       } else if (section === "library") {
-        var bm = line.match(/^- \*\*(.+?)\*\* \(`(.+?)`\) — requires (.+?), (\d+) spirit, max level (\d+)(, requires (.+?))?(, sect-bound \(sect #(\d+)\))?$/);
+        // Render emits sect-bound arts as ", sect-bound (registered per
+        // sect)" with NO sect number: binding lives in the per-sect
+        // registry (techniques.sectTechniques), not in the technique
+        // table, so sectId is always 0 here and sectBound is the honest
+        // flag. Technique.SectID is legacy/unused (always 0).
+        var bm = line.match(/^- \*\*(.+?)\*\* \(`(.+?)`\) — requires (.+?), (\d+) spirit, max level (\d+)(, requires (.+?))?(, sect-bound \(registered per sect\))?$/);
         if (bm) {
           out.library.push({ name: bm[1], id: bm[2], minStage: bm[3],
             cost: parseInt(bm[4], 10), max: parseInt(bm[5], 10),
-            prereq: bm[7] || "", sectId: bm[9] ? parseInt(bm[9], 10) : 0 });
+            prereq: bm[7] || "", sectId: 0, sectBound: !!bm[8] });
         }
       }
     });
@@ -218,8 +245,62 @@
     return out;
   }
 
+  function parseGuardian(md) {
+    // Quests realm Render "player/<addr>", "## The Ashen Guardian" section.
+    // Never fought: "Never fought. Combat power N — win chance M% against
+    // guardian power P." Fought: "Attempts: A — Victories: V — Defeats: D",
+    // "Last outcome: <victory|defeat> (height H)", "Best power: B —
+    // current power C — win chance M%". Footer: "attempts are N blocks
+    // apart." Missing lines yield null, never invented numbers.
+    var out = { fought: false, attempts: 0, victories: 0, defeats: 0,
+      lastOutcome: null, lastHeight: null, bestPower: null,
+      power: null, winChance: null, guardianPower: null,
+      cooldownBlocks: null };
+    if (!md) return out;
+    var m;
+    m = md.match(/Never fought\. Combat power (\d+) — win chance (\d+)% against guardian power (\d+)\./);
+    if (m) {
+      out.power = parseInt(m[1], 10);
+      out.winChance = parseInt(m[2], 10);
+      out.guardianPower = parseInt(m[3], 10);
+    }
+    m = md.match(/^Attempts: (\d+) — Victories: (\d+) — Defeats: (\d+)$/m);
+    if (m) {
+      out.fought = true;
+      out.attempts = parseInt(m[1], 10);
+      out.victories = parseInt(m[2], 10);
+      out.defeats = parseInt(m[3], 10);
+    }
+    m = md.match(/^Last outcome: (\S+) \(height (\d+)\)$/m);
+    if (m) { out.lastOutcome = m[1]; out.lastHeight = parseInt(m[2], 10); }
+    m = md.match(/^Best power: (\d+) — current power (\d+) — win chance (\d+)%$/m);
+    if (m) {
+      out.bestPower = parseInt(m[1], 10);
+      out.power = parseInt(m[2], 10);
+      out.winChance = parseInt(m[3], 10);
+    }
+    m = md.match(/attempts are (\d+) blocks apart/);
+    if (m) out.cooldownBlocks = parseInt(m[1], 10);
+    // The fought branch does not repeat the guardian's power, but the
+    // ashen-guardian requirement line in the same markdown does
+    // ("win chance 10-90% vs guardian power 120").
+    if (out.guardianPower === null) {
+      m = md.match(/vs guardian power (\d+)/);
+      if (m) out.guardianPower = parseInt(m[1], 10);
+    }
+    return out;
+  }
+
   function parseLeaderboard(md) {
-    var out = { entries: [], empty: false };
+    // World Render "leaderboard" or "leaderboard/<offset>":
+    // "Showing X of Y cultivators." then "N. **Name** — Stage — XP" lines
+    // (ranks are absolute: offset + position). An offset past the end
+    // renders "Showing 0 of Y" + "No cultivators yet."; a route the
+    // deployed realm does not know renders the "mists shift" page.
+    var out = { entries: [], empty: false, total: null, unknownPath: false };
+    if (/The mists shift/.test(md)) { out.unknownPath = true; return out; }
+    var t = md.match(/Showing (\d+) of (\d+) cultivators/);
+    if (t) out.total = parseInt(t[2], 10);
     if (/No cultivators yet/.test(md)) { out.empty = true; return out; }
     md.split("\n").forEach(function (line) {
       var m = line.match(/^(\d+)\. \*\*(.+?)\*\* — (.+?) — (\d+) XP$/);
@@ -350,6 +431,7 @@
       parseInventory: parseInventory,
       parseTechniques: parseTechniques,
       parseQuestStatus: parseQuestStatus,
+      parseGuardian: parseGuardian,
       parseLeaderboard: parseLeaderboard,
       parseHomeTotals: parseHomeTotals,
       detectRenderError: detectRenderError,
@@ -501,7 +583,10 @@
   // --- Render query (real abci_query vm/qrender) ---
   // Wire format (gno v1.8.0, verified against the Onyx RPC with curl):
   //   GET /abci_query?path=vm/qrender&data=<base64("<pkgpath>:<renderpath>")>
-  // Success: result.response.Value is base64 markdown.
+  // Success: result.response.Value is base64 markdown (Onyx). Local
+  // gnodev instead puts the base64 markdown in
+  // result.response.ResponseBase.Data and leaves Value empty (verified
+  // live 30 Nov 2026) — read Value first, then Data.
   // Failure: result.response.ResponseBase.Error["@type"] names the error.
   function qrender(pkg, renderPath) {
     var data = b64encode(pkg + ":" + renderPath);
@@ -513,7 +598,9 @@
         if (!resp) return { ok: false, markdown: null, errorType: "unexpected-response", raw: d, url: url };
         var errType = detectRenderError(d);
         if (errType) return { ok: false, markdown: null, errorType: errType, raw: d, url: url };
-        if (resp.Value) return { ok: true, markdown: b64decode(resp.Value), raw: d, url: url };
+        var b64 = resp.Value ||
+          (resp.ResponseBase && resp.ResponseBase.Data) || null;
+        if (b64) return { ok: true, markdown: b64decode(b64), raw: d, url: url };
         return { ok: false, markdown: null, errorType: "empty-response", raw: d, url: url };
       });
   }
@@ -531,7 +618,8 @@
     var url = state.rpc + "/abci_query?path=vm/qrender&data=" + encodeURIComponent(data);
     return "curl -s '" + url + "' | python3 -c \"import json,sys,base64;" +
       " d=json.load(sys.stdin); r=d['result']['response'];" +
-      " print(base64.b64decode(r['Value']).decode() if r.get('Value') else r)\"";
+      " v=r.get('Value') or (r.get('ResponseBase') or {}).get('Data');" +
+      " print(base64.b64decode(v).decode() if v else r)\"";
   }
 
   function queryRender(renderPath, silent) {
@@ -639,7 +727,7 @@
         if (strong) strong.textContent = JOURNEY[i][1];
       });
       renderTechPanel(dash, tech);
-      renderGuardian(dash, quests, inv);
+      renderGuardian(dash, quests, inv, questRes.ok ? questRes.markdown : null);
       refreshCommands();
     }).catch(function (err) {
       el("char-status").textContent = "Request failed in this browser: " + err.message +
@@ -656,15 +744,18 @@
     } else {
       html += "<p>No techniques learned yet (Render: “No techniques learned yet.”).</p>";
     }
-    var bound = tech.library.filter(function (t) { return t.sectId > 0; });
+    var bound = tech.library.filter(function (t) { return t.sectBound; });
     if (bound.length > 0) {
-      html += "<p><strong>Sect-bound techniques</strong> (from the live library; today all are bound to sect #1 — no per-sect registry exists yet):</p><ul>";
+      // Render names no sect here: the library line reads "sect-bound
+      // (registered per sect)" and binding lives in the per-sect registry
+      // (techniques.sectTechniques), not in the technique table. Whether
+      // YOUR sect registered a given art is therefore not something this
+      // Render route can say — it is not claimed either way below.
+      html += "<p><strong>Sect-bound techniques</strong> (from the live library; binding is per-sect — a sect leader registers an art with <code>RegisterSectTechnique(techID)</code> on the sects realm, and can revoke it with <code>RevokeSectTechnique(techID)</code>; learned levels are kept if you leave the sect):</p><ul>";
       bound.forEach(function (t) {
-        var unlocked = dash.sectId !== 0 && dash.sectId === t.sectId;
-        html += "<li>" + esc(t.name) + " — sect #" + t.sectId + " — " +
-          (unlocked ? "<span class='ok'>your sect unlocks this</span>"
-            : "<span class='warn'>not available to you (you are in " + (dash.sectId !== 0 ? "sect #" + dash.sectId : "no sect") + ")</span>") +
-          " — requires " + esc(t.minStage) + ", " + t.cost + " spirit.</li>";
+        html += "<li>" + esc(t.name) + " — sect-bound (registered per sect) — " +
+          "requires " + esc(t.minStage) + ", " + t.cost + " spirit. " +
+          "<span class='warn'>Render does not say whether your sect has registered this art — ask your sect leader, or try <code>LearnTechnique(" + esc(t.id) + ")</code> and read the chain's answer.</span></li>";
       });
       html += "</ul>";
     } else if (tech.library.length > 0) {
@@ -677,88 +768,131 @@
     panel.innerHTML = html;
   }
 
-  function renderGuardian(dash, quests, inv) {
+  // Guardian panel — every number comes from the quests realm Render
+  // "player/<addr>" ("## The Ashen Guardian" section), parsed by
+  // parseGuardian(). The fight itself is FightGuardian() on the quests
+  // realm (see CMD_TEMPLATES.guardian): a deterministic roll, not a
+  // quest-form gate. CompleteQuest ashen-guardian is NOT a second claim
+  // path — it panics unless the guardian is already defeated.
+  function renderGuardian(dash, quests, inv, guardianMd) {
     var panel = el("guardian-panel");
     if (!dash) {
       panel.innerHTML = "<p class='muted'>Load a character above to see your guardian status.</p>";
       return;
     }
+    var g = parseGuardian(guardianMd);
     var stageIdx = STAGES.indexOf(dash.stage);
     var qiIdx = STAGES.indexOf("Qi Gathering");
     var meetsStage = stageIdx >= qiIdx && qiIdx !== -1;
     var meetsSpirit = (dash.spirit || 0) >= 30;
+    var herbs = (inv && inv.materials && inv.materials.spirit_herb) || 0;
+    var meetsHerb = herbs >= 1;
     var done = quests && quests.perQuest["ashen-guardian"] === true;
+    // Cooldown: attempts are cooldownBlocks apart; the record carries the
+    // last attempt height, and state.height is the live chain height.
+    var cooldown;
+    if (!g.fought) {
+      cooldown = "No cooldown — never fought.";
+    } else if (g.lastHeight === null || g.cooldownBlocks === null) {
+      cooldown = "<em>unknown — Render did not return a last-attempt height or cooldown.</em>";
+    } else if (state.height === null || state.height === undefined) {
+      cooldown = "<em>unknown — chain height not loaded yet (last attempt at height " + g.lastHeight + ", attempts are " + g.cooldownBlocks + " blocks apart).</em>";
+    } else {
+      var since = parseInt(state.height, 10) - g.lastHeight;
+      var left = g.cooldownBlocks - since;
+      cooldown = left > 0
+        ? "<span class='warn'>Recovering — " + left + " more block(s) (last attempt height " + g.lastHeight + ", now " + state.height + ").</span>"
+        : "<span class='ok'>Ready — last attempt was height " + g.lastHeight + " (" + since + " blocks ago).</span>";
+    }
     function row(label, value) {
       return "<tr><td>" + label + "</td><td>" + value + "</td></tr>";
     }
+    function num(v) {
+      return (v === null || v === undefined)
+        ? "<em>unknown — Render did not return this field</em>" : v;
+    }
     var html = "<table>" +
-      row("Guardian quest", "<code>ashen-guardian</code> — “The Ashen Guardian” (quests realm)") +
-      row("Completed?", done ? "<span class='ok'>Yes — reward claimed (150 XP, Spirit Stone ×1, rep +10).</span>"
+      row("Guardian quest", "<code>ashen-guardian</code> — “The Ashen Guardian” (quests realm, fought with <code>FightGuardian()</code>)") +
+      row("Completed?", done ? "<span class='ok'>Yes — guardian defeated, reward claimed (150 XP, Spirit Stone ×1, rep +10). Further FightGuardian calls panic: the quest is complete.</span>"
         : "<span class='warn'>Not completed yet.</span>") +
       row("Eligibility", (meetsStage ? "Stage ✓ (" + esc(dash.stage) + " ≥ Qi Gathering)" : "Stage ✗ (" + esc(dash.stage || "?") + " — needs Qi Gathering)") +
-        " · " + (meetsSpirit ? "Spirit ✓ (" + dash.spirit + " ≥ 30)" : "Spirit ✗ (" + dash.spirit + " — needs 30)")) +
-      row("Attempts", "<em>unknown — no guardian record is exposed by any Render route</em>") +
-      row("Victories / defeats", "<em>unknown — same reason</em>") +
-      row("Last outcome", "<em>unknown — same reason</em>") +
-      row("Cooldown", "<em>unknown — same reason</em>") +
-      row("Win chance", "<em>not applicable: the ashen-guardian quest is a deterministic gate (stage + spirit), not a roll. No win chance exists to compute.</em>") +
+        " · " + (meetsSpirit ? "Spirit ✓ (" + dash.spirit + " ≥ 30)" : "Spirit ✗ (" + dash.spirit + " — needs 30)") +
+        " · " + (meetsHerb ? "Spirit Herb ✓ (" + herbs + " ≥ 1)" : "Spirit Herb ✗ (" + herbs + " — needs 1)")) +
+      row("Attempts", g.fought ? g.attempts : "0 — never fought.") +
+      row("Victories / defeats", g.fought ? (g.victories + " / " + g.defeats) : "0 / 0 — never fought.") +
+      row("Last outcome", g.fought
+        ? esc(g.lastOutcome || "unknown") + (g.lastHeight !== null ? " (height " + g.lastHeight + ")" : "")
+        : "Never fought.") +
+      row("Best power", g.fought ? num(g.bestPower) : "— (never fought)") +
+      row("Current power / win chance", num(g.power) + " power — win chance " + num(g.winChance) + "% against guardian power " + num(g.guardianPower) + " (chance 10–90%, deterministic roll).") +
+      row("Cooldown", cooldown) +
+      row("Cost per attempt", "30 spirit + 1 Spirit Herb (charged before the roll, kept even on defeat). Defeat costs 20 HP, never below 1; victory restores HP to full.") +
       "</table>" +
-      "<p class='muted'>Why “unknown” instead of numbers: <code>FightGuardian</code> does not exist in the realm code yet, and no Render route returns a guardian record. " +
-      "The quest completion above comes from the quests realm Render <code>player/" + esc(state.playerAddr) + "</code> ([x] vs [ ]), and eligibility from the dashboard (stage + spirit). " +
-      "When Phase-2 combat lands, this panel will read its record — until then it will not invent one.</p>";
+      "<p class='muted'>Source: quests realm Render <code>player/" + esc(state.playerAddr) + "</code> (guardian record) + dashboard (stage/spirit) + inventory (herbs). " +
+      "The fight is <code>FightGuardian()</code> on <code>gno.land/r/realmcraft/quests</code> — no arguments; the copyable command below is the real call. " +
+      "Do not call <code>CompleteQuest ashen-guardian</code> to fight: it panics unless the guardian is already defeated.</p>";
     panel.innerHTML = html;
   }
 
-  // --- leaderboard (fixed top 10; paging is a documented limitation) ---
+  // --- leaderboard (real paging via world Render "leaderboard/<offset>") ---
+  // One page is TopPlayers(offset, 10); the page itself carries the total
+  // ("Showing X of Y cultivators."), so Next/Prev enable exactly when
+  // more pages exist. Page counts are never invented: if the total is
+  // missing, Next stays disabled. A chain whose world realm predates the
+  // Phase-3 route answers "leaderboard/<offset>" with the "mists shift"
+  // unknown-path page — that is reported, not papered over.
   function loadLeaderboard() {
     var list = el("lb-list");
-    list.innerHTML = "<p class='muted'>Querying Render /leaderboard on " + esc(state.rpc) + " …</p>";
-    qrender(WORLD_PKG, "leaderboard").then(function (res) {
+    var offset = (state.lbPage - 1) * 10;
+    var path = offset > 0 ? "leaderboard/" + offset : "leaderboard";
+    list.innerHTML = "<p class='muted'>Querying Render /" + esc(path) + " on " + esc(state.rpc) + " …</p>";
+    qrender(WORLD_PKG, path).then(function (res) {
       if (!res.ok) {
         if (res.errorType && res.errorType.indexOf("InvalidPkgPathError") !== -1) noteDeployment(res);
         list.innerHTML = "<p class='bad'>The chain answered with an error: " + esc(res.errorType || "request failed") +
           " — most likely not deployed on this chain yet. Raw error is in the Live panel.</p>";
         el("lb-note").textContent = "";
-        el("lb-next").disabled = true; el("lb-prev").disabled = true;
+        el("lb-page-label").textContent = "Page " + state.lbPage;
+        el("lb-next").disabled = true; el("lb-prev").disabled = state.lbPage <= 1;
         return;
       }
       var lb = parseLeaderboard(res.markdown);
       state.lbEntries = lb.entries;
+      state.lbTotal = lb.total;
+      if (lb.unknownPath) {
+        // The deployed realm has no "leaderboard/<offset>" route (pre-Phase-3
+        // build): page 1 is the only page it can serve. Step back to it.
+        list.innerHTML = "<p class='bad'>This chain's world realm has no paged leaderboard route — <code>leaderboard/" + offset + "</code> is an unknown path there. The deployed realm predates the Phase-3 route; only page 1 exists on this chain.</p>";
+        el("lb-note").textContent = "Source: world Render /leaderboard (unpaged build).";
+        el("lb-page-label").textContent = "Page " + state.lbPage + " (unpaged chain)";
+        el("lb-next").disabled = true; el("lb-prev").disabled = state.lbPage <= 1;
+        return;
+      }
+      var pages = lb.total !== null ? Math.max(1, Math.ceil(lb.total / 10)) : null;
+      el("lb-page-label").textContent = pages !== null
+        ? ("Page " + state.lbPage + " of " + pages + (lb.total !== null ? (" · " + lb.total + " character(s) registered") : ""))
+        : ("Page " + state.lbPage);
+      // Next exists exactly when this page does not reach the total.
+      el("lb-next").disabled = !(lb.total !== null && offset + lb.entries.length < lb.total);
+      el("lb-prev").disabled = state.lbPage <= 1;
       if (lb.empty) {
         list.innerHTML = "<p>No cultivators yet. The mountain waits.</p>";
-        el("lb-note").textContent = "Source: world Render /leaderboard (0 entries).";
+        el("lb-note").textContent = "Source: world Render /" + path + " (0 entries" +
+          (lb.total !== null ? (" of " + lb.total) : "") + ").";
       } else {
-        var html = "<ol>";
+        var html = "<ol start='" + (offset + 1) + "'>";
         lb.entries.forEach(function (e) {
           html += "<li><strong>" + esc(e.name) + "</strong> — " + esc(e.stage) + " — " + e.xp + " XP</li>";
         });
         html += "</ol>";
         list.innerHTML = html;
-        el("lb-note").textContent = "Source: world Render /leaderboard — " + lb.entries.length +
-          " entries (the realm returns a fixed top 10).";
+        el("lb-note").textContent = "Source: world Render /" + path + " — " + lb.entries.length +
+          " entries" + (lb.total !== null ? (" of " + lb.total + " (TopPlayers(" + offset + ", 10))") : "") + ".";
       }
-      // Total players from the home Render gives the honest page count.
-      qrender(WORLD_PKG, "").then(function (home) {
-        if (home.ok) {
-          var totals = parseHomeTotals(home.markdown);
-          state.lbTotal = totals.players;
-          var pages = totals.players ? Math.max(1, Math.ceil(totals.players / 10)) : 1;
-          el("lb-page-label").textContent = "Page 1 of " + pages +
-            (totals.players !== null ? (" · " + totals.players + " character(s) registered") : "");
-          el("lb-next").disabled = true;
-          el("lb-prev").disabled = true;
-          if (pages > 1) {
-            el("lb-note").textContent += " There are " + pages + " pages’ worth of characters, but Render has no offset/limit route — “Next” stays disabled until the Phase-2 paged query lands.";
-          }
-        } else {
-          el("lb-page-label").textContent = "Page 1";
-          el("lb-next").disabled = true; el("lb-prev").disabled = true;
-        }
-      }).catch(function () { /* totals are best-effort */ });
     }).catch(function (err) {
       list.innerHTML = "<p class='bad'>Request failed in this browser: " + esc(err.message) +
-        " — usually CORS. Use the curl command in the Live panel with path <code>leaderboard</code>.</p>";
-      el("lb-next").disabled = true; el("lb-prev").disabled = true;
+        " — usually CORS. Use the curl command in the Live panel with path <code>" + esc(path) + "</code>.</p>";
+      el("lb-next").disabled = true; el("lb-prev").disabled = state.lbPage <= 1;
     });
   }
 
@@ -814,14 +948,15 @@
   });
 
   el("lb-prev").addEventListener("click", function () {
-    // No earlier page exists (page 1 is the only page Render can return);
-    // the button is disabled in that state, this is a guard.
     if (state.lbPage > 1) { state.lbPage--; loadLeaderboard(); }
   });
   el("lb-next").addEventListener("click", function () {
-    // Render has no offset/limit route, so there is no page 2 to fetch.
-    // The button is disabled with the reason in #lb-note; this is a guard.
-    loadLeaderboard();
+    // Guard mirrors the disabled state: advance only when the loaded
+    // page proves a next page exists (offset + entries < total).
+    var offset = (state.lbPage - 1) * 10;
+    if (state.lbTotal !== null && offset + state.lbEntries.length < state.lbTotal) {
+      state.lbPage++; loadLeaderboard();
+    }
   });
   el("lb-refresh").addEventListener("click", function () { loadLeaderboard(); });
 

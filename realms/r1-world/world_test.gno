@@ -207,6 +207,25 @@ func TestRenderRoutes(cur realm, t *testing.T) {
 	if !strings.Contains(lb, "Emma") {
 		t.Errorf("leaderboard missing Emma: %q", lb)
 	}
+
+	// Paged leaderboard (Phase 3): "leaderboard/<offset>" is the page of
+	// 10 starting at that offset, with the same total line.
+	lb0 := Render("leaderboard/0")
+	if !strings.Contains(lb0, "Emma") || !strings.Contains(lb0, "Showing ") {
+		t.Errorf("leaderboard/0 should match the first page: %q", lb0)
+	}
+	lbFar := Render("leaderboard/1000000")
+	if !strings.Contains(lbFar, "Showing 0 of") || !strings.Contains(lbFar, "No cultivators yet") {
+		t.Errorf("leaderboard past the end should be an empty page with a total: %q", lbFar)
+	}
+	lbBad := Render("leaderboard/not-a-number")
+	if !strings.Contains(lbBad, "mists shift") {
+		t.Errorf("leaderboard/<non-number> should be an unknown path: %q", lbBad)
+	}
+	lbNeg := Render("leaderboard/-10")
+	if !strings.Contains(lbNeg, "mists shift") {
+		t.Errorf("leaderboard/<negative> should be an unknown path: %q", lbNeg)
+	}
 }
 
 func TestRenderUnknownPlayerAndPath(cur realm, t *testing.T) {

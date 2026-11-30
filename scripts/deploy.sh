@@ -58,6 +58,15 @@ fi
 GNOKEY="${GNOKEY:-$(dirname "$0")/../.toolchain/gnokey}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
+# The gnokey binary must exist before any key check runs: without it the
+# `gnokey list` test below would mis-report "no gnokey keys" instead of
+# "no gnokey binary" (matters on the VPS, where .toolchain/ is excluded
+# from the copied tree and GNOKEY must point at the VPS-built binary).
+if [ ! -x "$GNOKEY" ]; then
+  echo "BLOCKED: gnokey not found at $GNOKEY (set GNOKEY=/path/to/gnokey)." >&2
+  exit 1
+fi
+
 if [ -z "$KEY" ]; then
   echo "BLOCKED: set KEY=<gnokey key name>. No key was auto-created." >&2
   exit 1

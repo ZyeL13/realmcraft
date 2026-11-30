@@ -135,7 +135,7 @@
     </div>
     <p>Chain: <span id="chain-status">loading…</span></p>
     <p class="muted" id="chain-note">Default is the local gnodev chain
-    (<code>http://127.0.0.1:26657</code>), the Phase-2 smoke-test target.
+    (<code>http://127.0.0.1:26657</code>), the Phase-3 smoke-test target.
     Onyx testnet: <code>https://rpc.onyx.testnets.gno.land:443</code>
     (chain-id <code>onyx-1</code>).</p>
   </section>
@@ -191,25 +191,30 @@
 
   <section id="guardian">
     <h2>The Ashen Guardian</h2>
-    <p class="muted">The guardian encounter as the chain exposes it today. There is
-    <strong>no <code>FightGuardian</code> function in the realm code yet</strong>
-    (checked 30 Nov 2026 in <code>realms/r8-quests/quests.gno</code>): the
-    guardian is the <code>ashen-guardian</code> quest — a stage + spirit gate,
-    not a dice roll. No attempts, victories, defeats, last outcome, cooldown,
-    or win chance are exposed by any Render route, so the panel reports those
-    as <em>unknown</em> instead of inventing them. When the Phase-2 combat
-    function lands, this panel will wire to its record; until then the
-    copyable command below is the real, existing quest call.</p>
+    <p class="muted">The guardian encounter as the chain exposes it today: a real
+    <code>FightGuardian()</code> function on the quests realm
+    (<code>realms/r8-quests/quests.gno</code>) — a deterministic roll, not a
+    stage + spirit gate. Each attempt costs 30 spirit + 1 Spirit Herb, with
+    a 15-block cooldown; defeat costs 20 HP (never below 1), victory
+    restores HP to full and grants the quest reward once. The panel below
+    reads the live guardian record (attempts, victories, defeats, last
+    outcome, best power, win chance) from the quests realm Render
+    <code>player/&lt;address&gt;</code>, and the copyable command below is
+    the real <code>FightGuardian</code> call. Do not use
+    <code>CompleteQuest ashen-guardian</code> to fight — it panics unless
+    the guardian is already defeated.</p>
     <div class="card" id="guardian-panel">
       <p class="muted">Load a character above to see your guardian status.</p>
     </div>
     <div class="card">
       <h3>Face the guardian (exact command)</h3>
-      <p class="muted">Calls <code>CompleteQuest</code> with
-      <code>ashen-guardian</code> on the quests realm. Requires Qi Gathering
-      stage and ≥ 30 spirit; rewards 150 XP, a Spirit Stone, rep +10.
-      Run it with the key whose address you loaded above — this page has no
-      wallet and sends no transaction itself.</p>
+      <p class="muted">Calls <code>FightGuardian</code> (no arguments) on the
+      quests realm. Requires Qi Gathering stage, ≥ 30 spirit, and ≥ 1
+      Spirit Herb per attempt; attempts are 15 blocks apart. Victory
+      grants 150 XP, a Spirit Stone, rep +10, and restores HP to full;
+      defeat costs 20 HP (never below 1). Run it with the key whose
+      address you loaded above — this page has no wallet and sends no
+      transaction itself.</p>
       <div class="cmdrow"><pre class="cmd" id="guardian-cmd"></pre><button class="copy-btn">Copy</button></div>
       <p class="muted" id="guardian-cmd-note"></p>
     </div>
@@ -218,13 +223,13 @@
   <section id="leaderboard-section">
     <h2>Leaderboard — Top Cultivators</h2>
     <p class="muted">Read live from Render <code>/leaderboard</code> (top 10 by XP).
-    <strong>Honest limitation:</strong> the world Render has no paging
-    parameter — <code>renderLeaderboard()</code> in
-    <code>realms/r1-world/render.gno</code> always returns
-    <code>TopPlayers(10)</code>, and paths like <code>leaderboard/2</code>
-    fall through to the “mists shift” unknown-path page. So there is only one
-    page to fetch until the Phase-2 paged query lands. The buttons below
-    re-query the chain; “Next” stays disabled and says why.</p>
+    The world Render also serves <code>/leaderboard/&lt;offset&gt;</code> —
+    the page of 10 starting at that offset, with the total — so the
+    buttons below page through real pages: “Next” enables exactly when
+    the loaded page does not reach the total, “Prev” when a previous page
+    exists. A chain whose world realm predates the Phase-3 route answers
+    <code>leaderboard/&lt;offset&gt;</code> with the “mists shift”
+    unknown-path page, and the panel says so instead of paging.</p>
     <div class="pager">
       <button id="lb-prev">← Prev</button>
       <span id="lb-page-label">Page 1</span>
@@ -265,13 +270,16 @@
     <span class="pill">Celestial Flame</span>
     <span class="pill">Azure Dragon Sword Art — sect-bound</span>
     <span class="pill">Crimson Oath Guard — sect-bound</span></p>
-    <p class="muted">Sect-bound techniques belong to the first sect (sect #1): only its
-    members can learn them, and only the sect realm can bestow them. A per-sect
-    technique registry is a Phase-2 addition and is not in the realm code yet —
-    today the binding is the fixed <code>SectID 1</code> in the technique table
-    (see <code>realms/r5-techniques</code>). The character panel above shows
-    which sect-bound techniques <em>your</em> sect unlocks, from the live
-    Render library.</p>
+    <p class="muted">Sect-bound techniques belong to whichever sects registered
+    them: a sect leader registers an art with
+    <code>RegisterSectTechnique(techID)</code> on the sects realm (and can
+    revoke it with <code>RevokeSectTechnique(techID)</code>); a sect-bound
+    art is learnable only in a sect where it is registered, and learned
+    levels are kept if you leave the sect. There is no fixed sect #1
+    binding — <code>Technique.SectID</code> is legacy and always 0. The
+    character panel above lists the sect-bound arts from the live Render
+    library; Render does not say which sects registered a given art, so
+    the panel reports that honestly instead of claiming an unlock.</p>
 
     <h3>Recipes &amp; quests</h3>
     <table>
@@ -283,7 +291,7 @@
     <table>
       <tr><th>Quest</th><th>Requirement</th><th>Reward</th></tr>
       <tr><td>First Steps <code>first-steps</code></td><td>Hold ≥ 3 Spirit Herbs</td><td>50 XP, 20 spirit, rep +2</td></tr>
-      <tr><td>The Ashen Guardian <code>ashen-guardian</code></td><td>Qi Gathering, spend 30 spirit</td><td>150 XP, Spirit Stone ×1, rep +10</td></tr>
+      <tr><td>The Ashen Guardian <code>ashen-guardian</code></td><td>Defeat the guardian with <code>FightGuardian</code> (Qi Gathering+, 30 spirit + 1 Spirit Herb per attempt, 15-block cooldown)</td><td>150 XP, Spirit Stone ×1, rep +10</td></tr>
       <tr><td>Craftsman's Proof <code>craftsmans-proof</code></td><td>Own an artifact you crafted</td><td>200 XP, 50 spirit, rep +15</td></tr>
       <tr><td>Sect Oath <code>sect-oath</code></td><td>Be a sect member</td><td>80 XP, 10 spirit, rep +5</td></tr>
     </table>
@@ -342,22 +350,22 @@
 
     <div class="card">
       <h3>1 · Create your character</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="create">gnokey maketx call --pkgpath gno.land/r/realmcraft/players --func CreateCharacter --args "YourName" --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
+      <div class="cmdrow"><pre class="cmd" data-cmd="create">gnokey maketx call --pkgpath gno.land/r/realmcraft/players --func CreateCharacter --args "YourName" --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
       <p class="muted">One character per address. You start as a Mortal with 100 HP,
       50 spirit, 2 Spirit Herbs and 1 Iron Ore.</p>
     </div>
 
     <div class="card">
       <h3>2 · Harvest</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="harvest">gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
+      <div class="cmdrow"><pre class="cmd" data-cmd="harvest">gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
       <p class="muted">Azure River is open to Mortals and yields Spirit Herb ×2.
       Same location again only after 10 blocks.</p>
     </div>
 
     <div class="card">
       <h3>3 · Cultivate &amp; break through</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="cultivate">gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Cultivate --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <div class="cmdrow"><pre class="cmd" data-cmd="breakthrough">gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Breakthrough --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
+      <div class="cmdrow"><pre class="cmd" data-cmd="cultivate">gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Cultivate --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
+      <div class="cmdrow"><pre class="cmd" data-cmd="breakthrough">gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Breakthrough --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
       <p class="muted">Cultivate: +8 XP, +5 spirit (5-block cooldown). First breakthrough
       needs 50 XP + 20 spirit and always succeeds; later ones cost materials and
       can fail — a failed attempt still costs spirit, but not XP.</p>
@@ -365,7 +373,7 @@
 
     <div class="card">
       <h3>4 · Craft</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="craft">gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
+      <div class="cmdrow"><pre class="cmd" data-cmd="craft">gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
       <p class="muted">Ember Blade needs Iron Ore ×3 (harvest the Ashen Ruins once you
       reach Body Tempering, or start with 1 and harvest twice). The artifact
       records who forged it, from what, and where it came from.</p>
@@ -373,8 +381,8 @@
 
     <div class="card">
       <h3>5 · Quest &amp; sect</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="quest">gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <div class="cmdrow"><pre class="cmd" data-cmd="sect">gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func CreateSect --args "Azure Sect" --args "The river remembers." --gas-fee 5000ugnot --gas-wanted 5000000 --send --chain-id dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
+      <div class="cmdrow"><pre class="cmd" data-cmd="quest">gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
+      <div class="cmdrow"><pre class="cmd" data-cmd="sect">gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func CreateSect --args "Azure Sect" --args "The river remembers." --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
       <p class="muted">First Steps completes once you hold ≥ 3 Spirit Herbs (starter 2 +
       one Azure River harvest). Founding a sect costs 100 XP.</p>
     </div>
