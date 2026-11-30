@@ -62,9 +62,9 @@
     local: { rpc: "http://127.0.0.1:26657", chainId: "dev", label: "Local gnodev" },
     onyx: { rpc: "https://rpc.onyx.testnets.gno.land:443", chainId: "onyx-1", label: "Onyx testnet" }
   };
-  var WORLD_PKG = "gno.land/r/realmcraft/world";
-  var QUESTS_PKG = "gno.land/r/realmcraft/quests";
-  var TECHNIQUES_PKG = "gno.land/r/realmcraft/techniques";
+  var WORLD_PKG = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world";
+  var QUESTS_PKG = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests";
+  var TECHNIQUES_PKG = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques";
   var KEY_NAME = "wanderer";
 
   var STAGES = ["Mortal", "Body Tempering", "Qi Gathering",
@@ -87,14 +87,14 @@
   // gnokey command templates; {CHAIN} and {REMOTE} are replaced from the
   // live endpoint selection (see refreshCommands).
   var CMD_TEMPLATES = {
-    create: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/players --func CreateCharacter --args "YourName" --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    harvest: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    cultivate: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Cultivate --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    breakthrough: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Breakthrough --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    craft: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    quest: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    sect: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func CreateSect --args "Azure Sect" --args "The river remembers." --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
-    guardian: 'gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func FightGuardian --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME
+    create: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players --func CreateCharacter --args "YourName" --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    harvest: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    cultivate: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation --func Cultivate --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    breakthrough: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation --func Breakthrough --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    craft: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting --func Craft --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    quest: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests --func CompleteQuest --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    sect: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects --func CreateSect --args "Azure Sect" --args "The river remembers." --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME,
+    guardian: 'gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests --func FightGuardian --gas-fee 5000ugnot --gas-wanted 5000000 --chainid {CHAIN} --remote {REMOTE} ' + KEY_NAME
   };
 
   var state = {
@@ -829,7 +829,7 @@
       row("Cost per attempt", "30 spirit + 1 Spirit Herb (charged before the roll, kept even on defeat). Defeat costs 20 HP, never below 1; victory restores HP to full.") +
       "</table>" +
       "<p class='muted'>Source: quests realm Render <code>player/" + esc(state.playerAddr) + "</code> (guardian record) + dashboard (stage/spirit) + inventory (herbs). " +
-      "The fight is <code>FightGuardian()</code> on <code>gno.land/r/realmcraft/quests</code> — no arguments; the copyable command below is the real call. " +
+      "The fight is <code>FightGuardian()</code> on <code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests</code> — no arguments; the copyable command below is the real call. " +
       "Do not call <code>CompleteQuest ashen-guardian</code> to fight: it panics unless the guardian is already defeated.</p>";
     panel.innerHTML = html;
   }

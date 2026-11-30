@@ -157,7 +157,7 @@ render_contains() {
 # dash_field <addr> <label> — value of "- <label>: <value>" on the dashboard
 dash_field() {
   local md
-  md="$(qrender "gno.land/r/realmcraft/world" "player/$1")" || return 1
+  md="$(qrender "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "player/$1")" || return 1
   echo "$md" | grep -F -- "- $2:" | head -1 | sed 's/.*: //; s/\*\*//g'
 }
 
@@ -290,7 +290,7 @@ cultivate_times() {
     if [ "$LAST_CULT_H" -gt 0 ]; then
       wait_height $((LAST_CULT_H + 5)) 600 >/dev/null || return 1
     fi
-    out="$(call "$KEY_A" "gno.land/r/realmcraft/cultivation" "Cultivate")"; rc=$?
+    out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation" "Cultivate")"; rc=$?
     echo "$out" | tee -a "$TRANSCRIPT" >/dev/null
     if [ $rc -ne 0 ] || ! grep -qF '+8 XP, +5 spirit' <<<"$out"; then
       echo "cultivate #$i failed: $out" >&2; return 1
@@ -312,7 +312,7 @@ harvest() { # harvest <loc> — waits for cooldown, calls, records height.
   # Result text lands in $HARVEST_OUT.
   local loc="$1" out rc h
   harvest_wait "$loc" || return 1
-  out="$(call "$KEY_A" "gno.land/r/realmcraft/world" "Harvest" "$loc")"; rc=$?
+  out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "Harvest" "$loc")"; rc=$?
   echo "$out" | tee -a "$TRANSCRIPT" >/dev/null
   HARVEST_OUT="$out"
   if [ $rc -ne 0 ]; then return 1; fi
@@ -442,24 +442,24 @@ ok "gnodev ready at height $(height) (rpc $RPC, web $WEB, chain-id $CHAIN_ID)"
 # ============================================================ deploy check
 step "deploy check (gnodev auto-deploys the workspace at startup)"
 for spec in \
-  "gno.land/r/realmcraft/world:" \
-  "gno.land/r/realmcraft/players:" \
-  "gno.land/r/realmcraft/cultivation:" \
-  "gno.land/r/realmcraft/artifacts:" \
-  "gno.land/r/realmcraft/techniques:" \
-  "gno.land/r/realmcraft/sects:" \
-  "gno.land/r/realmcraft/crafting:" \
-  "gno.land/r/realmcraft/quests:" ; do
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world:" \
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players:" \
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation:" \
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts:" \
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques:" \
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects:" \
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting:" \
+  "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests:" ; do
   pkg="${spec%%:*}"
   if qrender "$pkg" "" >/dev/null 2>&1; then ok "deployed: $pkg"; else bad "deployed: $pkg (qrender failed)"; fi
 done
 # pure packages have no Render; prove them via a qeval on rules.
-if [ "$(qeval_int 'gno.land/p/realmcraft/rules.MaxSpiritForStage(0)')" = "50" ]; then
-  ok "deployed: gno.land/p/realmcraft/rules (MaxSpiritForStage(0)=50 via qeval)"
+if [ "$(qeval_int 'gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules.MaxSpiritForStage(0)')" = "50" ]; then
+  ok "deployed: gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules (MaxSpiritForStage(0)=50 via qeval)"
 else
-  bad "deployed: gno.land/p/realmcraft/rules (qeval MaxSpiritForStage(0) != 50)"
+  bad "deployed: gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules (qeval MaxSpiritForStage(0) != 50)"
 fi
-if render_contains "gno.land/r/realmcraft/world" "" "RealmCraft" "Azure River"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "" "RealmCraft" "Azure River"; then
   ok "world home renders"
 else
   bad "world home render"
@@ -467,21 +467,21 @@ fi
 
 # ============================================================ 1. character
 step "1. create character"
-if call_ok "CreateCharacter Wren" "$KEY_A" "gno.land/r/realmcraft/players" "CreateCharacter" "$NAME_A"; then
+if call_ok "CreateCharacter Wren" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players" "CreateCharacter" "$NAME_A"; then
   ok "CreateCharacter tx accepted"
 fi
-if [ "$(qeval_int 'gno.land/r/realmcraft/players.TotalPlayers()')" = "1" ]; then
+if [ "$(qeval_int 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.TotalPlayers()')" = "1" ]; then
   ok "TotalPlayers() == 1"
 else bad "TotalPlayers() != 1"; fi
-if render_contains "gno.land/r/realmcraft/world" "player/$ADDR_A" \
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "player/$ADDR_A" \
     "# Wren" "Stage: **Mortal**" "XP: 0" "HP: 100/100" "Spirit: 50/50" "Reputation: 0"; then
   ok "dashboard shows Wren, Mortal, XP 0, HP 100/100, Spirit 50/50"
 else bad "dashboard after CreateCharacter"; fi
-if [ "$(qeval_int "gno.land/r/realmcraft/players.GetMaterial(address(\"$ADDR_A\"), \"spirit_herb\")")" = "2" ] \
-   && [ "$(qeval_int "gno.land/r/realmcraft/players.GetMaterial(address(\"$ADDR_A\"), \"iron_ore\")")" = "1" ]; then
+if [ "$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.GetMaterial(address(\"$ADDR_A\"), \"spirit_herb\")")" = "2" ] \
+   && [ "$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.GetMaterial(address(\"$ADDR_A\"), \"iron_ore\")")" = "1" ]; then
   ok "starter materials: spirit_herb x2, iron_ore x1"
 else bad "starter materials wrong"; fi
-if call_must_fail_msg "duplicate CreateCharacter" "character already exists" "$KEY_A" "gno.land/r/realmcraft/players" "CreateCharacter" "$NAME_A"; then
+if call_must_fail_msg "duplicate CreateCharacter" "character already exists" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players" "CreateCharacter" "$NAME_A"; then
   ok "duplicate character rejected"
 fi
 
@@ -490,13 +490,13 @@ step "2. harvest"
 if harvest azure-river && grep -qF "You harvest 2x Spirit Herb" <<<"$HARVEST_OUT"; then
   ok "harvest azure-river: +2 spirit_herb"
 else bad "harvest azure-river: $HARVEST_OUT"; fi
-if [ "$(qeval_int "gno.land/r/realmcraft/players.GetMaterial(address(\"$ADDR_A\"), \"spirit_herb\")")" = "4" ]; then
+if [ "$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.GetMaterial(address(\"$ADDR_A\"), \"spirit_herb\")")" = "4" ]; then
   ok "spirit_herb now x4"
 else bad "spirit_herb != 4 after harvest"; fi
-if call_must_fail_msg "immediate re-harvest (cooldown)" "needs time to recover" "$KEY_A" "gno.land/r/realmcraft/world" "Harvest" "azure-river"; then
+if call_must_fail_msg "immediate re-harvest (cooldown)" "needs time to recover" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "Harvest" "azure-river"; then
   ok "harvest cooldown enforced (10 blocks)"
 fi
-if call_must_fail_msg "harvest above stage" "stage too low" "$KEY_A" "gno.land/r/realmcraft/world" "Harvest" "celestial-trial"; then
+if call_must_fail_msg "harvest above stage" "stage too low" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "Harvest" "celestial-trial"; then
   ok "stage gate enforced (celestial-trial needs Golden Core)"
 fi
 
@@ -507,7 +507,7 @@ if [ "$(dash_field "$ADDR_A" "XP")" = "56" ]; then ok "XP == 56 after 7 cultivat
 
 # ============================================================ 4. breakthrough 1
 step "4. breakthrough 0->1 (100%)"
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/cultivation" "Breakthrough")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation" "Breakthrough")" \
    && grep -qF "ascended to Body Tempering" <<<"$out"; then
   ok "Breakthrough #1 succeeded: ascended to Body Tempering"
 else bad "Breakthrough #1: $out"; fi
@@ -526,45 +526,45 @@ if harvest ashen-ruins && grep -qF "You harvest 2x Iron Ore" <<<"$HARVEST_OUT"; 
   ok "harvest ashen-ruins: +2 iron_ore (total 3)"
 else bad "harvest ashen-ruins: $HARVEST_OUT"; fi
 ART1=""
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/crafting" "Craft" "ember-blade")"; then
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting" "Craft" "ember-blade")"; then
   echo "$out" | tee -a "$TRANSCRIPT" >/dev/null
   ART1="$(echo "$out" | grep -oE '\([0-9]+ int' | grep -oE '[0-9]+' | head -1)"
   if [ "$ART1" = "1" ]; then ok "Craft ember-blade returned artifact id 1"; else bad "Craft ember-blade id != 1 (got '$ART1')"; fi
 else bad "Craft ember-blade failed: $out"; fi
-if [ "$(qeval_int 'gno.land/r/realmcraft/artifacts.TotalArtifacts()')" = "1" ]; then
+if [ "$(qeval_int 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts.TotalArtifacts()')" = "1" ]; then
   ok "TotalArtifacts() == 1"
 else bad "TotalArtifacts() != 1"; fi
-if render_contains "gno.land/r/realmcraft/world" "player/$ADDR_A/inventory" \
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "player/$ADDR_A/inventory" \
     "Ember Blade" "Rare" "Power 25" "Forged by Wren"; then
   ok "inventory shows Ember Blade (Rare, Power 25, provenance)"
 else bad "inventory after craft"; fi
 
 # ============================================================ 6. technique + quests
 step "6. learn technique, complete first quests"
-if call_ok "LearnTechnique ninefold-temper" "$KEY_A" "gno.land/r/realmcraft/techniques" "LearnTechnique" "ninefold-temper"; then
+if call_ok "LearnTechnique ninefold-temper" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques" "LearnTechnique" "ninefold-temper"; then
   ok "LearnTechnique ninefold-temper accepted"
 fi
-if [ "$(qeval_int "gno.land/r/realmcraft/techniques.GetLevel(address(\"$ADDR_A\"), \"ninefold-temper\")")" = "1" ]; then
+if [ "$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques.GetLevel(address(\"$ADDR_A\"), \"ninefold-temper\")")" = "1" ]; then
   ok "ninefold-temper level 1"
 else bad "ninefold-temper level != 1"; fi
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/quests" "CompleteQuest" "first-steps")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "CompleteQuest" "first-steps")" \
    && grep -qF "Quest complete: First Steps" <<<"$out"; then
   ok "quest first-steps complete (+50 XP)"
 else bad "quest first-steps: $out"; fi
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/quests" "CompleteQuest" "craftsmans-proof")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "CompleteQuest" "craftsmans-proof")" \
    && grep -qF "Quest complete: Craftsman's Proof" <<<"$out"; then
   ok "quest craftsmans-proof complete (+200 XP)"
 else bad "quest craftsmans-proof: $out"; fi
 if [ "$(dash_field "$ADDR_A" "XP")" = "256" ] && [ "$(dash_field "$ADDR_A" "Reputation")" = "17" ]; then
   ok "XP 256, Reputation 17 after both quests"
 else bad "XP/rep after quests: xp=$(dash_field "$ADDR_A" "XP") rep=$(dash_field "$ADDR_A" "Reputation")"; fi
-if call_must_fail_msg "double-claim first-steps" "already completed" "$KEY_A" "gno.land/r/realmcraft/quests" "CompleteQuest" "first-steps"; then
+if call_must_fail_msg "double-claim first-steps" "already completed" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "CompleteQuest" "first-steps"; then
   ok "double quest claim rejected"
 fi
 
 # ============================================================ 7. breakthrough 2
 step "7. breakthrough 1->2 (100%)"
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/cultivation" "Breakthrough")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation" "Breakthrough")" \
    && grep -qF "ascended to Qi Gathering" <<<"$out"; then
   ok "Breakthrough #2 succeeded: ascended to Qi Gathering"
 else bad "Breakthrough #2: $out"; fi
@@ -585,32 +585,32 @@ else bad "harvest ashen-ruins #2: $HARVEST_OUT"; fi
 if harvest forgotten-mountain && grep -qF "You harvest 1x Spirit Stone" <<<"$HARVEST_OUT"; then
   ok "harvest forgotten-mountain again: spirit_stone x2 total"
 else bad "harvest forgotten-mountain #2: $HARVEST_OUT"; fi
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/crafting" "Craft" "mountain-plate")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting" "Craft" "mountain-plate")" \
    && has_int_result "$out" 2; then
   ok "Craft mountain-plate returned artifact id 2"
 else bad "Craft mountain-plate: $out"; fi
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/crafting" "Craft" "spirit-ring")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting" "Craft" "spirit-ring")" \
    && has_int_result "$out" 3; then
   ok "Craft spirit-ring returned artifact id 3"
 else bad "Craft spirit-ring: $out"; fi
 for id in 1 2 3; do
-  if call_ok "Equip artifact $id" "$KEY_A" "gno.land/r/realmcraft/artifacts" "Equip" "$id"; then
+  if call_ok "Equip artifact $id" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts" "Equip" "$id"; then
     ok "Equip artifact #$id accepted"
   fi
 done
-if [ "$(qeval_int "gno.land/r/realmcraft/artifacts.CountEquipped(address(\"$ADDR_A\"))")" = "3" ]; then
+if [ "$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts.CountEquipped(address(\"$ADDR_A\"))")" = "3" ]; then
   ok "CountEquipped() == 3 (Weapon + Armor + Ring)"
 else bad "CountEquipped() != 3"; fi
 
 # ============================================================ 9. power up
 step "9. level techniques, check combat power"
-if call_ok "LearnTechnique ninefold-temper L2" "$KEY_A" "gno.land/r/realmcraft/techniques" "LearnTechnique" "ninefold-temper" \
-   && call_ok "LearnTechnique ninefold-temper L3" "$KEY_A" "gno.land/r/realmcraft/techniques" "LearnTechnique" "ninefold-temper" \
-   && call_ok "LearnTechnique void-step L1" "$KEY_A" "gno.land/r/realmcraft/techniques" "LearnTechnique" "void-step"; then
+if call_ok "LearnTechnique ninefold-temper L2" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques" "LearnTechnique" "ninefold-temper" \
+   && call_ok "LearnTechnique ninefold-temper L3" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques" "LearnTechnique" "ninefold-temper" \
+   && call_ok "LearnTechnique void-step L1" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques" "LearnTechnique" "void-step"; then
   ok "ninefold-temper -> 3, void-step -> 1"
 fi
-POWER="$(qeval_int "gno.land/r/realmcraft/quests.GuardianPower(address(\"$ADDR_A\"))")"
-CHANCE="$(qeval_int "gno.land/r/realmcraft/quests.WinChance(address(\"$ADDR_A\"))")"
+POWER="$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests.GuardianPower(address(\"$ADDR_A\"))")"
+CHANCE="$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests.WinChance(address(\"$ADDR_A\"))")"
 if [ "$POWER" = "126" ] && [ "$CHANCE" = "36" ]; then
   ok "GuardianPower 126, WinChance 36% (40 stage + 25 blade + 15 plate + 6 ring + 30 + 10 techniques)"
 else bad "power/chance wrong: power=$POWER chance=$CHANCE (expected 126/36)"; fi
@@ -619,7 +619,7 @@ else bad "power/chance wrong: power=$POWER chance=$CHANCE (expected 126/36)"; fi
 if [ "$HAVE_FIGHT" = 1 ]; then
   step "10. FightGuardian — defeat on a timed losing height"
   # attempts=1 for the first fight; roll uses attempts AFTER increment (=1).
-  if out="$(timed_call "$KEY_A" "gno.land/r/realmcraft/quests" "FightGuardian" "$ADDR_A" 1 "$CHANCE" lose "Victory!" "Defeat." 15)" \
+  if out="$(timed_call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "FightGuardian" "$ADDR_A" 1 "$CHANCE" lose "Victory!" "Defeat." 15)" \
      && grep -qF "Defeat." <<<"$out"; then
     ok "FightGuardian #1: defeat observed (roll >= 36)"
   else bad "FightGuardian #1 (expected defeat): $out"; fi
@@ -628,7 +628,7 @@ if [ "$HAVE_FIGHT" = 1 ]; then
   if [ "$(dash_field "$ADDR_A" "HP")" = "130/150" ]; then
     ok "defeat cost 20 HP (130/150)"
   else bad "HP after defeat != 130/150 (got $(dash_field "$ADDR_A" "HP"))"; fi
-  if render_contains "gno.land/r/realmcraft/world" "player/$ADDR_A" "last: defeat"; then
+  if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "player/$ADDR_A" "last: defeat"; then
     ok "dashboard records the defeat"
   else bad "dashboard does not record defeat"; fi
 
@@ -637,11 +637,11 @@ if [ "$HAVE_FIGHT" = 1 ]; then
   if cultivate_times 3; then ok "3x Cultivate to restore fight spirit (XP now 130)"; else bad "cultivate before fight #2"; fi
   # attempts=2 for the second fight; 15-block guardian cooldown applies.
   if [ -n "${FIGHT1_H:-}" ]; then wait_height $((FIGHT1_H + 15)) 600 >/dev/null || bad "wait for guardian cooldown"; fi
-  if out="$(timed_call "$KEY_A" "gno.land/r/realmcraft/quests" "FightGuardian" "$ADDR_A" 2 "$CHANCE" win "Victory!" "Defeat." 15)" \
+  if out="$(timed_call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "FightGuardian" "$ADDR_A" 2 "$CHANCE" win "Victory!" "Defeat." 15)" \
      && grep -qF "Victory!" <<<"$out"; then
     ok "FightGuardian #2: victory observed (roll < 36)"
   else bad "FightGuardian #2 (expected victory): $out"; fi
-  if qeval "gno.land/r/realmcraft/quests.IsCompleted(address(\"$ADDR_A\"), \"ashen-guardian\")" | grep -q "true"; then
+  if qeval "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests.IsCompleted(address(\"$ADDR_A\"), \"ashen-guardian\")" | grep -q "true"; then
     ok "ashen-guardian IsCompleted == true"
   else bad "ashen-guardian not completed after victory"; fi
   if [ "$(dash_field "$ADDR_A" "XP")" = "280" ] \
@@ -649,10 +649,10 @@ if [ "$HAVE_FIGHT" = 1 ]; then
      && [ "$(dash_field "$ADDR_A" "Reputation")" = "27" ]; then
     ok "victory rewards: XP 280, HP restored 150/150, Reputation 27"
   else bad "victory state wrong: xp=$(dash_field "$ADDR_A" "XP") hp=$(dash_field "$ADDR_A" "HP") rep=$(dash_field "$ADDR_A" "Reputation")"; fi
-  if call_must_fail_msg "FightGuardian after victory" "already defeated" "$KEY_A" "gno.land/r/realmcraft/quests" "FightGuardian"; then
+  if call_must_fail_msg "FightGuardian after victory" "already defeated" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "FightGuardian"; then
     ok "second victory rejected (guardian already defeated)"
   fi
-  if call_must_fail_msg "CompleteQuest ashen-guardian after victory" "already completed" "$KEY_A" "gno.land/r/realmcraft/quests" "CompleteQuest" "ashen-guardian"; then
+  if call_must_fail_msg "CompleteQuest ashen-guardian after victory" "already completed" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "CompleteQuest" "ashen-guardian"; then
     ok "ashen-guardian cannot be claimed twice (no double reward)"
   fi
 else
@@ -679,12 +679,12 @@ xp_now() { dash_field "$ADDR_A" "XP"; }
 # through the inner "failed: ".
 breakthrough_counts() {
   local md line
-  md="$(qrender "gno.land/r/realmcraft/world" "player/$ADDR_A")" || return 1
+  md="$(qrender "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "player/$ADDR_A")" || return 1
   line="$(echo "$md" | grep -F -- "- Breakthroughs: " | head -1)"
   echo "$line" | sed -E 's/.*Breakthroughs: ([0-9]+) \(failed: ([0-9]+)\).*/\1 \2/'
 }
 mat_count() { # mat_count <material-id> — live GetMaterial
-  qeval_int "gno.land/r/realmcraft/players.GetMaterial(address(\"$ADDR_A\"), \"$1\")"
+  qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.GetMaterial(address(\"$ADDR_A\"), \"$1\")"
 }
 # stage_req <stage-name> — echoes "<xp>|<spirit>|<material>|<mat_n>|<chance>|<next_stage>"
 # Grounded in p/game_rules/rules.gno StageReq (verified 30 Nov 2026).
@@ -759,7 +759,7 @@ for _round in 1 2 3; do
   TARGET="$(find_run "$ADDR_A" "$ATTEMPTS" "$CHANCE" lose 1)" || { bad "find_run failed for failure demo (stage $STAGE_NOW)"; break; }
   log "failure demo: targeting height $TARGET (want roll >= $CHANCE, attempts $ATTEMPTS)"
   wait_height $((TARGET - 1)) 300 || { bad "wait for failure-demo height"; break; }
-  OUT="$(call "$KEY_A" "gno.land/r/realmcraft/cultivation" "Breakthrough")"; RC=$?
+  OUT="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation" "Breakthrough")"; RC=$?
   echo "$OUT" | tee -a "$TRANSCRIPT" >/dev/null
   if [ "$RC" -ne 0 ]; then
     log "failure demo attempt errored (exit $RC): $(echo "$OUT" | tail -3 | tr '\n' ' ') — re-reading state and retrying the round"
@@ -799,7 +799,7 @@ if [ "$FAIL_DEMO_DONE" = 1 ]; then
     bad "could not read breakthrough counts (success demo)"
   else
   ATT1=$((BR_OK1 + BR_FAIL1))
-  if OUT="$(timed_call "$KEY_A" "gno.land/r/realmcraft/cultivation" "Breakthrough" "$ADDR_A" "$ATT1" "$CHANCE" win "ascended to $NEXT_STAGE" "breakthrough failed")" \
+  if OUT="$(timed_call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation" "Breakthrough" "$ADDR_A" "$ATT1" "$CHANCE" win "ascended to $NEXT_STAGE" "breakthrough failed")" \
      && grep -qF "ascended to $NEXT_STAGE" <<<"$OUT"; then
     ok "Breakthrough success observed at stage $DEMO_STAGE (roll < $CHANCE)"
   else bad "Breakthrough success demo (stage $DEMO_STAGE): $OUT"; fi
@@ -816,18 +816,18 @@ fi
 # ============================================================ 14. sect flow
 step "13. found sect, second account joins, sect technique grant"
 XP_BEFORE_SECT="$(xp_now)"
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/sects" "CreateSect" "Azure Sect" "The river remembers.")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects" "CreateSect" "Azure Sect" "The river remembers.")" \
    && has_int_result "$out" 1; then
   ok "CreateSect returned sect id 1 (cost 100 XP)"
 else bad "CreateSect: $out"; fi
 if [ "$(xp_now)" = "$((XP_BEFORE_SECT - 100))" ]; then ok "XP $XP_BEFORE_SECT -> $(xp_now) after sect cost"; else bad "XP != $((XP_BEFORE_SECT - 100)) after CreateSect (got $(xp_now))"; fi
-if call_ok "CreateCharacter Rowan" "$KEY_B" "gno.land/r/realmcraft/players" "CreateCharacter" "$NAME_B"; then
+if call_ok "CreateCharacter Rowan" "$KEY_B" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players" "CreateCharacter" "$NAME_B"; then
   ok "second character Rowan created"
 fi
-if [ "$(qeval_int 'gno.land/r/realmcraft/players.TotalPlayers()')" = "2" ]; then
+if [ "$(qeval_int 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.TotalPlayers()')" = "2" ]; then
   ok "TotalPlayers() == 2"
 else bad "TotalPlayers() != 2"; fi
-if call_ok "JoinSect 1" "$KEY_B" "gno.land/r/realmcraft/sects" "JoinSect" "1"; then
+if call_ok "JoinSect 1" "$KEY_B" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects" "JoinSect" "1"; then
   ok "Rowan joined sect #1"
 fi
 if [ "$HAVE_REGSECT" = 1 ]; then
@@ -837,7 +837,7 @@ if [ "$HAVE_REGSECT" = 1 ]; then
   # fails on the stage gate, not the registry gate. The registry gate
   # itself is proven by the GrantSectTechnique check below (grants do not
   # check stage, so an unregistered grant fails ONLY on registration).
-  LEARN_OUT="$(call "$KEY_B" "gno.land/r/realmcraft/techniques" "LearnTechnique" "azure-dragon")"; LEARN_RC=$?
+  LEARN_OUT="$(call "$KEY_B" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques" "LearnTechnique" "azure-dragon")"; LEARN_RC=$?
   echo "$LEARN_OUT" | tee -a "$TRANSCRIPT" >/dev/null
   if [ "$LEARN_RC" -ne 0 ] && grep -qF "requires stage Qi Gathering" <<<"$LEARN_OUT"; then
     ok "direct learn fails on the stage gate first (stage check precedes registry check)"
@@ -845,26 +845,26 @@ if [ "$HAVE_REGSECT" = 1 ]; then
     bad "LearnTechnique azure-dragon before registration (rc=$LEARN_RC): $LEARN_OUT"
   fi
   # Granting an unregistered technique must fail.
-  if call_must_fail_msg "GrantSectTechnique unregistered crimson-oath" "not registered" "$KEY_A" "gno.land/r/realmcraft/sects" "GrantSectTechnique" "$ADDR_B" "crimson-oath"; then
+  if call_must_fail_msg "GrantSectTechnique unregistered crimson-oath" "not registered" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects" "GrantSectTechnique" "$ADDR_B" "crimson-oath"; then
     ok "grant of unregistered technique rejected"
   fi
   # Register azure-dragon to sect #1, then grant it to Rowan.
-  if call_ok "RegisterSectTechnique azure-dragon" "$KEY_A" "gno.land/r/realmcraft/sects" "RegisterSectTechnique" "azure-dragon"; then
+  if call_ok "RegisterSectTechnique azure-dragon" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects" "RegisterSectTechnique" "azure-dragon"; then
     ok "RegisterSectTechnique azure-dragon accepted (leader only)"
   fi
-  if qeval "gno.land/r/realmcraft/techniques.IsRegistered(1, \"azure-dragon\")" | grep -q "true"; then
+  if qeval "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques.IsRegistered(1, \"azure-dragon\")" | grep -q "true"; then
     ok "IsRegistered(1, azure-dragon) == true"
   else bad "IsRegistered(1, azure-dragon) != true"; fi
-  if call_ok "GrantSectTechnique Rowan azure-dragon" "$KEY_A" "gno.land/r/realmcraft/sects" "GrantSectTechnique" "$ADDR_B" "azure-dragon"; then
+  if call_ok "GrantSectTechnique Rowan azure-dragon" "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects" "GrantSectTechnique" "$ADDR_B" "azure-dragon"; then
     ok "GrantSectTechnique accepted"
   fi
-  if [ "$(qeval_int "gno.land/r/realmcraft/techniques.GetLevel(address(\"$ADDR_B\"), \"azure-dragon\")")" = "1" ]; then
+  if [ "$(qeval_int "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques.GetLevel(address(\"$ADDR_B\"), \"azure-dragon\")")" = "1" ]; then
     ok "Rowan learned azure-dragon at level 1 via sect grant (grant bypasses stage)"
   else bad "Rowan azure-dragon level != 1"; fi
   # After registration the direct-learn path opens, but Rowan is Mortal and
   # azure-dragon needs Qi Gathering — the error must now be the stage gate,
   # proving the registry gate is what changed.
-  LEARN2_OUT="$(call "$KEY_B" "gno.land/r/realmcraft/techniques" "LearnTechnique" "azure-dragon")"; LEARN2_RC=$?
+  LEARN2_OUT="$(call "$KEY_B" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques" "LearnTechnique" "azure-dragon")"; LEARN2_RC=$?
   echo "$LEARN2_OUT" | tee -a "$TRANSCRIPT" >/dev/null
   if [ "$LEARN2_RC" -eq 0 ]; then
     bad "Rowan learned azure-dragon directly despite Mortal stage"
@@ -880,18 +880,18 @@ fi
 # ============================================================ 15. sect oath
 step "14. sect oath quest"
 XP_BEFORE_OATH="$(xp_now)"; REP_BEFORE_OATH="$(dash_field "$ADDR_A" "Reputation")"
-if out="$(call "$KEY_A" "gno.land/r/realmcraft/quests" "CompleteQuest" "sect-oath")" \
+if out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests" "CompleteQuest" "sect-oath")" \
    && grep -qF "Quest complete: Sect Oath" <<<"$out"; then
   ok "quest sect-oath complete (+80 XP)"
 else bad "quest sect-oath: $out"; fi
 if [ "$(xp_now)" = "$((XP_BEFORE_OATH + 80))" ] && [ "$(dash_field "$ADDR_A" "Reputation")" = "$((REP_BEFORE_OATH + 5))" ]; then
   ok "final Wren state: XP $(xp_now), Reputation $(dash_field "$ADDR_A" "Reputation") (+80 XP, +5 rep from the oath)"
 else bad "final Wren state wrong: xp=$(xp_now) (want $((XP_BEFORE_OATH + 80))) rep=$(dash_field "$ADDR_A" "Reputation") (want $((REP_BEFORE_OATH + 5)))"; fi
-if [ "$(qeval_int 'gno.land/r/realmcraft/sects.GetSectReputation(1)')" = "5" ]; then
+if [ "$(qeval_int 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects.GetSectReputation(1)')" = "5" ]; then
   ok "sect reputation +5 from the oath"
 else bad "sect reputation != 5"; fi
-if render_contains "gno.land/r/realmcraft/sects" "" "Azure Sect" "2 members" \
-   && render_contains "gno.land/r/realmcraft/sects" "sects/1" "Oathsworn" "Achievements: 1"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects" "" "Azure Sect" "2 members" \
+   && render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects" "sects/1" "Oathsworn" "Achievements: 1"; then
   ok "sects list shows Azure Sect (2 members); detail page shows Oathsworn, Achievements: 1"
 else bad "sects render after oath"; fi
 
@@ -941,29 +941,29 @@ print("page ok: len=%d total=%d first=%s" % (elen, etotal, ename))
 PYEOF
 }
 if [ "$HAVE_LISTPLAYERS" = 1 ] && [ "$HAVE_TOPPAGED" = 1 ] && [ "$HAVE_LISTARTIFACTS" = 1 ]; then
-  if page_check 'gno.land/r/realmcraft/players.ListPlayers(0, 1)' 1 2 "Wren" 1; then
+  if page_check 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.ListPlayers(0, 1)' 1 2 "Wren" 1; then
     ok "ListPlayers(0,1): [Wren], total 2"
   else bad "ListPlayers(0,1)"; fi
-  if page_check 'gno.land/r/realmcraft/players.ListPlayers(1, 1)' 1 2 "Rowan" 1; then
+  if page_check 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.ListPlayers(1, 1)' 1 2 "Rowan" 1; then
     ok "ListPlayers(1,1): [Rowan], total 2"
   else bad "ListPlayers(1,1)"; fi
-  if page_check 'gno.land/r/realmcraft/players.ListPlayers(5, 10)' 0 2 "" 1; then
+  if page_check 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.ListPlayers(5, 10)' 0 2 "" 1; then
     ok "ListPlayers(5,10): empty page, total 2 (offset past end)"
   else bad "ListPlayers(5,10)"; fi
-  if page_check 'gno.land/r/realmcraft/players.TopPlayers(0, 1)' 1 2 "Wren" 1; then
+  if page_check 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.TopPlayers(0, 1)' 1 2 "Wren" 1; then
     ok "TopPlayers(0,1): [Wren] first (highest XP)"
   else bad "TopPlayers(0,1)"; fi
-  if page_check 'gno.land/r/realmcraft/players.TopPlayers(1, 1)' 1 2 "Rowan" 1; then
+  if page_check 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.TopPlayers(1, 1)' 1 2 "Rowan" 1; then
     ok "TopPlayers(1,1): [Rowan] second"
   else bad "TopPlayers(1,1)"; fi
-  if page_check 'gno.land/r/realmcraft/artifacts.ListArtifacts(0, 2)' 2 3 "Ember Blade" 2; then
+  if page_check 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts.ListArtifacts(0, 2)' 2 3 "Ember Blade" 2; then
     ok "ListArtifacts(0,2): [Ember Blade, ...], total 3"
   else bad "ListArtifacts(0,2)"; fi
-  if page_check 'gno.land/r/realmcraft/artifacts.ListArtifacts(2, 2)' 1 3 "Ring of Flowing Qi" 2; then
+  if page_check 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts.ListArtifacts(2, 2)' 1 3 "Ring of Flowing Qi" 2; then
     ok "ListArtifacts(2,2): [Ring of Flowing Qi], total 3"
   else bad "ListArtifacts(2,2)"; fi
   # invalid pagination must panic
-  if out="$(python3 "$DRIVER" qeval-json "$RPC" 'gno.land/r/realmcraft/players.ListPlayers(0, 0)' 2>&1)"; then
+  if out="$(python3 "$DRIVER" qeval-json "$RPC" 'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players.ListPlayers(0, 0)' 2>&1)"; then
     bad "ListPlayers(0,0) should fail but returned: $out"
   else
     ok "ListPlayers(0,0) rejected (limit must be > 0)"
@@ -974,26 +974,26 @@ fi
 
 # ============================================================ 17. leaderboard + render
 step "16. leaderboard + Render checks"
-if render_contains "gno.land/r/realmcraft/world" "leaderboard" "Wren" "Rowan"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "leaderboard" "Wren" "Rowan"; then
   ok "leaderboard renders both players"
 else bad "leaderboard render"; fi
-if render_contains "gno.land/r/realmcraft/world" "player/$ADDR_A/techniques" "Ninefold Body Tempering" "Void Step"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "player/$ADDR_A/techniques" "Ninefold Body Tempering" "Void Step"; then
   ok "techniques page lists learned techniques"
 else bad "techniques render"; fi
 STAGE_FINAL="$(dash_field "$ADDR_A" "Stage")"
-if render_contains "gno.land/r/realmcraft/world" "player/$ADDR_A/cultivation" "$STAGE_FINAL"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "player/$ADDR_A/cultivation" "$STAGE_FINAL"; then
   ok "cultivation page shows current stage ($STAGE_FINAL)"
 else bad "cultivation render"; fi
-if render_contains "gno.land/r/realmcraft/world" "artifacts" "Artifacts forged: 3"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "artifacts" "Artifacts forged: 3"; then
   ok "world artifacts route shows 3 forged artifacts"
 else bad "artifacts render"; fi
-if render_contains "gno.land/r/realmcraft/artifacts" "" "Ember Blade" "Mountain Heart Plate" "Ring of Flowing Qi"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts" "" "Ember Blade" "Mountain Heart Plate" "Ring of Flowing Qi"; then
   ok "artifacts realm home lists all three forged artifacts"
 else bad "artifacts realm render"; fi
-if render_contains "gno.land/r/realmcraft/world" "world/quests" "First Steps" "Ashen Guardian" "Sect Oath"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "world/quests" "First Steps" "Ashen Guardian" "Sect Oath"; then
   ok "quests route lists the quests"
 else bad "quests render"; fi
-if render_contains "gno.land/r/realmcraft/world" "does-not-exist" "mists shift"; then
+if render_contains "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world" "does-not-exist" "mists shift"; then
   ok "unknown path renders the 'mists shift' page"
 else bad "unknown-path render"; fi
 

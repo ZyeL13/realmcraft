@@ -208,7 +208,7 @@ relative changes).
   binaries. `deploy.sh` now fails fast with a clear message when the
   gnokey binary itself is missing (verified live).
 - **Verify URL demoted to unverified (Phase 3).** `deploy.sh` prints
-  `https://latest.testnets.gno.land/r/realmcraft/world` as its verify
+  `https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` as its verify
   URL, but that web host does NOT appear on the re-checked networks
   page (only the RPC alias does). It needs a live check before anyone
   relies on it; the RPC endpoint itself (`rpc.onyx.testnets.gno.land:443`,

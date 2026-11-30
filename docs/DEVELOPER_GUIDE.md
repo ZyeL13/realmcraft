@@ -21,7 +21,7 @@ docs/            CONTRACTS.md (frozen), ARCHITECTURE.md, DEVELOPER_GUIDE.md,
 ```
 
 Every realm is one Go-style Gno package: `gnomod.toml`
-(`module = "gno.land/r/realmcraft/<name>"`, `gno = "0.9"`),
+(`module = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/<name>"`, `gno = "0.9"`),
 `<name>.gno` (implementation), `render.gno` (`Render(path string) string`),
 `<name>_test.gno` (tests). Pure packages have no `render.gno`.
 
@@ -110,7 +110,7 @@ around a missing sibling.
    and a new §N section with the full interface. Get the coordinator's
    agreement before writing code.
 2. Add the path constant to `p/game_types/types.gno`
-   (`RealmNew = "gno.land/r/realmcraft/new"`).
+   (`RealmNew = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/new"`).
 3. Create `realms/rN-new/` with `gnomod.toml`, `new.gno`,
    `render.gno`, `new_test.gno` (see §14 layout).
 4. Write the implementation to the contract: crossing functions for

@@ -7,7 +7,7 @@
 // via cur.Previous() (direct user call only) and trusts the players realm
 // to enforce its own caller checks on AddMaterial/RecordHarvest — this
 // realm calls them as cross(cur), so players sees PkgPath
-// "gno.land/r/realmcraft/world". No realm mutates another realm's state
+// "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world". No realm mutates another realm's state
 // except through these public functions. Harvest failures are panics
 // (clear messages); a panic aborts the whole tx, so no partial harvest
 // can ever land.
@@ -18,9 +18,9 @@ import (
 
 	"chain/runtime"
 
-	"gno.land/p/realmcraft/rules"
-	"gno.land/p/realmcraft/types"
-	"gno.land/r/realmcraft/players"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
 )
 
 // requireUser returns the calling user address, panicking unless this is a

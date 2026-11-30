@@ -12,15 +12,15 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/p/realmcraft/rules"
-	"gno.land/p/realmcraft/types"
-	"gno.land/r/realmcraft/artifacts"
-	"gno.land/r/realmcraft/crafting"
-	"gno.land/r/realmcraft/cultivation"
-	"gno.land/r/realmcraft/players"
-	"gno.land/r/realmcraft/quests"
-	"gno.land/r/realmcraft/sects"
-	"gno.land/r/realmcraft/techniques"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"
 )
 
 func intMkChar(cur realm, addr address, name string) {

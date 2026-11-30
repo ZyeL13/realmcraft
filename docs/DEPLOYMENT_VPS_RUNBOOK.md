@@ -1,23 +1,41 @@
 # RealmCraft — VPS Deployment Runbook (Onyx testnet)
 
-**Status: VPS PATH NOT YET VERIFIED — READ THIS FIRST.**
+**Status: SSH WORKS (with the `-i` flag) — VPS path verified 30 Nov 2026 ~16:13 WIB.**
 
-- Frozen tree: HEAD `6ad363ce0599d73e7fc5c38baf67ab7201ac84ce` (99/99 tests).
+- Frozen tree: HEAD `8bc1621992cc923d8919546974fcd8595234b570` (99/99 tests).
   Re-verify on the VPS before deploying: `git rev-parse HEAD` must print
-  that hash.
-- **SSH from this VM to the VPS FAILS.** Attempted 30 Nov 2026 ~15:51 WIB:
-  `ssh -o ProxyCommand="python3 ~/workspace/ssh_proxy.py %h %p" root@43.156.211.27`
-  → `Permission denied (publickey,password)` (exit 255). The proxy tunnel
-  itself works (the server answered the SSH handshake); the failure is
-  **authentication** — this VM's only key (`~/.ssh/id_ed25519`, pub
-  `AAAAC3…TL6iLS`, "hatch") is not authorized on the VPS. Memory confirms
-  the standing fact: *Muse has NO direct SSH access to the VPS; all VPS
-  work is via zyel running commands / pasting output* (15–16 Nov 2026).
-- **Consequence:** until zyel either (a) adds this VM's public key to
-  `root@43.156.211.27:~/.ssh/authorized_keys`, or (b) runs the steps below
-  himself on the VPS, **none of the VPS checks in §1 have been run**:
-  Onyx RPC reachability from the VPS, OS/disk/RAM, and Go/gno presence
-  are all **UNKNOWN**. Do not claim the VPS path works.
+  that hash. (Phase-3 docs HEAD; the earlier frozen verified HEAD was
+  `6ad363ce0599d73e7fc5c38baf67ab7201ac84ce`.)
+- **SSH from this VM to the VPS WORKS — but ONLY with `-i`.** Root cause
+  found 30 Nov 2026 ~16:12 WIB: the ssh client runs as root, so default
+  key lookup uses `/root/.ssh/` (ignoring `$HOME=/home/hatch`) — auth
+  failed with `Permission denied (publickey,password)` even though the
+  key was present 4x in `/root/.ssh/authorized_keys` (5x after a
+  re-append). The earlier "SSH FAILS" diagnosis was wrong: the key was
+  authorized all along; the client just never offered it.
+  **Working invocation (always use the `-i` flag):**
+  `ssh -o BatchMode=yes -o ConnectTimeout=12 -i /home/hatch/.ssh/id_ed25519 -o ProxyCommand="python3 /home/hatch/workspace/ssh_proxy.py %h %p" root@43.156.211.27 <cmd>`
+  For scp/rsync use the same `-i` + `-o ProxyCommand` (helpers:
+  `~/workspace/ssh-vps.sh` for ssh; the rsync `-e` wrapper
+  `~/workspace/ssh-vps-rsync.sh` failed in practice on 30 Nov 2026 —
+  the tar-over-SSH pipe in §2 is the proven copy method).
+- **VPS preflight VERIFIED 30 Nov 2026 ~16:13 WIB** (re-verified by the
+  deploy coordinator): Ubuntu 22.04.5 LTS, 2 vCPU, 3.6 GB RAM (1.9 GB
+  avail, load 0.13–0.25), 29 GB disk free on `/`, git + curl present,
+  go/gno/gnokey NOT installed, no `~/.gnokey`, Onyx RPC reachable from
+  the VPS (`curl .../status` → `onyx-1`, height `1520891`,
+  `catching_up: false`).
+- **authorized_keys deduped 30 Nov 2026:** the `hatch` key appeared 5x;
+  `sort -u` reduced the file to 2 lines (the exact expected key present
+  exactly 1x — verified by full-key grep — plus one other distinct
+  `ssh-ed25519 hatch` key, left alone). Mode 600. Re-test SSH after any
+  future key change.
+- **Resource note:** the VPS is shared by sq-alpha + Hermes gateway
+  (~400 MB) + makefun record node (~350 MB) + WhatsApp bridge +
+  Tencent YDEyes on 2 vCPU / 3.6 GB RAM. Deploy is a short burst and is
+  fine; do NOT run a long-lived `gnodev` local chain there (RAM is
+  tight — kswapd0 has 61 h cumulative CPU — and the smoke test belongs
+  on the dev VM, not the deploy host).
 - This runbook is written so zyel (or an agent, once SSH auth is fixed)
   can execute it on the VPS. Steps marked **[USER-ONLY]** must be done by
   zyel himself, interactively, in his own terminal/browser.
@@ -33,19 +51,22 @@ Companion docs: `docs/DEPLOYMENT.md` (commands, deploy order),
 
 ---
 
-## 0. Unblock SSH (one-time, zyel only)
+## 0. SSH access — RESOLVED 30 Nov 2026 (was "Unblock SSH", now reference)
 
-Pick exactly one:
+SSH **works** from this VM. The only requirement is the `-i` flag
+(see header): the ssh client runs as root and looks in `/root/.ssh/`,
+so without `-i /home/hatch/.ssh/id_ed25519` it never offers the right
+key and fails with `Permission denied (publickey,password)` even
+though the key is authorized. Re-test any time with:
 
-- **Option A — authorize this VM's key (lets the agent do the VPS work).**
-  On the VPS, append this line to `/root/.ssh/authorized_keys`:
-  `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKjVB/J11dcg9/x7K/y0o292KgsLx91uCtTgubTL6iLS hatch`
-  Then, from this VM, re-test:
-  `ssh -o ProxyCommand="python3 /home/hatch/workspace/ssh_proxy.py %h %p" -o ConnectTimeout=25 root@43.156.211.27 'echo SSH_OK; hostname'`
-  Expected: `SSH_OK` + hostname. If it still says `Permission denied`,
-  stop — do not guess passwords or generate new keys for the VPS.
-- **Option B — zyel runs the runbook himself.** Skip to §1 and run each
-  block in a terminal on the VPS, pasting outputs back.
+  `bash ~/workspace/ssh-vps.sh 'echo SSH_OK; hostname'`
+
+Expected: `SSH_OK` + `VM-0-13-ubuntu`. If it ever says `Permission
+denied` again, do NOT guess passwords or generate new keys — check
+first that `/root/.ssh/authorized_keys` still contains the `hatch`
+key (see header: dedupe note) and that the `-i` flag was passed.
+Fallback if agent SSH is ever unavailable: zyel runs the runbook
+himself in a terminal on the VPS, pasting outputs back.
 
 ## 1. VPS preflight (read-only, run on the VPS)
 
@@ -97,42 +118,48 @@ Expected output shape: `onyx-1 <height> False`.
 
 ## 2. Copy the RealmCraft tree to the VPS
 
-Do this **after** SSH works (Option A) or from zyel's own machine
-(Option B). Source tree: `~/workspace/realmcraft/` on this VM.
-Copy size without the excluded dirs: **~1.4 MB** (752 KB tracked files +
-680 KB `.git`). Exclusions are mandatory:
+Source tree: `~/workspace/realmcraft/` on this VM. Copy size without
+the excluded dir: **~3.0 MB** total on the VPS (tracked files + `.git` +
+tracked `.smoke-runs/` evidence). The only exclusion is mandatory:
 
 - `.toolchain/` — **142 MB** of built gno/gnokey/gnodev binaries. Do NOT
   copy; rebuild on the VPS (§3). (Also gitignored.)
-- `.smoke-runs/` — ~350 KB of smoke-test evidence; tracked, but not
-  needed on the VPS.
+
+`.smoke-runs/` (~668 KB) is tracked in git, so it MUST be copied too —
+excluding it would make `git status` on the VPS dirty. **Proven copy
+method (30 Nov 2026): tar over the SSH pipe** (the rsync `-e` wrapper
+`~/workspace/ssh-vps-rsync.sh` failed in practice — rsync's rsh
+invocation does not compose with the proxy wrapper):
 
 ```sh
-# From this VM (needs working SSH auth, §0 Option A):
-rsync -avz --exclude=.toolchain/ --exclude=.smoke-runs/ \
-  -e "ssh -o ProxyCommand='python3 /home/hatch/workspace/ssh_proxy.py %h %p'" \
-  /home/hatch/workspace/realmcraft/ root@43.156.211.27:/root/realmcraft/
+# From this VM (SSH works, see §0):
+cd ~/workspace/realmcraft
+tar --exclude=.toolchain -czf - . \
+  | bash ~/workspace/ssh-vps.sh 'mkdir -p /root/realmcraft && tar -xzf - -C /root/realmcraft'
+```
 
-# Fallback if rsync is missing on either side (scp, same excludes by hand):
-#   scp -o ProxyCommand="python3 /home/hatch/workspace/ssh_proxy.py %h %p" \
-#       -r /home/hatch/workspace/realmcraft root@43.156.211.27:/root/
-#   then on the VPS: rm -rf /root/realmcraft/.toolchain /root/realmcraft/.smoke-runs
+Alternative (unproven — if rsync is preferred, the `-e` command MUST
+include `-i /home/hatch/.ssh/id_ed25519` or auth fails, §0):
+
+```sh
+rsync -avz --exclude=.toolchain/ \
+  -e "ssh -i /home/hatch/.ssh/id_ed25519 -o ProxyCommand='python3 /home/hatch/workspace/ssh_proxy.py %h %p'" \
+  /home/hatch/workspace/realmcraft/ root@43.156.211.27:/root/realmcraft/
 ```
 
 Then, **on the VPS**, verify the copy:
 
 ```sh
 cd /root/realmcraft
-git rev-parse HEAD        # MUST print 6ad363ce0599d73e7fc5c38baf67ab7201ac84ce
-git status --short        # expect clean except the deploy.sh fix (see below)
+git rev-parse HEAD        # MUST print 8bc1621992cc923d8919546974fcd8595234b570
+git status --short        # expect clean (empty output)
 ls .toolchain 2>&1        # expect "No such file or directory" — correct, it is rebuilt in §3
 ```
 
-Note: `scripts/deploy.sh` on this tree already contains one uncommitted
-fix (30 Nov 2026): a `gnokey`-binary-exists check that prints
+Note: `scripts/deploy.sh` contains a `gnokey`-binary-exists check
+(committed in Phase 3) that prints
 `BLOCKED: gnokey not found at <path> (set GNOKEY=/path/to/gnokey).`
-before the key checks. That is the only working-tree change; the
-coordinator integrates and commits it. Do not commit from the VPS.
+before the key checks. Do not commit from the VPS.
 
 ## 3. Toolchain install on the VPS
 
@@ -292,16 +319,16 @@ KEY=realmcraft ./scripts/deploy.sh
 Deploy order (valid topological order, re-verified 30 Nov 2026 against
 the real non-test import graph — see §9):
 
-1. `gno.land/p/realmcraft/types` — `p/game_types`
-2. `gno.land/p/realmcraft/rules` — `p/game_rules`
-3. `gno.land/r/realmcraft/players` — `realms/r2-players`
-4. `gno.land/r/realmcraft/artifacts` — `realms/r4-artifacts`
-5. `gno.land/r/realmcraft/cultivation` — `realms/r3-cultivation`
-6. `gno.land/r/realmcraft/techniques` — `realms/r5-techniques`
-7. `gno.land/r/realmcraft/sects` — `realms/r6-sects`
-8. `gno.land/r/realmcraft/crafting` — `realms/r7-crafting`
-9. `gno.land/r/realmcraft/quests` — `realms/r8-quests`
-10. `gno.land/r/realmcraft/world` — `realms/r1-world`
+1. `gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types` — `p/game_types`
+2. `gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules` — `p/game_rules`
+3. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players` — `realms/r2-players`
+4. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts` — `realms/r4-artifacts`
+5. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation` — `realms/r3-cultivation`
+6. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques` — `realms/r5-techniques`
+7. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects` — `realms/r6-sects`
+8. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting` — `realms/r7-crafting`
+9. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests` — `realms/r8-quests`
+10. `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` — `realms/r1-world`
 
 Confirm each `addpkg` lands before the next (a later realm's import of
 an undeployed path fails). A failed deploy leaves the path free —
@@ -312,7 +339,7 @@ Expected final output:
 
 ```
 === deployed. Verify at:
-https://latest.testnets.gno.land/r/realmcraft/world
+https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world
 ```
 
 ### deploy.sh refusal modes (exact strings, all exit 1)
@@ -334,17 +361,17 @@ Per realm (do `world` last, and the full walk after all ten):
 
 ```sh
 # Render the world home — must return world markdown, not an error.
-curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qrender&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/realmcraft/world:').decode())")"
+curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qrender&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world:').decode())")"
 ```
 
 A live package returns base64 markdown in `result.response.Value`.
 An undeployed package returns `ResponseBase.Error` with
 `@type: /vm.InvalidPkgPathError` — that is what the chain answers today
-for `gno.land/r/realmcraft/world` (verified 30 Nov 2026). Then walk the
+for `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` (verified 30 Nov 2026). Then walk the
 demo in `docs/DEMO.md` end to end, and remove the frontend's NOT YET
 DEPLOYED banner only after the live panel renders real data. Also check
 each realm in the web browser:
-`https://latest.testnets.gno.land/r/realmcraft/<name>` for
+`https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/<name>` for
 `players, artifacts, cultivation, techniques, sects, crafting, quests, world`.
 
 ### Deploy-order evidence (re-verified 30 Nov 2026)
@@ -395,3 +422,46 @@ deployed before their dependents either way).
 | Insufficient-deposit tx failure | `-max-deposit` ceiling too low | Raise `MAX_DEPOSIT`, re-run (path stays free) |
 | `gno test` not green on VPS | Tree drifted from frozen HEAD | Stop; do not deploy; report the failing test |
 | `gnokey --help` exits 1 | Normal — gnokey help exits 1 | Not an error (`gno --help` exits 0) |
+
+## 11. VPS setup record — 30 Nov 2026 (deploy coordinator)
+
+What is already done on the VPS (`/root/realmcraft/`, `/root/gno-src/`):
+
+- Tree copied via tar-over-SSH: `git rev-parse HEAD` =
+  `8bc1621992cc923d8919546974fcd8595234b570`, `git status` clean at
+  copy time. The only later difference is this runbook itself
+  (docs-only update, synced 30 Nov 2026; md5 matches the dev VM).
+- Toolchain built from source on the VPS: Go 1.25.9
+  (`/usr/local/go/bin/go`, tarball from go.dev), gno v1.8.0 at
+  commit `fc79041f4cd1a7b3ed4b316dc5ac14162eb78730`
+  (`/root/gno-src`, `--branch v1.8.0 --depth 1`),
+  `gno version` / `gnokey version` both print `v1.8.0`.
+  Binaries also copied to `/root/realmcraft/.toolchain/`, so
+  `deploy.sh`'s default `GNOKEY=<repo>/.toolchain/gnokey` resolves —
+  **no deploy.sh fix was needed**.
+- Verification gate re-run ON the VPS tree: `gno fmt -diff ./...`
+  exit 0, `gno lint ./...` exit 0, `gno test ./...` exit 0 —
+  **99/99 test functions PASS** (verbose count, 0 FAIL).
+- `DRY_RUN=1 ./scripts/deploy.sh` on the VPS: refuses as designed —
+  `BLOCKED: set KEY=<gnokey key name>. No key was auto-created.`
+  (exit 1). The gnokey-binary check passes (binary exists).
+- `gnokey list` on the VPS is empty; no `~/.gnokey` exists.
+  **No key was created, nothing funded, nothing broadcast.**
+- No gnodev smoke run was done on the VPS (deliberate: 3.6 GB RAM
+  shared with sq-alpha + Hermes + makefun record node; the smoke
+  test stays on the dev VM).
+
+**Exact remaining steps (user only, in order):**
+
+1. On the VPS, interactively: `gnokey add realmcraft` — set a key
+   password, write the 24-word mnemonic down offline immediately,
+   **never paste it in chat or in any file** (§4).
+2. Fund it: `https://faucet.gno.land` → Onyx Faucet → paste the
+   `g1…` address (§5).
+3. Verify: `gnokey query bank/balances/<address> -remote https://rpc.onyx.testnets.gno.land:443`
+   — expect a non-zero `ugnot` amount (§6).
+4. Say the word: the deploy runs from the VPS —
+   `DRY_RUN=1 KEY=realmcraft ./scripts/deploy.sh` first (needs the
+   funded key, simulates all 10 packages, broadcasts nothing),
+   then `KEY=realmcraft ./scripts/deploy.sh` (§8). Record every tx
+   hash + deposit in `docs/DEPLOYMENT.md`.

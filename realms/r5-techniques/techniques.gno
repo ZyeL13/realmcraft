@@ -37,9 +37,9 @@ package techniques
 import (
 	"strconv"
 
-	"gno.land/p/realmcraft/rules"
-	"gno.land/p/realmcraft/types"
-	"gno.land/r/realmcraft/players"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
 )
 
 var (

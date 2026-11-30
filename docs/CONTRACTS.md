@@ -46,16 +46,16 @@ this file first and notify the coordinator.
 
 | dir | module path |
 |---|---|
-| p/game_types | `gno.land/p/realmcraft/types` |
-| p/game_rules | `gno.land/p/realmcraft/rules` |
-| realms/r1-world | `gno.land/r/realmcraft/world` |
-| realms/r2-players | `gno.land/r/realmcraft/players` |
-| realms/r3-cultivation | `gno.land/r/realmcraft/cultivation` |
-| realms/r4-artifacts | `gno.land/r/realmcraft/artifacts` |
-| realms/r5-techniques | `gno.land/r/realmcraft/techniques` |
-| realms/r6-sects | `gno.land/r/realmcraft/sects` |
-| realms/r7-crafting | `gno.land/r/realmcraft/crafting` |
-| realms/r8-quests | `gno.land/r/realmcraft/quests` |
+| p/game_types | `gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types` |
+| p/game_rules | `gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules` |
+| realms/r1-world | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` |
+| realms/r2-players | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players` |
+| realms/r3-cultivation | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation` |
+| realms/r4-artifacts | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts` |
+| realms/r5-techniques | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques` |
+| realms/r6-sects | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects` |
+| realms/r7-crafting | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting` |
+| realms/r8-quests | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests` |
 
 Path constants live in `p/game_types` as `RealmWorld`, `RealmPlayers`,
 `RealmCultivation`, `RealmArtifacts`, `RealmTechniques`, `RealmSects`,
@@ -638,7 +638,7 @@ ConsumeMaterial/RecordBreakthrough.
 
 ```
 realms/rN-name/
-  gnomod.toml            # module = "gno.land/r/realmcraft/<name>", gno = "0.9"
+  gnomod.toml            # module = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/<name>", gno = "0.9"
   <name>.gno             # implementation (package <name>)
   render.gno             # Render(path) + helpers (same package)
   <name>_test.gno        # tests

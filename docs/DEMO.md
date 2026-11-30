@@ -51,7 +51,7 @@ Expected: your key listed; the auth query shows a funded testnet balance.
 ## 1 · Create your character 🔑 needs funded key
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/players --func CreateCharacter \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players --func CreateCharacter \
   --args "Wren" --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -62,7 +62,7 @@ aborts with `character already exists`).
 Verify (read-only, no key needed after deployment):
 
 ```sh
-curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qrender&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/realmcraft/world:player/<your-address>').decode())")"
+curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qrender&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world:player/<your-address>').decode())")"
 ```
 
 Expected Render output: `# Wren` — Stage **Mortal**, XP 0, HP 100/100,
@@ -76,7 +76,7 @@ this for you.)
 ## 2 · Harvest 🔑 needs funded key
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest \
   --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -94,7 +94,7 @@ Expected abort: `world: the land needs time to recover; harvest again in N block
 Wait 10 blocks, then it succeeds again. Try a location above your stage:
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest \
   --args celestial-trial --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -108,7 +108,7 @@ height at `https://rpc.onyx.testnets.gno.land:443/status`, or retry on the
 `still recovering` abort):
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Cultivate \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation --func Cultivate \
   --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -121,7 +121,7 @@ cultivates: **56 XP**, Spirit 50/50.
 ## 4 · Break through 🔑 needs funded key
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Breakthrough \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation --func Breakthrough \
   --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -144,11 +144,11 @@ Now that you are Body Tempering, two new locations are open:
 
 ```sh
 # Forgotten Mountain — Spirit Stone x1
-gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest \
   --args forgotten-mountain --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 # Ashen Ruins — Iron Ore x2
-gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest \
   --args ashen-ruins --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -158,7 +158,7 @@ Expected: `You harvest 1x Spirit Stone at Forgotten Mountain.` and
 Iron Ore x3, Spirit Stone x1 — exactly the Ember Blade recipe.
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting --func Craft \
   --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -172,11 +172,11 @@ with provenance `Forged by Wren from 3x iron_ore at Ashen Ruins`.
 
 ```sh
 # First Steps — you hold 4 Spirit Herbs (need >= 3)
-gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests --func CompleteQuest \
   --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 # Craftsman's Proof — you own an artifact you crafted
-gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests --func CompleteQuest \
   --args craftsmans-proof --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -191,7 +191,7 @@ Completing either quest a second time aborts with `already completed`.
 Optional — learn a technique (costs spirit, no key beyond the one you have):
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/techniques --func LearnTechnique \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques --func LearnTechnique \
   --args ninefold-temper --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -204,7 +204,7 @@ which was wrong on both the cost arithmetic and the Body Tempering cap).
 ## 7 · Found a sect, swear the oath 🔑 needs funded key
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func CreateSect \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects --func CreateSect \
   --args "Azure Sect" --args "The river remembers." \
   --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
@@ -216,7 +216,7 @@ first sect); costs 100 XP. After: **156 XP**, Sect #1, rank Leader.
 
 ```sh
 # Sect Oath — you are now a sect member
-gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func CompleteQuest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests --func CompleteQuest \
   --args sect-oath --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -232,7 +232,7 @@ You need 150 XP for the second breakthrough (100% chance, 40 spirit, no
 material) and you have 236 XP. Cultivate if you want more headroom, then:
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/cultivation --func Breakthrough \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation --func Breakthrough \
   --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -244,24 +244,24 @@ remaining recipes (remember the 10-block harvest cooldown per location):
 
 ```sh
 # Spirit Beast Forest — Beast Core x1 (needs Qi Gathering, which you now have)
-gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest \
   --args spirit-forest --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 # Ashen Ruins — Iron Ore x2
-gnokey maketx call --pkgpath gno.land/r/realmcraft/world --func Harvest \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest \
   --args ashen-ruins --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 # Craft the Mountain Heart Plate (2x iron_ore + 1x beast_core) and the
 # Ring of Flowing Qi (2x spirit_herb + 1x spirit_stone — you hold 4 herbs
 # and 1 stone), then equip all three artifacts:
-gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting --func Craft \
   --args mountain-plate --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
-gnokey maketx call --pkgpath gno.land/r/realmcraft/crafting --func Craft \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting --func Craft \
   --args spirit-ring --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 for id in 1 2 3; do
-gnokey maketx call --pkgpath gno.land/r/realmcraft/artifacts --func Equip \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts --func Equip \
   --args $id --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 done
@@ -275,7 +275,7 @@ step-6 learn, three if you skipped it) and Void Step once (25 spirit,
 needs Qi Gathering + Ninefold learned):
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/techniques --func LearnTechnique \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques --func LearnTechnique \
   --args ninefold-temper --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 # ... repeat once more for level 3, then LearnTechnique void-step once
@@ -285,8 +285,8 @@ Check your combat power before fighting (read-only qeval, same
 `abci_query` pattern as step 1, `vm/qeval` with the base64 expression):
 
 ```sh
-curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qeval&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/realmcraft/quests.GuardianPower(address(\"YOUR-ADDRESS\"))').decode())")"
-curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qeval&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/realmcraft/quests.WinChance(address(\"YOUR-ADDRESS\"))').decode())")"
+curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qeval&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests.GuardianPower(address(\"YOUR-ADDRESS\"))').decode())")"
+curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qeval&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests.WinChance(address(\"YOUR-ADDRESS\"))').decode())")"
 ```
 
 Expected with the full gear above: combat power **126** (40 stage + 25
@@ -308,7 +308,7 @@ times its attempts to chosen heights to force a defeat and then a
 victory; on Onyx you attempt and observe instead.
 
 ```sh
-gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func FightGuardian \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests --func FightGuardian \
   --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
@@ -342,23 +342,23 @@ of it:
 ```sh
 gnokey add rowan
 # Fund it at https://faucet.gno.land, then:
-gnokey maketx call --pkgpath gno.land/r/realmcraft/players --func CreateCharacter \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players --func CreateCharacter \
   --args "Rowan" --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 rowan
-gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func JoinSect \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects --func JoinSect \
   --args 1 --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 rowan
 # As Wren (leader): granting an UNREGISTERED technique must fail:
-gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func GrantSectTechnique \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects --func GrantSectTechnique \
   --args "<rowan-address>" --args crimson-oath \
   --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 # Expected abort: `not registered to sect #1`
 # Register azure-dragon to sect #1 (leader only), then grant it to Rowan:
-gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func RegisterSectTechnique \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects --func RegisterSectTechnique \
   --args azure-dragon --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
-gnokey maketx call --pkgpath gno.land/r/realmcraft/sects --func GrantSectTechnique \
+gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects --func GrantSectTechnique \
   --args "<rowan-address>" --args azure-dragon \
   --gas-fee 5000ugnot --gas-wanted 5000000 \
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/p/realmcraft/types"
-	"gno.land/r/realmcraft/artifacts"
-	"gno.land/r/realmcraft/players"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
 )
 
 // createChar registers a character for addr. The caller must have run

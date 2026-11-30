@@ -88,6 +88,12 @@ if [ -n "$KEY_ADDR" ]; then
   BAL_TMP="$(mktemp)"
   if "$GNOKEY" query "bank/balances/$KEY_ADDR" -remote "$RPC" > "$BAL_TMP" 2>&1; then
     BAL_AMT="$(grep -o '"amount":"[0-9]*"' "$BAL_TMP" | head -n 1 | grep -o '[0-9]*' || true)"
+    if [ -z "${BAL_AMT:-}" ]; then
+      # gnokey v1.8.0 'query' prints 'data: "<N>ugnot"', not JSON -- parse that.
+      # (30 Nov 2026: the JSON-only parse found nothing and the script
+      # wrongly refused a funded key as zero-balance.)
+      BAL_AMT="$(grep -o '[0-9][0-9]*ugnot' "$BAL_TMP" | head -n 1 | sed 's/ugnot//' || true)"
+    fi
     if [ -z "${BAL_AMT:-}" ] || [ "$BAL_AMT" = "0" ]; then
       echo "BLOCKED: key $KEY ($KEY_ADDR) has no ugnot balance." >&2
       echo "Fund it at https://faucet.gno.land, then re-run." >&2
@@ -117,23 +123,23 @@ deploy() {
 }
 
 # Pure packages first.
-deploy "gno.land/p/realmcraft/types" "$ROOT/p/game_types"
-deploy "gno.land/p/realmcraft/rules" "$ROOT/p/game_rules"
+deploy "gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types" "$ROOT/p/game_types"
+deploy "gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules" "$ROOT/p/game_rules"
 # Base realm, then dependents in dependency order.
 # (artifacts and cultivation are independent of each other; both depend
 # only on players/types/rules, so their relative order is free.)
-deploy "gno.land/r/realmcraft/players"     "$ROOT/realms/r2-players"
-deploy "gno.land/r/realmcraft/artifacts"   "$ROOT/realms/r4-artifacts"
-deploy "gno.land/r/realmcraft/cultivation" "$ROOT/realms/r3-cultivation"
-deploy "gno.land/r/realmcraft/techniques"  "$ROOT/realms/r5-techniques"
-deploy "gno.land/r/realmcraft/sects"       "$ROOT/realms/r6-sects"
-deploy "gno.land/r/realmcraft/crafting"    "$ROOT/realms/r7-crafting"
-deploy "gno.land/r/realmcraft/quests"      "$ROOT/realms/r8-quests"
-deploy "gno.land/r/realmcraft/world"       "$ROOT/realms/r1-world"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"     "$ROOT/realms/r2-players"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"   "$ROOT/realms/r4-artifacts"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation" "$ROOT/realms/r3-cultivation"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"  "$ROOT/realms/r5-techniques"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"       "$ROOT/realms/r6-sects"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting"    "$ROOT/realms/r7-crafting"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests"      "$ROOT/realms/r8-quests"
+deploy "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world"       "$ROOT/realms/r1-world"
 
 if [ "$SIMULATE" = "only" ]; then
   echo "=== dry run done (nothing broadcast). Re-run without DRY_RUN=1 to deploy."
 else
   echo "=== deployed. Verify at:"
-  echo "https://latest.testnets.gno.land/r/realmcraft/world"
+  echo "https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world"
 fi

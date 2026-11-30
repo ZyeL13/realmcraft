@@ -8,14 +8,14 @@ package types
 // these constants are the single source of truth for interrealm caller
 // checks (cur.Previous().PkgPath() == RealmX).
 const (
-	RealmWorld       = "gno.land/r/realmcraft/world"
-	RealmPlayers     = "gno.land/r/realmcraft/players"
-	RealmCultivation = "gno.land/r/realmcraft/cultivation"
-	RealmArtifacts   = "gno.land/r/realmcraft/artifacts"
-	RealmTechniques  = "gno.land/r/realmcraft/techniques"
-	RealmSects       = "gno.land/r/realmcraft/sects"
-	RealmCrafting    = "gno.land/r/realmcraft/crafting"
-	RealmQuests      = "gno.land/r/realmcraft/quests"
+	RealmWorld       = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world"
+	RealmPlayers     = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+	RealmCultivation = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation"
+	RealmArtifacts   = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	RealmTechniques  = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"
+	RealmSects       = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
+	RealmCrafting    = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting"
+	RealmQuests      = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests"
 )
 
 // Stage is a cultivation stage, 0 (Mortal) through 7 (Ascendant).

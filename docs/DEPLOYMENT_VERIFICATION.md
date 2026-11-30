@@ -68,7 +68,7 @@ flag to pass: `-broadcast` defaults to `true`. Fixed in the doc:
 
 ### Dry-run mode (Test C)
 
-`gnokey maketx addpkg -pkgpath gno.land/p/realmcraft/types -pkgdir
+`gnokey maketx addpkg -pkgpath gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types -pkgdir
 ./p/game_types -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit
 1000000ugnot -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443
 -simulate only testkey`
@@ -122,10 +122,10 @@ subcommands are `download, graph, init, tidy, why` — there is no
 | Node build | `v1.8.0-rc.1` |
 | Moniker | `gno-core-rpc-public-i-0093c339287ae2ba8` |
 
-### Live qrender — same time, `vm/qrender` for `gno.land/r/realmcraft/world`
+### Live qrender — same time, `vm/qrender` for `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world`
 
 `ResponseBase.Error` `@type: /vm.InvalidPkgPathError`,
-`package not found: gno.land/r/realmcraft/world`. **World realm is
+`package not found: gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world`. **World realm is
 still not deployed.** (Supersedes the Phase-1 height 1517761.)
 
 ### Docs — `docs.gno.land` (search, crawled 2 days before this check)
@@ -184,7 +184,7 @@ artifacts #4 / cultivation #5 — both valid. The doc table is now
 aligned to the script order to remove the discrepancy.
 `gnowork.toml` is **0 bytes** (empty workspace file); packages resolve
 via their per-package `gnomod.toml` (`module =
-"gno.land/p/realmcraft/…"`, `gno = "0.9"`), all ten verified present
+"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/…"`, `gno = "0.9"`), all ten verified present
 and matching `docs/CONTRACTS.md` §1.
 
 ## 4. Storage deposit — real mechanism (v1.8.0)

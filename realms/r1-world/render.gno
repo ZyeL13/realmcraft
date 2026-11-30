@@ -4,14 +4,14 @@ import (
 	"strconv"
 	"strings"
 
-	"gno.land/p/realmcraft/rules"
-	"gno.land/p/realmcraft/types"
-	"gno.land/r/realmcraft/artifacts"
-	"gno.land/r/realmcraft/cultivation"
-	"gno.land/r/realmcraft/players"
-	"gno.land/r/realmcraft/quests"
-	"gno.land/r/realmcraft/sects"
-	"gno.land/r/realmcraft/techniques"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"
 )
 
 // materialIDs is the fixed display order for material inventories.
@@ -90,9 +90,9 @@ func renderHome() string {
 		"harvest materials, cultivate qi, break through the stages, forge " +
 		"living artifacts, learn techniques, found sects, and complete quests.\n\n")
 	b.WriteString("## How to begin\n\n")
-	b.WriteString("1. `CreateCharacter(name)` on `gno.land/r/realmcraft/players`.\n")
+	b.WriteString("1. `CreateCharacter(name)` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players`.\n")
 	b.WriteString("2. `Harvest(\"azure-river\")` here to gather Spirit Herbs.\n")
-	b.WriteString("3. `Cultivate()` on `gno.land/r/realmcraft/cultivation`, then `Breakthrough()`.\n\n")
+	b.WriteString("3. `Cultivate()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation`, then `Breakthrough()`.\n\n")
 	b.WriteString("## Locations (" + strconv.Itoa(len(rules.Locations())) + ")\n\n")
 	for _, l := range rules.Locations() {
 		b.WriteString("- **" + l.Name + "** (`" + l.ID + "`) — " + rules.MaterialName(l.MaterialID) +
@@ -296,7 +296,7 @@ func renderQuests() string {
 		b.WriteString(", reputation +" + strconv.FormatInt(q.RewardReputation, 10) + "\n\n")
 	}
 	b.WriteString("## The Ashen Guardian — combat\n\n")
-	b.WriteString("Challenge the guardian with `FightGuardian()` on `gno.land/r/realmcraft/quests`. " +
+	b.WriteString("Challenge the guardian with `FightGuardian()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests`. " +
 		"Each attempt costs 30 spirit + 1 Spirit Herb and attempts are " +
 		strconv.FormatInt(rules.GuardianCooldownBlocks, 10) + " blocks apart.\n\n")
 	b.WriteString("Combat power = stage x20 + equipped artifact power + equipped defense / 2 + " +
@@ -313,7 +313,7 @@ func renderArtifacts() string {
 		"Living artifacts carry their provenance on-chain: who forged them, " +
 		"from what materials, and where those materials came from.\n\n" +
 		"- Artifacts forged: " + strconv.FormatInt(artifacts.TotalArtifacts(), 10) + "\n" +
-		"- See one in detail at `gno.land/r/realmcraft/artifacts` — `/artifacts/<id>`.\n" +
+		"- See one in detail at `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts` — `/artifacts/<id>`.\n" +
 		"- See yours at `/player/<address>/inventory`.\n"
 }
 

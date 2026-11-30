@@ -108,7 +108,7 @@ Binaries: `~/workspace/realmcraft/.toolchain/{gno,gnokey}` (also
   Source: `gno-src/docs/resources/configuring-gno-projects.md`.
   Verified by probe (two realms + one pure package, `gno test ./...` green).
 - Realm imports another realm by its module path, e.g.
-  `"gno.land/r/realmcraft/players"`. Pure packages cannot import realms.
+  `"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"`. Pure packages cannot import realms.
   Test files must import every package they name (imports are file-scoped).
   Verified by probe (missing import in `_test.gno` failed type-check).
 - `gno.land/p/nt/...` helper packages (uassert, testutils, sanitize) live
@@ -129,7 +129,7 @@ Binaries: `~/workspace/realmcraft/.toolchain/{gno,gnokey}` (also
   Pearl retired, Staging down since 2026-07-10).
   NOT confirmed on that page: a `https://latest.testnets.gno.land` web
   host (the page lists only the RPC alias). `scripts/deploy.sh` prints
-  `https://latest.testnets.gno.land/r/realmcraft/world` as its verify URL;
+  `https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` as its verify URL;
   treat that host as unverified until a live check confirms it.
 - Deploy: `gnokey maketx addpkg -pkgpath <path> -pkgdir <dir>
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit <amount>

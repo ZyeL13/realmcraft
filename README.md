@@ -58,8 +58,8 @@ docs/                         # architecture, developer guide, verified APIs, de
 scripts/                      # deploy.sh
 ```
 
-Realm paths are `gno.land/r/realmcraft/<name>` and
-`gno.land/p/realmcraft/<name>`. The dependency graph is acyclic; see
+Realm paths are `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/<name>` and
+`gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/<name>`. The dependency graph is acyclic; see
 `docs/ARCHITECTURE.md` and the binding contracts in `docs/CONTRACTS.md`.
 
 ## Quickstart (local)
@@ -78,17 +78,17 @@ gno test ./...         # full suite; see TEST_LOG.md for the latest run
 
 ```bash
 # 1. Create a character (one per address)
-gnokey maketx call -pkgpath gno.land/r/realmcraft/players -func CreateCharacter \
+gnokey maketx call -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players -func CreateCharacter \
   -args "Li Bai" -gas-fee 2000ugnot -gas-wanted 2000000 \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <key>
 
 # 2. Harvest spirit herbs at Azure River Valley, then cultivate
-gnokey maketx call -pkgpath gno.land/r/realmcraft/world -func Harvest \
+gnokey maketx call -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world -func Harvest \
   -args azure-river ... <key>
-gnokey maketx call -pkgpath gno.land/r/realmcraft/cultivation -func Cultivate ... <key>
+gnokey maketx call -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation -func Cultivate ... <key>
 
 # 3. Read the world (no key needed)
-# https://latest.testnets.gno.land/r/realmcraft/world
+# https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world
 ```
 
 Full demo script: `docs/DEMO.md`. Deployment: `docs/DEPLOYMENT.md`

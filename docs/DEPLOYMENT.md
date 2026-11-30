@@ -7,7 +7,7 @@
 - **RPC:** `https://rpc.onyx.testnets.gno.land:443`
   (alias that always points at the current testnet:
   `https://rpc.latest.testnets.gno.land:443`)
-- **Web (realm browser):** `https://latest.testnets.gno.land/r/realmcraft/world`
+- **Web (realm browser):** `https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world`
 - **Faucet:** `https://faucet.gno.land` (testnet GNOT; Onyx Faucet listed
   Available, verified 30 Nov 2026)
 - **Toolchain:** gno v1.8.0 — `gnokey` at
@@ -17,7 +17,12 @@
   endpoint and order claim below was re-verified against the v1.8.0
   toolchain and the live chain on 30 Nov 2026.
 
-## Deployment status: BLOCKED — no key, no funds
+## Deployment status: FUNDED, NOT YET DEPLOYED — blocked on key passphrase prompt
+
+- Key `realmcraft` exists on the VPS; address `g1tvaha80dyrg73z3tgx6m0wtsfymh2npfezaqd2`; balance **100000000ugnot (100 GNOT)**, verified via `gnokey query bank/balances/...` (30 Nov 2026 ~16:22 WIB).
+- `scripts/deploy.sh` had a balance-parse bug: it grepped the query output for a JSON `"amount":"..."` field, but gnokey v1.8.0 `query` prints `data: "<N>ugnot"` — the parse found nothing and the script wrongly refused the funded key as zero-balance (dry run 30 Nov ~16:24 WIB). Fixed 30 Nov ~16:25 WIB (fallback parse of `data: "<N>ugnot"`; `bash -n` clean; md5-verified identical on VPS + local).
+- Dry run 30 Nov ~16:26 WIB (`DRY_RUN=1 KEY=realmcraft ./scripts/deploy.sh` on the VPS) got past the balance check (`balance: 100000000ugnot (query ok)`) and **blocked at the first `addpkg`** (`gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types`, `[simulate=only]`): gnokey printed `Enter password.` then `inappropriate ioctl for device` and exited — no TTY on the non-interactive SSH session, so the key passphrase could not be entered. No package was simulated and nothing was broadcast. The script aborted via `set -e`; no stray processes remain.
+- **Unblock:** run the deploy from an interactive terminal on the VPS (owner's own shell, where the passphrase can be typed at each `maketx` prompt), or add a documented non-interactive passphrase mechanism to `deploy.sh` first. Do NOT reset/recreate the key and do NOT pass the passphrase via chat or a file.
 
 **Nothing has been deployed.** Verified 30 Nov 2026:
 
@@ -27,7 +32,7 @@
 - No faucet funds have been obtained (there is no address to fund yet).
 - Live chain check 30 Nov 2026 13:27:59 WIB: Onyx is at height **1518096**,
   `network: onyx-1`, `catching_up: false`, node build `v1.8.0-rc.1`;
-  `gno.land/r/realmcraft/world` still returns
+  `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` still returns
   `/vm.InvalidPkgPathError` ("package not found") — not deployed.
 
 Do not report a deployment, a package path as live, or a transaction hash
@@ -73,16 +78,16 @@ edge; the order below is a valid topological order):
 
 | # | Package | Path | Directory | Imports (realmcraft) |
 |---|---|---|---|---|
-| 1 | types | `gno.land/p/realmcraft/types` | `p/game_types` | — |
-| 2 | rules | `gno.land/p/realmcraft/rules` | `p/game_rules` | types |
-| 3 | players | `gno.land/r/realmcraft/players` | `realms/r2-players` | types, rules |
-| 4 | artifacts | `gno.land/r/realmcraft/artifacts` | `realms/r4-artifacts` | types, rules |
-| 5 | cultivation | `gno.land/r/realmcraft/cultivation` | `realms/r3-cultivation` | players, types, rules |
-| 6 | techniques | `gno.land/r/realmcraft/techniques` | `realms/r5-techniques` | players, types, rules |
-| 7 | sects | `gno.land/r/realmcraft/sects` | `realms/r6-sects` | players, techniques, types, rules |
-| 8 | crafting | `gno.land/r/realmcraft/crafting` | `realms/r7-crafting` | players, artifacts, types, rules |
-| 9 | quests | `gno.land/r/realmcraft/quests` | `realms/r8-quests` | players, artifacts, sects, techniques, types, rules |
-| 10 | world | `gno.land/r/realmcraft/world` | `realms/r1-world` | players, cultivation, artifacts, techniques, sects, quests, types, rules |
+| 1 | types | `gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types` | `p/game_types` | — |
+| 2 | rules | `gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules` | `p/game_rules` | types |
+| 3 | players | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players` | `realms/r2-players` | types, rules |
+| 4 | artifacts | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts` | `realms/r4-artifacts` | types, rules |
+| 5 | cultivation | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation` | `realms/r3-cultivation` | players, types, rules |
+| 6 | techniques | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques` | `realms/r5-techniques` | players, types, rules |
+| 7 | sects | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects` | `realms/r6-sects` | players, techniques, types, rules |
+| 8 | crafting | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting` | `realms/r7-crafting` | players, artifacts, types, rules |
+| 9 | quests | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests` | `realms/r8-quests` | players, artifacts, sects, techniques, types, rules |
+| 10 | world | `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` | `realms/r1-world` | players, cultivation, artifacts, techniques, sects, quests, types, rules |
 
 Steps 4–6 are independent of each other (all depend only on players /
 types / rules) and may run in any order; steps 7–10 must follow the table.
@@ -130,7 +135,7 @@ gas or deposit, raise the value and re-run.
 
 ```sh
 # Simulate one package without broadcasting:
-gnokey maketx addpkg -pkgpath gno.land/p/realmcraft/types -pkgdir ./p/game_types \
+gnokey maketx addpkg -pkgpath gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types -pkgdir ./p/game_types \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -simulate only -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
@@ -158,52 +163,52 @@ the value actually used in the deployment log below.
 
 ```sh
 # 1 — types (pure)
-gnokey maketx addpkg -pkgpath gno.land/p/realmcraft/types -pkgdir ./p/game_types \
+gnokey maketx addpkg -pkgpath gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types -pkgdir ./p/game_types \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 2 — rules (pure)
-gnokey maketx addpkg -pkgpath gno.land/p/realmcraft/rules -pkgdir ./p/game_rules \
+gnokey maketx addpkg -pkgpath gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules -pkgdir ./p/game_rules \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 3 — players
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/players -pkgdir ./realms/r2-players \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players -pkgdir ./realms/r2-players \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 4 — artifacts
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/artifacts -pkgdir ./realms/r4-artifacts \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts -pkgdir ./realms/r4-artifacts \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 5 — cultivation
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/cultivation -pkgdir ./realms/r3-cultivation \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation -pkgdir ./realms/r3-cultivation \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 6 — techniques
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/techniques -pkgdir ./realms/r5-techniques \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques -pkgdir ./realms/r5-techniques \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 7 — sects
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/sects -pkgdir ./realms/r6-sects \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects -pkgdir ./realms/r6-sects \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 8 — crafting
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/crafting -pkgdir ./realms/r7-crafting \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting -pkgdir ./realms/r7-crafting \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 9 — quests
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/quests -pkgdir ./realms/r8-quests \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests -pkgdir ./realms/r8-quests \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 
 # 10 — world (Render aggregator, last)
-gnokey maketx addpkg -pkgpath gno.land/r/realmcraft/world -pkgdir ./realms/r1-world \
+gnokey maketx addpkg -pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world -pkgdir ./realms/r1-world \
   -gas-fee 5000ugnot -gas-wanted 5000000 -max-deposit 1000000ugnot \
   -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <keyname>
 ```
@@ -219,14 +224,14 @@ After each `addpkg`, confirm the package is live before continuing:
 
 ```sh
 # Render the world home — should return the world markdown, not an error.
-curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qrender&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/realmcraft/world:').decode())")"
+curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qrender&data=$(python3 -c "import base64;print(base64.b64encode(b'gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world:').decode())")"
 ```
 
 A live package returns base64 markdown in `result.response.Value`. An
 undeployed package returns `ResponseBase.Error` with
 `@type: /vm.InvalidPkgPathError` — that is what the chain answers today
 (verified 30 Nov 2026 13:27:59 WIB: Onyx is live at height 1518096, and
-`gno.land/r/realmcraft/world` is not deployed). Then walk the demo in
+`gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` is not deployed). Then walk the demo in
 `docs/DEMO.md` end to end, and remove the frontend's NOT YET DEPLOYED
 banner only after the live panel renders real data.
 
@@ -234,4 +239,4 @@ banner only after the live panel renders real data.
 
 | Date | Package | Tx hash | Deployer key | Storage deposit used | Notes |
 |---|---|---|---|---|---|
-| — | — | — | — | — | _No deployments yet (blocked: no key, no funds)._ |
+| — | — | — | — | — | _No deployments yet. Key funded (100 GNOT, 30 Nov ~16:22 WIB); dry run 30 Nov ~16:26 WIB blocked on the key-passphrase prompt (no TTY) at the first addpkg — see status above._ |
