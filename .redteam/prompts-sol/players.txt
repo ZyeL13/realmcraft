@@ -1,0 +1,680 @@
+You are an careful code reviewer auditing Gno (gno v1.8.0) game code. Your job is to find logic errors — not style, not generic best practice. Every finding must come with a concrete reproduction sketch: exact function calls in order, the the caller's role (ordinary user with a character, sect leader, etc.), amounts, and the exact corrupted state or extracted value. A finding without a concrete reproduction sketch is not a finding.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch (`revive` is never used in this codebase). `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps.
+
+TRUST MODEL (verified, do not re-litigate): user-facing mutators require a direct user call; interrealm mutators require the caller's exact PkgPath against an allow-list in the `types` package. A realm trusts the calling realm to pass the true user address it authenticated itself (one-hop trust). Reads are open. Getters return value copies.
+
+DO NOT RE-REPORT these — already found in a prior audit and FIXED, or documented as intentional design:
+- RT-01 FIXED (commit 5a8996d): `CreateCharacter` now rejects a display name
+  already taken by another address (case-insensitive ASCII fold). Duplicate
+  display names are NOT a finding anymore.
+- RT-02 FIXED (commit 5a8996d): `craftsmans-proof` Requirement text now reads
+  "Forge any artifact with your own hands.", matching the ever-crafted check
+  (`PlayerHasCrafted`) and the quest Desc. Text-vs-check mismatch is gone.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — all echo sites wrap
+  the sanitized string in backticks, so payloads render as literal text.
+- Luna's cleared near-misses (do not re-report as findings): breakthrough
+  renewal heal (intentional); transfer auto-unequip + same-category equip
+  loop (no double-equip); `GrantTechnique` not checking stage/prereq
+  (sects realm is the authorization point, by design); Member cannot do
+  Leader/Elder actions (double-gated); `Craft` consume-before-mint (panic
+  reverts); `FightGuardian` vs `CompleteQuest` double-claim (victory marks
+  completed first); `Harvest` grant-before-cooldown-record (panic reverts);
+  `first-steps` herbs cannot be borrowed (no material transfer);
+  `sect-oath` requires current membership at claim; breakthrough-failure
+  farming (+5 XP) is worse than cultivating (+8 XP); `FightGuardian` defeat
+  at HP 1 deals 0 damage (cosmetic); `Contribute` 10-19 XP -> +1 rep matches
+  the stated 1-per-10 rate; `GuardianPower` counts technique levels kept
+  after leaving a sect (documented "knowledge cannot be unlearned"); sect
+  registry entries for a deleted sect ID are unreachable (IDs never reused);
+  `RecordAchievement` on a deleted sect fails closed; `CreateSect` charges
+  100 XP before creating; pagination `offset + limit` cannot overflow
+  (limit <= 50, `end` computed only when `offset < total`).
+
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- Render markdown injection via echoed paths (fixed: `rules.SanitizeRender` at echo sites).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Sect-bound technique binding to sect ID 1 (superseded: per-sect registry in techniques realm).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT a finding.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT a finding.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+- `BreakthroughRoll` MinInt64 overflow edge — negligible, not a finding.
+
+
+SECOND ROUND — READ THIS FIRST: a first review pass (Luna) already reviewed
+this exact codebase and found 0 Critical / 0 High / 0 Medium. Two Low findings
+were FIXED in the code you are reading, and one Low claim was REFUTED. Your job
+is to find what a first pass MISSES. Do not repeat Luna's shallow checks and do
+not re-report anything in the do-not-re-report list. Go deeper:
+- Arithmetic: every addition/subtraction/multiplication on int64 with
+  player-influenced inputs — overflow, underflow, negative amounts, division
+  truncation, `x+1` at MaxInt64, `amt-1` at 0, `now - last` when `last > now`.
+- Ordering: in every multi-step mutator, walk the checks in order. Is a cost
+  spent before a check that can still fail? Is a reward granted before the
+  state that prevents a second grant? Is a record written before the value it
+  records is final? Assume a panic anywhere reverts everything — but look for
+  NON-panic failure paths (early returns, `if` branches that skip a write).
+- Cross-realm trust: every interrealm mutator trusts the caller to pass the
+  TRUE user address. Which callers can reach it, and does each caller actually
+  authenticate that address first? Look for a caller that passes an address it
+  took from ITS caller without checking, or a user-facing function that calls
+  an interrealm mutator with an player-chosen address argument.
+- Storage keys: map keys built from strings/IDs — can two different logical
+  entities collide on one key (name vs ID, address string vs int, sect ID vs
+  technique ID)? Can a key be crafted by an player to overwrite another
+  entity's record?
+- Gas blocking other players: every loop over a collection whose size an a player can grow
+  (players, artifacts per owner, sect members, techniques, quests). Is there a
+  function whose gas grows unboundedly with player-created entries, so a
+  later legitimate call exceeds the block gas limit? Sorts (O(n^2)?), full
+  scans on every call, Render functions that iterate everything.
+- Boundary values: 0, 1, MaxInt64, empty string, max-length string, first
+  element, last element, exactly-at-the-limit (limit 50, offset == total).
+- Be skeptical of your OWN first impression: for each candidate finding, try
+  to construct the defense (why it cannot happen) before reporting it. If you
+  cannot kill it, report it with the exact reproduction sketch. Prefer ONE solid
+  deep finding over five shallow ones.
+
+OUTPUT FORMAT — findings ranked by severity, one block per finding, nothing else (no intro, no generic advice section):
+```
+SEVERITY: Critical|High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+REPRODUCTION: <exact call sequence, player role, amounts, resulting state>
+IMPACT: <what value/state is corrupted or extracted>
+FIX: <one-line fix suggestion>
+```
+If you find nothing unintended gainable, output exactly: `NO FINDINGS` followed by the single strongest near-miss you checked and why the unintended gain fails.
+Rank honestly: Critical = taking another player's assets / permanently breaking game state / authorization error reachable by an ordinary user transaction. High = unintended value gain or gaining a role the player should not have needing only normal gameplay. Medium = edge-case abuse or blocking other players with bounded impact. Low = cosmetic / info leak / defense-in-depth.
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.
+FOCUS — players realm (identity, materials, harvest ledger, leaderboard):
+- Interrealm mutator allow-lists: is any function callable by a realm that should NOT be able to call it, letting that realm's user-facing function move another player's XP/spirit/materials/HP/stage/sect?
+- Amount validation on every mutator: negative / zero / overflow amounts (int64) that inflate a balance or skip a cost.
+- `CreateCharacter`: can one address get two characters, or get starter materials twice? Can a name impersonate another player or a system entity?
+- Material inventory: can a balance go negative? Can a material be created without harvest/craft/quest reward (e.g. via `AddMaterial`'s callers)? Is `GetMaterial` vs direct map access consistent everywhere?
+- Harvest ledger (`lastHarvest`): can the cooldown be reset, skiped, or made negative so `now - last < 10` passes when it should not? First-harvest-always-allowed edge: can `last == 0` be re-triggered?
+- Pagination (`ListPlayers`, `TopPlayers`, `validatePage`): offset/limit tricks, nondeterministic ordering, ties, empty-page vs error.
+- `TopPlayers` sort: can a player inflate rank (XP from a source that should not count)?
+- `SetStage` / `SetSect`: what happens if the calling realm passes a stage/sect the player should not have — is every call site actually validating?
+
+SECOND-ROUND DEEPENERS — players realm:
+- `AddXP` / `SpendXP` / `AddSpirit` / `SpendSpirit` / `AddMaterial` / `ConsumeMaterials` / `AddReputation` / `DamageHP` / `RestoreHP` / `SetStage` / `SetSect`: for EACH, list (a) every caller, (b) whether the caller authenticated the address it passes, (c) whether amt is validated (>0, no overflow). Any caller that passes an amount derived from player input (quest reward fields, contribution amount, technique cost) without its own validation is a suspect.
+- `SpendXP` / `SpendSpirit`: is the balance check `balance >= amt` or `balance > amt`? Is there a path where amt is 0 (free) or negative (spending negative XP ADDS XP)? Walk `ConsumeMaterials` for a zero-amount or duplicate-ID path that still returns success.
+- `RestoreHP`: is the heal `p.HP + amt` capped at MaxHP, or can HP exceed MaxHP? If capped, where is the cap — and is there a caller that passes MaxHP as amt (double-counting)? `DamageHP`: amt exactly == HP (HP becomes 0 — is HP 0 a valid state anywhere? what reads HP==0 as alive?).
+- Material map: `GetMaterial` returns 0 for missing keys — is there a function that treats "missing" differently from "0" (e.g. a check `if qty == 0` that also fires for a never-owned material)? Can `AddMaterial` be reached with a material ID that no location/quest/recipe knows, creating a phantom material?
+- `lastHarvest` / `lastCultivate` ledgers: keys are per-location / per-player — is the key the location ID string or the player address? Could two locations share a ledger key? `now - last`: if `last` is ever written as a FUTURE height (is there any write of `now + something`?), the cooldown becomes negative-duration and `now - last < 10` fails forever (denial of service on the player's own harvest).
+- `TopPlayers` sort: is it a stable sort? With equal XP, is the order deterministic across heights (map iteration order in Gno is deterministic, but is the SORT keyed only on XP — ties broken by what)? Could two players with equal XP swap ranks between renders (nondeterministic leaderboard)?
+- Name index (NEW, commit 5a8996d): the uniqueness scan is O(n) over creation order — gas blocking other players: can an player create many characters (one per address — addresses are free?) to make every later `CreateCharacter` expensive? How many addresses can one player control on a testnet (faucet-funded)? Is the scan bounded?
+
+SOURCE CODE:
+
+===== FILE: realms/r2-players/players.gno =====
+// Package players is the RealmCraft identity realm: one character per
+// address, plus the per-player material inventory and harvest ledger.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): user-facing functions authenticate
+// the player via cur.Previous() (direct user call only). Interrealm
+// mutators authenticate the CALLING REALM by exact PkgPath and trust that
+// realm to pass the true user address it authenticated itself. No realm
+// mutates another realm's state except through these public functions.
+package players
+
+import (
+	"chain/runtime"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+)
+
+var (
+	players     map[address]types.Player
+	materials   map[address]map[string]int64
+	lastHarvest map[address]map[string]int64
+	total       int64
+	// order records addresses in creation order, so ListPlayers can
+	// return players deterministically (map iteration order is not).
+	order []address
+)
+
+func init() {
+	players = make(map[address]types.Player)
+	materials = make(map[address]map[string]int64)
+	lastHarvest = make(map[address]map[string]int64)
+	total = 0
+	order = make([]address, 0)
+}
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("players: direct user call required")
+	}
+	return prev.Address()
+}
+
+// requireCaller panics unless the immediate caller realm is exactly path.
+func requireCaller(cur realm, path string) {
+	if cur.Previous().PkgPath() != path {
+		panic("players: unauthorized caller realm: " + cur.Previous().PkgPath())
+	}
+}
+
+// requireAnyCaller panics unless the immediate caller realm is one of paths.
+func requireAnyCaller(cur realm, paths ...string) {
+	got := cur.Previous().PkgPath()
+	for _, p := range paths {
+		if got == p {
+			return
+		}
+	}
+	panic("players: unauthorized caller realm: " + got)
+}
+
+// mustExist returns the player's record, panicking if there is none.
+func mustExist(addr address) types.Player {
+	p, ok := players[addr]
+	if !ok {
+		panic("players: no character for this address; call CreateCharacter first")
+	}
+	return p
+}
+
+// foldName lowercases ASCII A-Z for case-insensitive name comparison.
+// Names are ASCII-only (rules.ValidateName), so a byte-wise fold is exact.
+func foldName(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + ('a' - 'A')
+		}
+	}
+	return string(b)
+}
+
+// CreateCharacter registers one character per address.
+func CreateCharacter(cur realm, name string) {
+	me := requireUser(cur)
+	if _, ok := players[me]; ok {
+		panic("players: character already exists for this address")
+	}
+	if !rules.ValidateName(name) {
+		panic("players: invalid name (2-24 chars, letters/digits/space/_/-)")
+	}
+	// Display names must be unique (case-insensitive) so the leaderboard
+	// cannot show two indistinguishable entries. (RT-01.)
+	for _, addr := range order {
+		if foldName(players[addr].Name) == foldName(name) {
+			panic("players: name already taken")
+		}
+	}
+	players[me] = types.Player{
+		Addr:          me,
+		Name:          name,
+		Stage:         types.StageMortal,
+		XP:            0,
+		HP:            100,
+		MaxHP:         100,
+		Spirit:        50,
+		MaxSpirit:     50,
+		Reputation:    0,
+		SectID:        0,
+		CreatedHeight: runtime.ChainHeight(),
+	}
+	mats := make(map[string]int64)
+	for _, m := range rules.StarterMaterials() {
+		mats[m.ID] = m.Amt
+	}
+	materials[me] = mats
+	lastHarvest[me] = make(map[string]int64)
+	total++
+	order = append(order, me)
+}
+
+// --- interrealm mutators (caller-path checked) ---
+
+// GrantXP adds XP. Callers: cultivation, quests.
+func GrantXP(cur realm, to address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: GrantXP amount must be positive")
+	}
+	p := mustExist(to)
+	p.XP += amt
+	players[to] = p
+}
+
+// SpendXP removes XP. Callers: cultivation, sects.
+func SpendXP(cur realm, from address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmSects)
+	if amt <= 0 {
+		panic("players: SpendXP amount must be positive")
+	}
+	p := mustExist(from)
+	if p.XP < amt {
+		panic("players: insufficient XP")
+	}
+	p.XP -= amt
+	players[from] = p
+}
+
+// GrantSpirit adds spirit, capped at MaxSpirit. Callers: cultivation, quests.
+func GrantSpirit(cur realm, to address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: GrantSpirit amount must be positive")
+	}
+	p := mustExist(to)
+	p.Spirit += amt
+	if p.Spirit > p.MaxSpirit {
+		p.Spirit = p.MaxSpirit
+	}
+	players[to] = p
+}
+
+// SpendSpirit removes spirit. Callers: cultivation, techniques, quests.
+func SpendSpirit(cur realm, from address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmTechniques, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: SpendSpirit amount must be positive")
+	}
+	p := mustExist(from)
+	if p.Spirit < amt {
+		panic("players: insufficient spirit energy")
+	}
+	p.Spirit -= amt
+	players[from] = p
+}
+
+// SetStage sets the cultivation stage. Caller: cultivation.
+// Advancing a stage raises the spirit/HP caps (rules.MaxSpiritForStage /
+// MaxHPForStage) and renews the body: spirit and HP are restored to the new
+// maxima ("the breakthrough renews the meridians").
+func SetStage(cur realm, addr address, stage types.Stage) {
+	requireCaller(cur, types.RealmCultivation)
+	if stage < types.StageMortal || stage > types.StageAscendant {
+		panic("players: invalid stage")
+	}
+	p := mustExist(addr)
+	p.Stage = stage
+	p.MaxSpirit = rules.MaxSpiritForStage(stage)
+	p.MaxHP = rules.MaxHPForStage(stage)
+	p.Spirit = p.MaxSpirit
+	p.HP = p.MaxHP
+	players[addr] = p
+}
+
+// SetSect sets sect membership (0 = none). Caller: sects.
+func SetSect(cur realm, addr address, sectID int64) {
+	requireCaller(cur, types.RealmSects)
+	if sectID < 0 {
+		panic("players: invalid sect id")
+	}
+	p := mustExist(addr)
+	p.SectID = sectID
+	players[addr] = p
+}
+
+// AddReputation adds reputation. Caller: quests ONLY (sects raises its
+// own reputation internally via RecordAchievement and never calls this).
+// The amount must be positive: quest rewards are all positive, and a
+// zero/negative grant would be a no-op or a silent reputation cut with
+// no audit trail. (Audit F-05, Phase 2.)
+func AddReputation(cur realm, addr address, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: AddReputation amount must be positive")
+	}
+	p := mustExist(addr)
+	p.Reputation += amt
+	players[addr] = p
+}
+
+// AddMaterial grants materials. Callers: world, quests.
+func AddMaterial(cur realm, to address, matID string, amt int64) {
+	requireAnyCaller(cur, types.RealmWorld, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: AddMaterial amount must be positive")
+	}
+	if !rules.IsMaterial(matID) {
+		panic("players: unknown material: " + matID)
+	}
+	mustExist(to)
+	m := materials[to]
+	if m == nil {
+		m = make(map[string]int64)
+		materials[to] = m
+	}
+	m[matID] += amt
+}
+
+// ConsumeMaterial removes one material. Caller: cultivation.
+func ConsumeMaterial(cur realm, from address, matID string, amt int64) {
+	requireCaller(cur, types.RealmCultivation)
+	if amt <= 0 {
+		panic("players: ConsumeMaterial amount must be positive")
+	}
+	mustExist(from)
+	if GetMaterial(from, matID) < amt {
+		panic("players: insufficient material: " + matID)
+	}
+	materials[from][matID] -= amt
+}
+
+// ConsumeMaterials atomically consumes up to three materials: it checks
+// ALL balances first and only then deducts, so a failed craft never
+// partially consumes. Caller: crafting. A repeated material ID across
+// the three slots is rejected: without this, a recipe listing the same
+// material twice would check the balance once and deduct twice, driving
+// it negative. (Audit F-06, Phase 2 — latent with current recipes.)
+func ConsumeMaterials(cur realm, from address, m1, m2, m3 types.MaterialReq) {
+	requireCaller(cur, types.RealmCrafting)
+	mustExist(from)
+	reqs := [3]types.MaterialReq{m1, m2, m3}
+	seen := make(map[string]bool)
+	for _, r := range reqs {
+		if r.ID == "" {
+			continue
+		}
+		if seen[r.ID] {
+			panic("players: ConsumeMaterials duplicate material: " + r.ID)
+		}
+		seen[r.ID] = true
+		if r.Amt <= 0 {
+			panic("players: ConsumeMaterials amount must be positive")
+		}
+		if GetMaterial(from, r.ID) < r.Amt {
+			panic("players: insufficient material: " + r.ID)
+		}
+	}
+	for _, r := range reqs {
+		if r.ID == "" {
+			continue
+		}
+		materials[from][r.ID] -= r.Amt
+	}
+}
+
+// RecordHarvest records a harvest at a location. Caller: world.
+func RecordHarvest(cur realm, addr address, locID string, height int64) {
+	requireCaller(cur, types.RealmWorld)
+	mustExist(addr)
+	lh := lastHarvest[addr]
+	if lh == nil {
+		lh = make(map[string]int64)
+		lastHarvest[addr] = lh
+	}
+	lh[locID] = height
+}
+
+// RecordBreakthrough records a breakthrough attempt outcome.
+// Caller: cultivation.
+func RecordBreakthrough(cur realm, addr address, success bool) {
+	requireCaller(cur, types.RealmCultivation)
+	p := mustExist(addr)
+	if success {
+		p.Breakthroughs++
+	} else {
+		p.FailedBreakthroughs++
+	}
+	players[addr] = p
+}
+
+// DamageHP reduces HP by amt, floored at 0 (never negative). Caller:
+// quests (Ashen Guardian defeat cost). The quests realm itself caps the
+// defeat damage so a player's HP never drops below 1 in a fight.
+func DamageHP(cur realm, addr address, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt < 0 {
+		panic("players: DamageHP amount must not be negative")
+	}
+	p := mustExist(addr)
+	p.HP -= amt
+	if p.HP < 0 {
+		p.HP = 0
+	}
+	players[addr] = p
+}
+
+// RestoreHP restores HP by amt, capped at MaxHP. Caller: quests (Ashen
+// Guardian victory renewal: the guardian's fall renews you).
+func RestoreHP(cur realm, addr address, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt < 0 {
+		panic("players: RestoreHP amount must not be negative")
+	}
+	p := mustExist(addr)
+	p.HP += amt
+	if p.HP > p.MaxHP {
+		p.HP = p.MaxHP
+	}
+	players[addr] = p
+}
+
+// ConsumeMaterialFor removes one material. Caller: quests (Ashen
+// Guardian attempt cost). This is the quests realm's own narrow mutator:
+// ConsumeMaterial stays cultivation-only and its allow-list is not
+// widened. Sufficient balance or panic.
+func ConsumeMaterialFor(cur realm, from address, matID string, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: ConsumeMaterialFor amount must be positive")
+	}
+	if !rules.IsMaterial(matID) {
+		panic("players: unknown material: " + matID)
+	}
+	mustExist(from)
+	if GetMaterial(from, matID) < amt {
+		panic("players: insufficient material: " + matID)
+	}
+	materials[from][matID] -= amt
+}
+
+// --- reads ---
+
+// HasPlayer reports whether an address has a character.
+func HasPlayer(addr address) bool {
+	_, ok := players[addr]
+	return ok
+}
+
+// GetPlayer returns a copy of the player's record.
+func GetPlayer(addr address) types.Player {
+	return mustExist(addr)
+}
+
+// GetMaterial returns how much of a material a player holds.
+func GetMaterial(addr address, matID string) int64 {
+	if m, ok := materials[addr]; ok {
+		return m[matID]
+	}
+	return 0
+}
+
+// GetLastHarvest returns the block height of a player's last harvest at a
+// location (0 = never).
+func GetLastHarvest(addr address, locID string) int64 {
+	if lh, ok := lastHarvest[addr]; ok {
+		return lh[locID]
+	}
+	return 0
+}
+
+// TotalPlayers returns the number of registered characters.
+func TotalPlayers() int64 {
+	return total
+}
+
+// maxPageSize caps any paged list at 50 entries.
+const maxPageSize int64 = 50
+
+// validatePage panics on invalid pagination args (offset < 0 or
+// limit <= 0) and clamps limit to maxPageSize. It returns the effective
+// limit to use.
+func validatePage(offset, limit int64) int64 {
+	if offset < 0 {
+		panic("players: offset must be >= 0")
+	}
+	if limit <= 0 {
+		panic("players: limit must be > 0")
+	}
+	if limit > maxPageSize {
+		limit = maxPageSize
+	}
+	return limit
+}
+
+// pagePlayers returns the [offset, offset+limit) window of an already
+// ordered list plus the total length. An offset beyond the end returns an
+// empty slice and the total (not an error).
+func pagePlayers(all []types.Player, offset, limit int64) ([]types.Player, int64) {
+	total := int64(len(all))
+	if offset >= total {
+		return make([]types.Player, 0), total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	return all[offset:end], total
+}
+
+// ListPlayers returns all players in creation order (CreatedHeight, then
+// address as tiebreak — the order slice records insertion order),
+// paginated, plus the total number of registered characters.
+func ListPlayers(offset, limit int64) ([]types.Player, int64) {
+	limit = validatePage(offset, limit)
+	all := make([]types.Player, 0, len(order))
+	for _, addr := range order {
+		if p, ok := players[addr]; ok {
+			all = append(all, p)
+		}
+	}
+	return pagePlayers(all, offset, limit)
+}
+
+// higherRank reports whether a outranks b in the leaderboard order: XP
+// descending, then CreatedHeight ascending, then address ascending (so
+// the order is fully deterministic even for same-height, same-XP ties).
+func higherRank(a, b types.Player) bool {
+	if a.XP != b.XP {
+		return a.XP > b.XP
+	}
+	if a.CreatedHeight != b.CreatedHeight {
+		return a.CreatedHeight < b.CreatedHeight
+	}
+	return a.Addr.String() < b.Addr.String()
+}
+
+// TopPlayers returns the top players by XP, descending (value copies),
+// paginated, plus the total number of registered characters. The
+// leaderboard order is XP desc, then CreatedHeight asc, then address asc.
+func TopPlayers(offset, limit int64) ([]types.Player, int64) {
+	limit = validatePage(offset, limit)
+	all := make([]types.Player, 0, len(players))
+	for _, p := range players {
+		all = append(all, p)
+	}
+	// Simple selection sort (player counts are small).
+	for i := 0; i < len(all); i++ {
+		best := i
+		for j := i + 1; j < len(all); j++ {
+			if higherRank(all[j], all[best]) {
+				best = j
+			}
+		}
+		all[i], all[best] = all[best], all[i]
+	}
+	return pagePlayers(all, offset, limit)
+}
+
+
+===== FILE: realms/r2-players/render.gno =====
+package players
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+)
+
+// Render returns markdown pages for the players realm.
+// Routes: "" (home), "player/<address>" (profile), "leaderboard".
+func Render(path string) string {
+	if path == "" {
+		return "# RealmCraft — Players\n\n" +
+			"The First Ascendant keeps one character per soul. " +
+			"Call `CreateCharacter(name)` to begin as a Mortal.\n\n" +
+			"- Characters registered: " + strconv.FormatInt(total, 10) + "\n" +
+			"- Routes: `/player/<address>` for a profile, `/leaderboard` for the top cultivators.\n"
+	}
+	if path == "leaderboard" {
+		top, total := TopPlayers(0, 10)
+		var b strings.Builder
+		b.WriteString("# Leaderboard — Top Cultivators\n\n")
+		b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
+		if len(top) == 0 {
+			b.WriteString("No cultivators yet. The mountain waits.\n")
+			return b.String()
+		}
+		for i, p := range top {
+			b.WriteString(strconv.Itoa(i+1) + ". **" + p.Name + "** — " +
+				p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
+		}
+		if total > 10 {
+			b.WriteString("\nNext page: `TopPlayers(10, 10)`.\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + p.Name + "\n\n")
+		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+		b.WriteString("- HP: " + strconv.FormatInt(p.HP, 10) + "/" + strconv.FormatInt(p.MaxHP, 10) + "\n")
+		b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+		b.WriteString("- Reputation: " + strconv.FormatInt(p.Reputation, 10) + "\n")
+		if p.SectID != 0 {
+			b.WriteString("- Sect: #" + strconv.FormatInt(p.SectID, 10) + "\n")
+		} else {
+			b.WriteString("- Sect: none\n")
+		}
+		b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+			" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+		b.WriteString("- Materials: ")
+		first := true
+		for _, id := range []string{"spirit_herb", "iron_ore", "spirit_stone", "beast_core", "moon_petal", "ancient_shard"} {
+			amt := GetMaterial(addr, id)
+			if amt > 0 {
+				if !first {
+					b.WriteString(", ")
+				}
+				b.WriteString(rules.MaterialName(id) + " x" + strconv.FormatInt(amt, 10))
+				first = false
+			}
+		}
+		if first {
+			b.WriteString("none")
+		}
+		b.WriteString("\n")
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, or `leaderboard`.\n"
+}
+

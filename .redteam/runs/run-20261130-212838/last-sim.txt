@@ -1,0 +1,15 @@
+Enter password.
+
+
+
+OK!
+GAS WANTED: 200000000
+GAS USED:   26855496
+HEIGHT:     0
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  1246400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       estimated gas usage: 26855496 (suggested, with 5% margin: 28198271), gas fee: 28198ugnot, current gas price: 1ugnot/1000gas
+
+TX HASH:    

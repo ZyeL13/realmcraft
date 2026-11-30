@@ -1,0 +1,797 @@
+You are an careful code reviewer auditing Gno (gno v1.8.0) game code. Your job is to find logic errors — not style, not generic best practice. Every finding must come with a concrete reproduction sketch: exact function calls in order, the the caller's role (ordinary user with a character, sect leader, etc.), amounts, and the exact corrupted state or extracted value. A finding without a concrete reproduction sketch is not a finding.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch (`revive` is never used in this codebase). `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps.
+
+TRUST MODEL (verified, do not re-litigate): user-facing mutators require a direct user call; interrealm mutators require the caller's exact PkgPath against an allow-list in the `types` package. A realm trusts the calling realm to pass the true user address it authenticated itself (one-hop trust). Reads are open. Getters return value copies.
+
+DO NOT RE-REPORT these — already found in a prior audit and FIXED, or documented as intentional design:
+- RT-01 FIXED (commit 5a8996d): `CreateCharacter` now rejects a display name
+  already taken by another address (case-insensitive ASCII fold). Duplicate
+  display names are NOT a finding anymore.
+- RT-02 FIXED (commit 5a8996d): `craftsmans-proof` Requirement text now reads
+  "Forge any artifact with your own hands.", matching the ever-crafted check
+  (`PlayerHasCrafted`) and the quest Desc. Text-vs-check mismatch is gone.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — all echo sites wrap
+  the sanitized string in backticks, so payloads render as literal text.
+- Luna's cleared near-misses (do not re-report as findings): breakthrough
+  renewal heal (intentional); transfer auto-unequip + same-category equip
+  loop (no double-equip); `GrantTechnique` not checking stage/prereq
+  (sects realm is the authorization point, by design); Member cannot do
+  Leader/Elder actions (double-gated); `Craft` consume-before-mint (panic
+  reverts); `FightGuardian` vs `CompleteQuest` double-claim (victory marks
+  completed first); `Harvest` grant-before-cooldown-record (panic reverts);
+  `first-steps` herbs cannot be borrowed (no material transfer);
+  `sect-oath` requires current membership at claim; breakthrough-failure
+  farming (+5 XP) is worse than cultivating (+8 XP); `FightGuardian` defeat
+  at HP 1 deals 0 damage (cosmetic); `Contribute` 10-19 XP -> +1 rep matches
+  the stated 1-per-10 rate; `GuardianPower` counts technique levels kept
+  after leaving a sect (documented "knowledge cannot be unlearned"); sect
+  registry entries for a deleted sect ID are unreachable (IDs never reused);
+  `RecordAchievement` on a deleted sect fails closed; `CreateSect` charges
+  100 XP before creating; pagination `offset + limit` cannot overflow
+  (limit <= 50, `end` computed only when `offset < total`).
+
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- Render markdown injection via echoed paths (fixed: `rules.SanitizeRender` at echo sites).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Sect-bound technique binding to sect ID 1 (superseded: per-sect registry in techniques realm).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT a finding.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT a finding.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+- `BreakthroughRoll` MinInt64 overflow edge — negligible, not a finding.
+
+
+SECOND ROUND — READ THIS FIRST: a first review pass (Luna) already reviewed
+this exact codebase and found 0 Critical / 0 High / 0 Medium. Two Low findings
+were FIXED in the code you are reading, and one Low claim was REFUTED. Your job
+is to find what a first pass MISSES. Do not repeat Luna's shallow checks and do
+not re-report anything in the do-not-re-report list. Go deeper:
+- Arithmetic: every addition/subtraction/multiplication on int64 with
+  player-influenced inputs — overflow, underflow, negative amounts, division
+  truncation, `x+1` at MaxInt64, `amt-1` at 0, `now - last` when `last > now`.
+- Ordering: in every multi-step mutator, walk the checks in order. Is a cost
+  spent before a check that can still fail? Is a reward granted before the
+  state that prevents a second grant? Is a record written before the value it
+  records is final? Assume a panic anywhere reverts everything — but look for
+  NON-panic failure paths (early returns, `if` branches that skip a write).
+- Cross-realm trust: every interrealm mutator trusts the caller to pass the
+  TRUE user address. Which callers can reach it, and does each caller actually
+  authenticate that address first? Look for a caller that passes an address it
+  took from ITS caller without checking, or a user-facing function that calls
+  an interrealm mutator with an player-chosen address argument.
+- Storage keys: map keys built from strings/IDs — can two different logical
+  entities collide on one key (name vs ID, address string vs int, sect ID vs
+  technique ID)? Can a key be crafted by an player to overwrite another
+  entity's record?
+- Gas blocking other players: every loop over a collection whose size an a player can grow
+  (players, artifacts per owner, sect members, techniques, quests). Is there a
+  function whose gas grows unboundedly with player-created entries, so a
+  later legitimate call exceeds the block gas limit? Sorts (O(n^2)?), full
+  scans on every call, Render functions that iterate everything.
+- Boundary values: 0, 1, MaxInt64, empty string, max-length string, first
+  element, last element, exactly-at-the-limit (limit 50, offset == total).
+- Be skeptical of your OWN first impression: for each candidate finding, try
+  to construct the defense (why it cannot happen) before reporting it. If you
+  cannot kill it, report it with the exact reproduction sketch. Prefer ONE solid
+  deep finding over five shallow ones.
+
+OUTPUT FORMAT — findings ranked by severity, one block per finding, nothing else (no intro, no generic advice section):
+```
+SEVERITY: Critical|High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+REPRODUCTION: <exact call sequence, player role, amounts, resulting state>
+IMPACT: <what value/state is corrupted or extracted>
+FIX: <one-line fix suggestion>
+```
+If you find nothing unintended gainable, output exactly: `NO FINDINGS` followed by the single strongest near-miss you checked and why the unintended gain fails.
+Rank honestly: Critical = taking another player's assets / permanently breaking game state / authorization error reachable by an ordinary user transaction. High = unintended value gain or gaining a role the player should not have needing only normal gameplay. Medium = edge-case abuse or blocking other players with bounded impact. Low = cosmetic / info leak / defense-in-depth.
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.
+FOCUS — pure packages (types + rules, no state, no cross-realm calls):
+- `BreakthroughRoll`: any input combination (height, address string, attempts) that makes the roll predictable in the player's favor BEYOND the documented timing choice (e.g. attempt-count manipulation — who controls the attempts input, and can it be reset or chosen?).
+- `GuardianChance` clamping and `GuardianPower` constants: any overflow / underflow / boundary that lets power or chance escape its intended range.
+- `ValidateName` / `ValidateMotto`: characters that survive validation but break Render markdown, impersonate another player/sect (homoglyphs, leading/trailing `_`, case tricks), or collide with system names.
+- `SanitizeRender`: any input that still breaks out of markdown (backtick is replaced — what about other markdown metacharacters in headers, links, images?).
+- Static tables: recipe with duplicate material IDs; technique prereq chains (dangling prereq, prereq cycle, prereq with higher MinStage than the technique itself); quest reward fields (negative / zero / absurd values); location MinStage vs material value (farmable high-value material at low stage); `StageReq` default case returning 0 costs / 0 chance.
+- `StarterMaterials`: anything about the starting grant that can be re-triggered or multiplied.
+
+SECOND-ROUND DEEPENERS — pure packages:
+- `BreakthroughRoll`: the roll is `hash(height, address, attempts) % 100`. Attempts is player-influenced ONLY through failed/successful breakthrough counts — but is there any OTHER function that changes `Breakthroughs` or `FailedBreakthroughs` counters without a real breakthrough attempt? Walk every writer of those counters.
+- `GuardianPower` / `GuardianChance`: enumerate EVERY term. Can any term be negative (negative artifact stats? negative spirit bonus? defense/2 truncation at defense=1)? Can the sum overflow int64 if a player stacks maxed artifacts + maxed techniques + huge spirit? What is the realistic max, and is it within int64?
+- `ValidateName`: list every character class allowed. Can a name be a PREFIX or SUFFIX collision with a system string (e.g. a player named "Leaderboard", a sect motto containing "```")? Can a name be exactly 80 runes / 0 runes after trimming? Does validation trim whitespace — can two names differ only by leading/trailing spaces and look identical in Render?
+- Static tables: check EVERY quest reward field for a negative value that a reward-granting function applies without a >0 guard (a negative XP reward would DRAIN the player — is that reachable, or does the grant panic?). Check every recipe: duplicate material IDs inside ONE recipe entry; a recipe whose ResultRarity/stats exceed what its materials could ever justify; a material ID in a recipe that does not exist in any location/quest (dead recipe) or vice versa.
+- `StageReq`: enumerate the default case — is there a stage value reachable via `SetStage` from a realm that passes an unchecked stage (check every `SetStage` caller) that hits the 0-cost default?
+
+SOURCE CODE:
+
+===== FILE: p/game_types/types.gno =====
+// Package types holds the shared value types for RealmCraft.
+//
+// It is a pure package: no realm state, no imports of realms, no crossing
+// functions. Realms exchange these types by value only.
+package types
+
+// Realm paths. Every realm hardcodes its own module path in gnomod.toml;
+// these constants are the single source of truth for interrealm caller
+// checks (cur.Previous().PkgPath() == RealmX).
+const (
+	RealmWorld       = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world"
+	RealmPlayers     = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+	RealmCultivation = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation"
+	RealmArtifacts   = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	RealmTechniques  = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"
+	RealmSects       = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
+	RealmCrafting    = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting"
+	RealmQuests      = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests"
+)
+
+// Stage is a cultivation stage, 0 (Mortal) through 7 (Ascendant).
+type Stage int
+
+const (
+	StageMortal Stage = iota
+	StageBodyTempering
+	StageQiGathering
+	StageFoundation
+	StageGoldenCore
+	StageNascentSoul
+	StageSoulTransformation
+	StageAscendant
+)
+
+// Name returns the display name of a cultivation stage.
+func (s Stage) Name() string {
+	switch s {
+	case StageMortal:
+		return "Mortal"
+	case StageBodyTempering:
+		return "Body Tempering"
+	case StageQiGathering:
+		return "Qi Gathering"
+	case StageFoundation:
+		return "Foundation Establishment"
+	case StageGoldenCore:
+		return "Golden Core"
+	case StageNascentSoul:
+		return "Nascent Soul"
+	case StageSoulTransformation:
+		return "Soul Transformation"
+	case StageAscendant:
+		return "Ascendant"
+	default:
+		return "Unknown"
+	}
+}
+
+// Player is the core per-address identity. Scalar fields only; materials,
+// learned techniques, artifacts, sect membership details and quest progress
+// live in their owning realms. Getters return this struct by value.
+type Player struct {
+	Addr                address
+	Name                string
+	Stage               Stage
+	XP                  int64
+	HP                  int64
+	MaxHP               int64
+	Spirit              int64
+	MaxSpirit           int64
+	Reputation          int64
+	SectID              int64 // 0 = no sect
+	CreatedHeight       int64
+	Breakthroughs       int64
+	FailedBreakthroughs int64
+}
+
+// Artifact is a living artifact: its provenance (origin realm, crafter,
+// crafting history, material origin) is inspectable on-chain by any realm.
+type Artifact struct {
+	ID             int64
+	Owner          address
+	Name           string
+	Rarity         int    // 0 Common, 1 Rare, 2 Epic, 3 Legendary, 4 Mythic
+	Category       string // Weapon | Armor | Ring | Talisman | Treasure | Relic
+	Power          int64
+	Defense        int64
+	SpiritBonus    int64
+	OriginRealm    string
+	CraftedBy      address
+	CraftHistory   string
+	MaterialOrigin string
+	CreatedHeight  int64
+	Equipped       bool
+}
+
+// RarityName returns the display name of a rarity tier.
+func RarityName(r int) string {
+	switch r {
+	case 0:
+		return "Common"
+	case 1:
+		return "Rare"
+	case 2:
+		return "Epic"
+	case 3:
+		return "Legendary"
+	case 4:
+		return "Mythic"
+	default:
+		return "Unknown"
+	}
+}
+
+// Technique is one martial/cultivation technique. OriginRealm + SectID make
+// it realm-bound: a sect-bound technique can only be granted by the sect
+// realm and only learned by members of the bound sect.
+type Technique struct {
+	ID          string
+	Name        string
+	Desc        string
+	MinStage    Stage
+	EnergyCost  int64
+	Prereq      string // technique ID, or "" for none
+	OriginRealm string // "" = open library; RealmSects = sect-bound
+	SectID      int64  // LEGACY, unused for binding since Phase 2: sect
+	// binding lives in the techniques realm's per-sect registry
+	// (see docs/CONTRACTS.md §7). Always 0 in the static table.
+	MaxLevel int
+}
+
+// Sect is a player organization. Achievements + Reputation are the Sect
+// Legacy: persistent, readable by other realms (e.g. quests).
+type Sect struct {
+	ID               int64
+	Name             string
+	Motto            string
+	Founder          address
+	Leader           address
+	CreatedHeight    int64
+	Reputation       int64
+	MemberCount      int64
+	AchievementCount int64
+	Achievements     []string
+}
+
+// Member ranks.
+const (
+	RankMember = 0
+	RankElder  = 1
+	RankLeader = 2
+)
+
+// Member is one sect membership record.
+type Member struct {
+	SectID       int64
+	Addr         address
+	Rank         int // 0 Member, 1 Elder, 2 Leader
+	JoinedHeight int64
+	Contribution int64
+}
+
+// MaterialReq is one ingredient of a recipe: material ID + amount.
+type MaterialReq struct {
+	ID  string
+	Amt int64
+}
+
+// Recipe crafts one artifact from up to three materials.
+type Recipe struct {
+	ID             string
+	Name           string
+	ResultName     string
+	ResultCategory string
+	ResultRarity   int
+	ResultPower    int64
+	ResultDefense  int64
+	ResultSpirit   int64
+	Mats           [3]MaterialReq
+	MaterialOrigin string
+}
+
+// Location is one explorable place in the starting world.
+type Location struct {
+	ID          string
+	Name        string
+	Desc        string
+	MaterialID  string
+	MaterialAmt int64
+	MinStage    Stage
+	Danger      string
+}
+
+// QuestDef is one quest definition. Completion state lives in the quests
+// realm, per player.
+type QuestDef struct {
+	ID                string
+	Name              string
+	Desc              string
+	Requirement       string
+	RewardXP          int64
+	RewardSpirit      int64
+	RewardMaterial    string
+	RewardMaterialAmt int64
+	RewardReputation  int64
+}
+
+// GuardianRecord is one player's Ashen Guardian combat record, owned by
+// the quests realm. LastOutcome is "victory", "defeat", or "" (never
+// fought). BestPower is the highest combat power the player has brought
+// to a fight.
+type GuardianRecord struct {
+	Attempts          int64
+	Victories         int64
+	Defeats           int64
+	LastAttemptHeight int64
+	LastOutcome       string
+	BestPower         int64
+}
+
+
+===== FILE: p/game_rules/rules.gno =====
+// Package rules holds RealmCraft's pure game rules: stage tables, recipes,
+// locations, techniques, quests, name validation and the deterministic
+// breakthrough roll. No realm state, no realm imports.
+package rules
+
+import (
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+)
+
+// Name limits.
+const (
+	MinNameLen  = 2
+	MaxNameLen  = 24
+	MaxMottoLen = 80
+)
+
+// ValidateName reports whether a character/sect name is acceptable:
+// 2..24 chars, letters/digits/space/underscore/hyphen, no leading or
+// trailing space, no consecutive spaces.
+func ValidateName(name string) bool {
+	n := len(name)
+	if n < MinNameLen || n > MaxNameLen {
+		return false
+	}
+	if name[0] == ' ' || name[n-1] == ' ' {
+		return false
+	}
+	prevSpace := false
+	for i := 0; i < n; i++ {
+		c := name[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+			(c >= '0' && c <= '9') || c == '_' || c == '-' || c == ' '
+		if !ok {
+			return false
+		}
+		if c == ' ' {
+			if prevSpace {
+				return false
+			}
+			prevSpace = true
+		} else {
+			prevSpace = false
+		}
+	}
+	return true
+}
+
+// SanitizeRender strips markdown-breaking characters from a string
+// before it is interpolated into Render output: backticks (which would
+// break out of a `code span`), newlines and carriage returns (which
+// would break out of a line), and truncates to 80 runes. Render echoes
+// caller-controlled path segments (unknown paths, addresses, IDs);
+// without this, a crafted path could inject markdown (bold, links,
+// headings) into a gnoweb page. (Audit F-09, Phase 2.)
+func SanitizeRender(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range s {
+		if n >= 80 {
+			break
+		}
+		switch r {
+		case '`':
+			b.WriteRune('\'')
+		case '\n', '\r':
+			b.WriteRune(' ')
+		default:
+			b.WriteRune(r)
+		}
+		n++
+	}
+	return b.String()
+}
+
+// ValidateMotto reports whether a sect motto is acceptable: at most 80
+// chars, same charset as names plus basic punctuation.
+func ValidateMotto(m string) bool {
+	if len(m) > MaxMottoLen {
+		return false
+	}
+	for i := 0; i < len(m); i++ {
+		c := m[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+			(c >= '0' && c <= '9') || c == '_' || c == '-' || c == ' ' ||
+			c == '.' || c == ',' || c == '!' || c == '?' || c == '\'' || c == '"'
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// StageReq returns the cost of breaking through FROM the given stage to the
+// next one: XP cost, spirit cost, required material ("" = none) + amount,
+// and success chance in percent.
+func StageReq(stage types.Stage) (xpCost, spiritCost int64, matID string, matAmt int64, chance int) {
+	switch stage {
+	case types.StageMortal:
+		return 50, 20, "", 0, 100
+	case types.StageBodyTempering:
+		return 150, 40, "", 0, 100
+	case types.StageQiGathering:
+		return 400, 80, "spirit_stone", 1, 90
+	case types.StageFoundation:
+		return 1000, 150, "spirit_stone", 2, 80
+	case types.StageGoldenCore:
+		return 2500, 250, "beast_core", 1, 70
+	case types.StageNascentSoul:
+		return 6000, 400, "ancient_shard", 1, 60
+	case types.StageSoulTransformation:
+		return 15000, 600, "ancient_shard", 2, 50
+	default:
+		return 0, 0, "", 0, 0
+	}
+}
+
+// MaxSpiritForStage returns the spirit-energy cap for a stage. The caps
+// grow with stage so that every breakthrough's spirit cost stays reachable:
+// MaxSpirit(stage) is always >= the spirit cost of breaking through FROM
+// that stage (see StageReq). A fixed cap (the original 50) made stage-3+
+// breakthroughs impossible — see docs/CONTRACTS.md §3.
+func MaxSpiritForStage(stage types.Stage) int64 {
+	switch stage {
+	case types.StageMortal:
+		return 50
+	case types.StageBodyTempering:
+		return 60
+	case types.StageQiGathering:
+		return 90
+	case types.StageFoundation:
+		return 160
+	case types.StageGoldenCore:
+		return 260
+	case types.StageNascentSoul:
+		return 410
+	case types.StageSoulTransformation:
+		return 610
+	default: // Ascendant
+		return 850
+	}
+}
+
+// MaxHPForStage returns the health cap for a stage.
+func MaxHPForStage(stage types.Stage) int64 {
+	switch stage {
+	case types.StageMortal:
+		return 100
+	case types.StageBodyTempering:
+		return 120
+	case types.StageQiGathering:
+		return 150
+	case types.StageFoundation:
+		return 200
+	case types.StageGoldenCore:
+		return 260
+	case types.StageNascentSoul:
+		return 330
+	case types.StageSoulTransformation:
+		return 410
+	default: // Ascendant
+		return 500
+	}
+}
+
+// BreakthroughRoll derives a deterministic 0..99 roll from the block height,
+// the player's address and their total attempt count. It is NOT secure
+// randomness: a player can see the height and time their attempt, which is
+// an intentional, documented mechanic ("choose an auspicious hour").
+// Success iff roll < chance.
+func BreakthroughRoll(height int64, addr address, attempts int64) int {
+	h := height
+	s := addr.String()
+	for i := 0; i < len(s); i++ {
+		h = h*31 + int64(s[i])
+	}
+	h += attempts * 101
+	if h < 0 {
+		h = -h
+	}
+	return int(h % 100)
+}
+
+// Harvest / cultivate tuning.
+const (
+	HarvestCooldownBlocks   int64 = 10
+	CultivateCooldownBlocks int64 = 5
+	CultivateXP             int64 = 8
+	CultivateSpirit         int64 = 5
+)
+
+// Ashen Guardian combat tuning. The guardian's power is fixed; a
+// player's combat power is stage*20 + equipped artifact power +
+// equipped defense/2 + total technique levels*10 + equipped spirit
+// bonus/5. Win chance = clamp(30 + (power - GuardianPower), 10, 90).
+// The roll is BreakthroughRoll(height, addr, attempts), so retries never
+// replay the same roll. Each attempt costs GuardianSpiritCost spirit and
+// GuardianHerbCost spirit_herb, and attempts are spaced at least
+// GuardianCooldownBlocks apart. A defeat costs GuardianDefeatHP HP
+// (never below 1); a victory restores HP to full.
+const (
+	GuardianPower          int64 = 120
+	GuardianCooldownBlocks int64 = 15
+	GuardianSpiritCost     int64 = 30
+	GuardianHerbCost       int64 = 1
+	GuardianDefeatHP       int64 = 20
+)
+
+// GuardianChance returns the win chance in percent for a combat power
+// against the Ashen Guardian (power GuardianPower): 30% at even power,
+// +1% per power above, -1% per power below, clamped to [10, 90].
+func GuardianChance(power int64) int {
+	chance := 30 + int(power-GuardianPower)
+	if chance < 10 {
+		return 10
+	}
+	if chance > 90 {
+		return 90
+	}
+	return chance
+}
+
+// StarterMaterials are granted on character creation.
+func StarterMaterials() [2]types.MaterialReq {
+	return [2]types.MaterialReq{
+		{ID: "spirit_herb", Amt: 2},
+		{ID: "iron_ore", Amt: 1},
+	}
+}
+
+// IsMaterial reports whether id is a known material.
+func IsMaterial(id string) bool {
+	switch id {
+	case "spirit_herb", "iron_ore", "spirit_stone", "beast_core", "moon_petal", "ancient_shard":
+		return true
+	default:
+		return false
+	}
+}
+
+// MaterialName returns the display name of a material.
+func MaterialName(id string) string {
+	switch id {
+	case "spirit_herb":
+		return "Spirit Herb"
+	case "iron_ore":
+		return "Iron Ore"
+	case "spirit_stone":
+		return "Spirit Stone"
+	case "beast_core":
+		return "Beast Core"
+	case "moon_petal":
+		return "Moon Petal"
+	case "ancient_shard":
+		return "Ancient Shard"
+	default:
+		return id
+	}
+}
+
+// Locations returns the six starting-world locations.
+func Locations() []types.Location {
+	return []types.Location{
+		{
+			ID: "forgotten-mountain", Name: "Forgotten Mountain",
+			Desc:        "A cold, silent peak where spirit stones surface after storms.",
+			MaterialID:  "spirit_stone",
+			MaterialAmt: 1, MinStage: types.StageBodyTempering,
+			Danger: "Thin air; falling rocks.",
+		},
+		{
+			ID: "azure-river", Name: "Azure River Valley",
+			Desc:        "Mist curls over blue water. Spirit herbs grow thick on the banks.",
+			MaterialID:  "spirit_herb",
+			MaterialAmt: 2, MinStage: types.StageMortal,
+			Danger: "Slippery stones; harmless.",
+		},
+		{
+			ID: "ashen-ruins", Name: "Ashen Ruins",
+			Desc:        "The burnt husk of an old sect. Iron ore glints in the rubble.",
+			MaterialID:  "iron_ore",
+			MaterialAmt: 2, MinStage: types.StageBodyTempering,
+			Danger: "A regional guardian stalks the halls.",
+		},
+		{
+			ID: "spirit-forest", Name: "Spirit Beast Forest",
+			Desc:        "Ancient trees hum with qi. Beast cores can be taken from fallen beasts.",
+			MaterialID:  "beast_core",
+			MaterialAmt: 1, MinStage: types.StageQiGathering,
+			Danger: "Spirit beasts defend their territory.",
+		},
+		{
+			ID: "sect-library", Name: "Ancient Sect Library",
+			Desc:        "Dusty shelves of forgotten manuals. Moon petals bloom between the pages.",
+			MaterialID:  "moon_petal",
+			MaterialAmt: 1, MinStage: types.StageQiGathering,
+			Danger: "Cursed tomes whisper at night.",
+		},
+		{
+			ID: "celestial-trial", Name: "Celestial Trial Grounds",
+			Desc:        "Floating stones above a sea of clouds. Ancient shards rain from the sky.",
+			MaterialID:  "ancient_shard",
+			MaterialAmt: 1, MinStage: types.StageGoldenCore,
+			Danger: "Lightning trials. Only the strong ascend.",
+		},
+	}
+}
+
+// GetLocation returns one location by ID.
+func GetLocation(id string) (types.Location, bool) {
+	for _, l := range Locations() {
+		if l.ID == id {
+			return l, true
+		}
+	}
+	return types.Location{}, false
+}
+
+// Recipes returns the three crafting recipes.
+func Recipes() []types.Recipe {
+	return []types.Recipe{
+		{
+			ID: "ember-blade", Name: "Ember Blade",
+			ResultName: "Ember Blade", ResultCategory: "Weapon", ResultRarity: 1,
+			ResultPower: 25, ResultDefense: 0, ResultSpirit: 0,
+			Mats: [3]types.MaterialReq{
+				{ID: "iron_ore", Amt: 3},
+			},
+			MaterialOrigin: "Ashen Ruins",
+		},
+		{
+			ID: "spirit-ring", Name: "Ring of Flowing Qi",
+			ResultName: "Ring of Flowing Qi", ResultCategory: "Ring", ResultRarity: 2,
+			ResultPower: 0, ResultDefense: 0, ResultSpirit: 30,
+			Mats: [3]types.MaterialReq{
+				{ID: "spirit_herb", Amt: 2},
+				{ID: "spirit_stone", Amt: 1},
+			},
+			MaterialOrigin: "Azure River Valley",
+		},
+		{
+			ID: "mountain-plate", Name: "Mountain Heart Plate",
+			ResultName: "Mountain Heart Plate", ResultCategory: "Armor", ResultRarity: 2,
+			ResultPower: 0, ResultDefense: 30, ResultSpirit: 0,
+			Mats: [3]types.MaterialReq{
+				{ID: "iron_ore", Amt: 2},
+				{ID: "beast_core", Amt: 1},
+			},
+			MaterialOrigin: "Spirit Beast Forest",
+		},
+	}
+}
+
+// GetRecipe returns one recipe by ID.
+func GetRecipe(id string) (types.Recipe, bool) {
+	for _, r := range Recipes() {
+		if r.ID == id {
+			return r, true
+		}
+	}
+	return types.Recipe{}, false
+}
+
+// Techniques returns the technique library. Sect-bound techniques carry
+// OriginRealm == types.RealmSects; binding to a sect does NOT live here —
+// SectID is 0 for every technique (legacy field, unused for binding) and
+// the per-sect binding lives in the techniques realm's registry
+// (techniques.RegisterSectTechnique, via sects.RegisterSectTechnique).
+// Only a sect where the technique is registered may grant it, and only
+// its members may learn it.
+func Techniques() []types.Technique {
+	return []types.Technique{
+		{
+			ID: "ninefold-temper", Name: "Ninefold Body Tempering",
+			Desc: "Temper the flesh nine times; the body becomes iron.", MinStage: types.StageMortal,
+			EnergyCost: 10, Prereq: "", OriginRealm: "", SectID: 0, MaxLevel: 3,
+		},
+		{
+			ID: "silent-mountain", Name: "Silent Mountain Meditation",
+			Desc: "Sit still as a mountain; qi gathers on its own.", MinStage: types.StageMortal,
+			EnergyCost: 5, Prereq: "", OriginRealm: "", SectID: 0, MaxLevel: 5,
+		},
+		{
+			ID: "void-step", Name: "Void Step",
+			Desc: "Step between breaths; cross a courtyard in an instant.", MinStage: types.StageQiGathering,
+			EnergyCost: 25, Prereq: "ninefold-temper", OriginRealm: "", SectID: 0, MaxLevel: 3,
+		},
+		{
+			ID: "celestial-flame", Name: "Celestial Flame",
+			Desc: "Call down a flame that burns only what you name.", MinStage: types.StageFoundation,
+			EnergyCost: 40, Prereq: "void-step", OriginRealm: "", SectID: 0, MaxLevel: 3,
+		},
+		{
+			ID: "azure-dragon", Name: "Azure Dragon Sword Art",
+			Desc: "Sect-bound sword art; the dragon answers only its own sect.", MinStage: types.StageQiGathering,
+			EnergyCost: 35, Prereq: "", OriginRealm: types.RealmSects, SectID: 0, MaxLevel: 3,
+		},
+		{
+			ID: "crimson-oath", Name: "Crimson Oath Guard",
+			Desc: "Sect-bound guard stance; sworn blood shields sworn kin.", MinStage: types.StageFoundation,
+			EnergyCost: 45, Prereq: "", OriginRealm: types.RealmSects, SectID: 0, MaxLevel: 3,
+		},
+	}
+}
+
+// GetTechnique returns one technique by ID.
+func GetTechnique(id string) (types.Technique, bool) {
+	for _, t := range Techniques() {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return types.Technique{}, false
+}
+
+// Quests returns the four quests.
+func Quests() []types.QuestDef {
+	return []types.QuestDef{
+		{
+			ID: "first-steps", Name: "First Steps",
+			Desc:        "Gather spirit herbs until you hold at least 3. The valley provides.",
+			Requirement: "Hold at least 3 Spirit Herbs.",
+			RewardXP:    50, RewardSpirit: 20, RewardMaterial: "", RewardMaterialAmt: 0,
+			RewardReputation: 2,
+		},
+		{
+			ID: "ashen-guardian", Name: "The Ashen Guardian",
+			Desc:        "Face the guardian of the Ashen Ruins in combat. Only Qi Gathering cultivators may try; victory completes the quest and grants its rewards.",
+			Requirement: "Defeat the Ashen Guardian with FightGuardian (Qi Gathering+, 30 spirit + 1 Spirit Herb per attempt, 15-block cooldown; power = stage*20 + equipped power + equipped defense/2 + technique levels*10 + equipped spirit bonus/5; win chance 10-90% vs guardian power 120).",
+			RewardXP:    150, RewardSpirit: 0, RewardMaterial: "spirit_stone", RewardMaterialAmt: 1,
+			RewardReputation: 10,
+		},
+		{
+			ID: "craftsmans-proof", Name: "Craftsman's Proof",
+			Desc:        "Forge any artifact with your own hands and show it to the world.",
+			Requirement: "Forge any artifact with your own hands.",
+			RewardXP:    200, RewardSpirit: 50, RewardMaterial: "", RewardMaterialAmt: 0,
+			RewardReputation: 15,
+		},
+		{
+			ID: "sect-oath", Name: "Sect Oath",
+			Desc:        "Swear yourself to a sect. The sect remembers its oathsworn.",
+			Requirement: "Be a member of any sect.",
+			RewardXP:    80, RewardSpirit: 10, RewardMaterial: "", RewardMaterialAmt: 0,
+			RewardReputation: 5,
+		},
+	}
+}
+
+// GetQuest returns one quest by ID.
+func GetQuest(id string) (types.QuestDef, bool) {
+	for _, q := range Quests() {
+		if q.ID == id {
+			return q, true
+		}
+	}
+	return types.QuestDef{}, false
+}
+

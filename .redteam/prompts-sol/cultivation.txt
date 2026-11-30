@@ -1,0 +1,308 @@
+You are an careful code reviewer auditing Gno (gno v1.8.0) game code. Your job is to find logic errors — not style, not generic best practice. Every finding must come with a concrete reproduction sketch: exact function calls in order, the the caller's role (ordinary user with a character, sect leader, etc.), amounts, and the exact corrupted state or extracted value. A finding without a concrete reproduction sketch is not a finding.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch (`revive` is never used in this codebase). `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps.
+
+TRUST MODEL (verified, do not re-litigate): user-facing mutators require a direct user call; interrealm mutators require the caller's exact PkgPath against an allow-list in the `types` package. A realm trusts the calling realm to pass the true user address it authenticated itself (one-hop trust). Reads are open. Getters return value copies.
+
+DO NOT RE-REPORT these — already found in a prior audit and FIXED, or documented as intentional design:
+- RT-01 FIXED (commit 5a8996d): `CreateCharacter` now rejects a display name
+  already taken by another address (case-insensitive ASCII fold). Duplicate
+  display names are NOT a finding anymore.
+- RT-02 FIXED (commit 5a8996d): `craftsmans-proof` Requirement text now reads
+  "Forge any artifact with your own hands.", matching the ever-crafted check
+  (`PlayerHasCrafted`) and the quest Desc. Text-vs-check mismatch is gone.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — all echo sites wrap
+  the sanitized string in backticks, so payloads render as literal text.
+- Luna's cleared near-misses (do not re-report as findings): breakthrough
+  renewal heal (intentional); transfer auto-unequip + same-category equip
+  loop (no double-equip); `GrantTechnique` not checking stage/prereq
+  (sects realm is the authorization point, by design); Member cannot do
+  Leader/Elder actions (double-gated); `Craft` consume-before-mint (panic
+  reverts); `FightGuardian` vs `CompleteQuest` double-claim (victory marks
+  completed first); `Harvest` grant-before-cooldown-record (panic reverts);
+  `first-steps` herbs cannot be borrowed (no material transfer);
+  `sect-oath` requires current membership at claim; breakthrough-failure
+  farming (+5 XP) is worse than cultivating (+8 XP); `FightGuardian` defeat
+  at HP 1 deals 0 damage (cosmetic); `Contribute` 10-19 XP -> +1 rep matches
+  the stated 1-per-10 rate; `GuardianPower` counts technique levels kept
+  after leaving a sect (documented "knowledge cannot be unlearned"); sect
+  registry entries for a deleted sect ID are unreachable (IDs never reused);
+  `RecordAchievement` on a deleted sect fails closed; `CreateSect` charges
+  100 XP before creating; pagination `offset + limit` cannot overflow
+  (limit <= 50, `end` computed only when `offset < total`).
+
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- Render markdown injection via echoed paths (fixed: `rules.SanitizeRender` at echo sites).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Sect-bound technique binding to sect ID 1 (superseded: per-sect registry in techniques realm).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT a finding.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT a finding.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+- `BreakthroughRoll` MinInt64 overflow edge — negligible, not a finding.
+
+
+SECOND ROUND — READ THIS FIRST: a first review pass (Luna) already reviewed
+this exact codebase and found 0 Critical / 0 High / 0 Medium. Two Low findings
+were FIXED in the code you are reading, and one Low claim was REFUTED. Your job
+is to find what a first pass MISSES. Do not repeat Luna's shallow checks and do
+not re-report anything in the do-not-re-report list. Go deeper:
+- Arithmetic: every addition/subtraction/multiplication on int64 with
+  player-influenced inputs — overflow, underflow, negative amounts, division
+  truncation, `x+1` at MaxInt64, `amt-1` at 0, `now - last` when `last > now`.
+- Ordering: in every multi-step mutator, walk the checks in order. Is a cost
+  spent before a check that can still fail? Is a reward granted before the
+  state that prevents a second grant? Is a record written before the value it
+  records is final? Assume a panic anywhere reverts everything — but look for
+  NON-panic failure paths (early returns, `if` branches that skip a write).
+- Cross-realm trust: every interrealm mutator trusts the caller to pass the
+  TRUE user address. Which callers can reach it, and does each caller actually
+  authenticate that address first? Look for a caller that passes an address it
+  took from ITS caller without checking, or a user-facing function that calls
+  an interrealm mutator with an player-chosen address argument.
+- Storage keys: map keys built from strings/IDs — can two different logical
+  entities collide on one key (name vs ID, address string vs int, sect ID vs
+  technique ID)? Can a key be crafted by an player to overwrite another
+  entity's record?
+- Gas blocking other players: every loop over a collection whose size an a player can grow
+  (players, artifacts per owner, sect members, techniques, quests). Is there a
+  function whose gas grows unboundedly with player-created entries, so a
+  later legitimate call exceeds the block gas limit? Sorts (O(n^2)?), full
+  scans on every call, Render functions that iterate everything.
+- Boundary values: 0, 1, MaxInt64, empty string, max-length string, first
+  element, last element, exactly-at-the-limit (limit 50, offset == total).
+- Be skeptical of your OWN first impression: for each candidate finding, try
+  to construct the defense (why it cannot happen) before reporting it. If you
+  cannot kill it, report it with the exact reproduction sketch. Prefer ONE solid
+  deep finding over five shallow ones.
+
+OUTPUT FORMAT — findings ranked by severity, one block per finding, nothing else (no intro, no generic advice section):
+```
+SEVERITY: Critical|High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+REPRODUCTION: <exact call sequence, player role, amounts, resulting state>
+IMPACT: <what value/state is corrupted or extracted>
+FIX: <one-line fix suggestion>
+```
+If you find nothing unintended gainable, output exactly: `NO FINDINGS` followed by the single strongest near-miss you checked and why the unintended gain fails.
+Rank honestly: Critical = taking another player's assets / permanently breaking game state / authorization error reachable by an ordinary user transaction. High = unintended value gain or gaining a role the player should not have needing only normal gameplay. Medium = edge-case abuse or blocking other players with bounded impact. Low = cosmetic / info leak / defense-in-depth.
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.
+FOCUS — cultivation realm (Cultivate cooldown, Breakthrough costs/roll):
+- `Cultivate` cooldown: can the 5-block cooldown be skiped (e.g. by manipulating `lastCultivate`, or by a height edge where `now - last` goes negative / wraps)? Is XP/spirit granted before or after the cooldown write — can a panic or re-entry double-grant?
+- `Breakthrough`: walk the cost checks in order — is there any path where XP/spirit/material is NOT spent on success, or spent twice, or where the stage advances without paying? Check the failure path: spirit spent, +5 XP insight — can the failure path be farmed for infinite +5 XP (e.g. attempt, fail, repeat — is there any cost that does NOT scale)?
+- The roll input `attempts = Breakthroughs + FailedBreakthroughs`: is there any way to reset or choose this number (it is the only player-influenced roll input besides height)? Can a player force `attempts` to a value that makes a chosen height a winning roll?
+- `SetStage` renewal: breakthrough success restores spirit/HP to full — can this be abused as a free heal/refill (e.g. fight, take damage, breakthrough to heal)? Is that bounded or infinite?
+- Stage boundary: `StageAscendant` check, `p.Stage+1` arithmetic, `StageReq` default case (0 cost, 0 chance) — reachable?
+
+SECOND-ROUND DEEPENERS — cultivation realm:
+- `Cultivate`: XP +8, spirit +? — walk the exact grant order vs the cooldown write vs the spirit-cap check. Is spirit granted BEFORE checking the spirit cap (overflow past cap)? Is XP granted even when spirit is already full (free XP with no spirit cost)?
+- `Breakthrough`: enumerate the cost-check order EXACTLY (stage req, XP, spirit, materials, roll). Is there a check AFTER a spend? On failure: spirit spent, +5 XP insight — is the +5 XP granted even when the failure was caused by a check that should have prevented the attempt entirely (e.g. wrong stage)? Can a player attempt a breakthrough for a stage they already passed (StageReq default 0 cost) and farm +5 XP per failure with zero cost?
+- `attempts` input to the roll: `Breakthroughs + FailedBreakthroughs` — is there any function that increments `Breakthroughs` WITHOUT a roll (e.g. an admin/test path, a quest reward, a sect achievement)? If attempts can be moved without rolling, the player can search for a winning (height, attempts) pair.
+- Cooldown: `lastCultivate` — is it written on EVERY Cultivate call including a failed one (failed call writes cooldown, or failed call leaves it unwritten so the player can retry instantly)? What about a Cultivate that panics AFTER writing the cooldown — panic reverts, but is there a non-panic early return AFTER the write?
+- Stage arithmetic: `p.Stage + 1` — Stage is int; is there a max-stage check BEFORE the +1, or can Stage overflow past the defined stages into the StageReq default (0 cost, 0 chance — a free stage)?
+
+SOURCE CODE:
+
+===== FILE: realms/r3-cultivation/cultivation.gno =====
+// Package cultivation is the RealmCraft cultivation realm: meditate to gain
+// XP and spirit, and attempt breakthroughs to higher stages.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): user-facing functions authenticate
+// the player via cur.Previous() (direct user call only). All player state
+// is mutated through the players realm's interrealm mutators, which verify
+// that the immediate caller realm is this realm. This realm trusts players
+// to hold the true character record, and players trusts this realm to pass
+// the true user address it authenticated itself.
+package cultivation
+
+import (
+	"chain/runtime"
+	"strconv"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+var lastCultivate map[address]int64
+
+func init() {
+	lastCultivate = make(map[address]int64)
+}
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("cultivation: direct user call required")
+	}
+	return prev.Address()
+}
+
+// mustHaveCharacter returns the caller's player record, panicking if they
+// have no character yet.
+func mustHaveCharacter(me address) types.Player {
+	if !players.HasPlayer(me) {
+		panic("cultivation: no character for this address; call CreateCharacter first")
+	}
+	return players.GetPlayer(me)
+}
+
+// Cultivate meditates for one session: +8 XP and +5 spirit, at most once
+// every 5 blocks.
+func Cultivate(cur realm) string {
+	me := requireUser(cur)
+	mustHaveCharacter(me)
+	now := runtime.ChainHeight()
+	if last, ok := lastCultivate[me]; ok && now-last < rules.CultivateCooldownBlocks {
+		panic("cultivation: still recovering; wait " + strconv.FormatInt(rules.CultivateCooldownBlocks-(now-last), 10) + " more blocks before cultivating again")
+	}
+	players.GrantXP(cross(cur), me, rules.CultivateXP)
+	players.GrantSpirit(cross(cur), me, rules.CultivateSpirit)
+	lastCultivate[me] = now
+	return "You breathe in the mountain air and cultivate. +8 XP, +5 spirit."
+}
+
+// Breakthrough attempts to ascend to the next stage.
+//
+// Unmet requirements (XP, spirit, material) panic with a clear message and
+// NO state change. A failed roll (roll >= chance) does NOT panic: it spends
+// only spirit, grants +5 XP of insight, records the failure, and returns
+// (false, ...). A successful roll spends XP, spirit and the material (if
+// any), advances the stage, records the success, and returns (true, ...).
+func Breakthrough(cur realm) (bool, string) {
+	me := requireUser(cur)
+	p := mustHaveCharacter(me)
+	if p.Stage == types.StageAscendant {
+		panic("cultivation: already ascendant; there is no higher stage")
+	}
+	xpCost, spiritCost, matID, matAmt, chance := rules.StageReq(p.Stage)
+	if p.XP < xpCost {
+		panic("cultivation: insufficient XP for breakthrough: need " + strconv.FormatInt(xpCost, 10) + ", have " + strconv.FormatInt(p.XP, 10))
+	}
+	if p.Spirit < spiritCost {
+		panic("cultivation: insufficient spirit for breakthrough: need " + strconv.FormatInt(spiritCost, 10) + ", have " + strconv.FormatInt(p.Spirit, 10))
+	}
+	if matID != "" && players.GetMaterial(me, matID) < matAmt {
+		panic("cultivation: insufficient material for breakthrough: need " + strconv.FormatInt(matAmt, 10) + "x " + rules.MaterialName(matID))
+	}
+	height := runtime.ChainHeight()
+	attempts := p.Breakthroughs + p.FailedBreakthroughs
+	roll := rules.BreakthroughRoll(height, me, attempts)
+	if roll >= chance {
+		players.SpendSpirit(cross(cur), me, spiritCost)
+		players.RecordBreakthrough(cross(cur), me, false)
+		players.GrantXP(cross(cur), me, 5)
+		return false, "The breakthrough failed; the heavens were unmoved this time (roll " + strconv.Itoa(roll) + " against " + strconv.Itoa(chance) + "). You keep the insight: +5 XP."
+	}
+	players.SpendXP(cross(cur), me, xpCost)
+	players.SpendSpirit(cross(cur), me, spiritCost)
+	if matID != "" {
+		players.ConsumeMaterial(cross(cur), me, matID, matAmt)
+	}
+	players.SetStage(cross(cur), me, p.Stage+1)
+	players.RecordBreakthrough(cross(cur), me, true)
+	return true, "You ascended to " + (p.Stage + 1).Name() + "!"
+}
+
+// Requirements returns the cost of breaking through FROM the given stage to
+// the next one: XP, spirit, required material ("" = none) + amount, and the
+// success chance in percent.
+func Requirements(stage types.Stage) (xp, spirit int64, matID string, matAmt int64, chance int) {
+	return rules.StageReq(stage)
+}
+
+// StageName returns the display name of a stage.
+func StageName(stage types.Stage) string {
+	return stage.Name()
+}
+
+
+===== FILE: realms/r3-cultivation/render.gno =====
+package cultivation
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+// Render returns markdown pages for the cultivation realm.
+// Routes: "" (stage table + how breakthrough works), "player/<address>"
+// (progress).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Cultivation\n\n")
+		b.WriteString("Sit, breathe, ascend. `Cultivate()` once every 5 blocks (+8 XP, +5 spirit). " +
+			"`Breakthrough()` spends XP, spirit and a material to reach the next stage — " +
+			"the roll is deterministic, so choose an auspicious hour. A failed breakthrough " +
+			"costs only spirit and leaves +5 XP of insight.\n\n")
+		b.WriteString("| Stage | XP | Spirit | Material | Chance |\n")
+		b.WriteString("|---|---:|---:|---|---:|\n")
+		for s := types.StageMortal; s <= types.StageAscendant; s++ {
+			xp, spirit, matID, matAmt, chance := rules.StageReq(s)
+			b.WriteString("| " + s.Name() + " | ")
+			if s == types.StageAscendant {
+				b.WriteString("— | — | — | peak |\n")
+				continue
+			}
+			b.WriteString(strconv.FormatInt(xp, 10) + " | " + strconv.FormatInt(spirit, 10) + " | ")
+			if matID == "" {
+				b.WriteString("—")
+			} else {
+				b.WriteString(rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10))
+			}
+			b.WriteString(" | " + strconv.Itoa(chance) + "% |\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !players.HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := players.GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + p.Name + " — Cultivation\n\n")
+		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+		b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+		b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+			" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+		if p.Stage == types.StageAscendant {
+			b.WriteString("\nYou stand at the peak. There is no higher stage.\n")
+			return b.String()
+		}
+		xp, spirit, matID, matAmt, chance := rules.StageReq(p.Stage)
+		b.WriteString("\n## Next breakthrough: " + (p.Stage + 1).Name() + "\n\n")
+		b.WriteString("- XP needed: " + strconv.FormatInt(xp, 10) + " (you have " + strconv.FormatInt(p.XP, 10) + ")\n")
+		b.WriteString("- Spirit needed: " + strconv.FormatInt(spirit, 10) + " (you have " + strconv.FormatInt(p.Spirit, 10) + ")\n")
+		if matID == "" {
+			b.WriteString("- Material: none\n")
+		} else {
+			b.WriteString("- Material: " + rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10) +
+				" (you have " + strconv.FormatInt(players.GetMaterial(addr, matID), 10) + ")\n")
+		}
+		b.WriteString("- Success chance: " + strconv.Itoa(chance) + "%\n")
+		if last, ok := lastCultivate[addr]; ok {
+			b.WriteString("\nLast cultivated at height " + strconv.FormatInt(last, 10) + ".\n")
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home) or `player/<address>`.\n"
+}
+

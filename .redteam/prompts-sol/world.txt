@@ -1,0 +1,570 @@
+You are an careful code reviewer auditing Gno (gno v1.8.0) game code. Your job is to find logic errors — not style, not generic best practice. Every finding must come with a concrete reproduction sketch: exact function calls in order, the the caller's role (ordinary user with a character, sect leader, etc.), amounts, and the exact corrupted state or extracted value. A finding without a concrete reproduction sketch is not a finding.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch (`revive` is never used in this codebase). `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps.
+
+TRUST MODEL (verified, do not re-litigate): user-facing mutators require a direct user call; interrealm mutators require the caller's exact PkgPath against an allow-list in the `types` package. A realm trusts the calling realm to pass the true user address it authenticated itself (one-hop trust). Reads are open. Getters return value copies.
+
+DO NOT RE-REPORT these — already found in a prior audit and FIXED, or documented as intentional design:
+- RT-01 FIXED (commit 5a8996d): `CreateCharacter` now rejects a display name
+  already taken by another address (case-insensitive ASCII fold). Duplicate
+  display names are NOT a finding anymore.
+- RT-02 FIXED (commit 5a8996d): `craftsmans-proof` Requirement text now reads
+  "Forge any artifact with your own hands.", matching the ever-crafted check
+  (`PlayerHasCrafted`) and the quest Desc. Text-vs-check mismatch is gone.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — all echo sites wrap
+  the sanitized string in backticks, so payloads render as literal text.
+- Luna's cleared near-misses (do not re-report as findings): breakthrough
+  renewal heal (intentional); transfer auto-unequip + same-category equip
+  loop (no double-equip); `GrantTechnique` not checking stage/prereq
+  (sects realm is the authorization point, by design); Member cannot do
+  Leader/Elder actions (double-gated); `Craft` consume-before-mint (panic
+  reverts); `FightGuardian` vs `CompleteQuest` double-claim (victory marks
+  completed first); `Harvest` grant-before-cooldown-record (panic reverts);
+  `first-steps` herbs cannot be borrowed (no material transfer);
+  `sect-oath` requires current membership at claim; breakthrough-failure
+  farming (+5 XP) is worse than cultivating (+8 XP); `FightGuardian` defeat
+  at HP 1 deals 0 damage (cosmetic); `Contribute` 10-19 XP -> +1 rep matches
+  the stated 1-per-10 rate; `GuardianPower` counts technique levels kept
+  after leaving a sect (documented "knowledge cannot be unlearned"); sect
+  registry entries for a deleted sect ID are unreachable (IDs never reused);
+  `RecordAchievement` on a deleted sect fails closed; `CreateSect` charges
+  100 XP before creating; pagination `offset + limit` cannot overflow
+  (limit <= 50, `end` computed only when `offset < total`).
+
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- Render markdown injection via echoed paths (fixed: `rules.SanitizeRender` at echo sites).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Sect-bound technique binding to sect ID 1 (superseded: per-sect registry in techniques realm).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT a finding.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT a finding.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+- `BreakthroughRoll` MinInt64 overflow edge — negligible, not a finding.
+
+
+SECOND ROUND — READ THIS FIRST: a first review pass (Luna) already reviewed
+this exact codebase and found 0 Critical / 0 High / 0 Medium. Two Low findings
+were FIXED in the code you are reading, and one Low claim was REFUTED. Your job
+is to find what a first pass MISSES. Do not repeat Luna's shallow checks and do
+not re-report anything in the do-not-re-report list. Go deeper:
+- Arithmetic: every addition/subtraction/multiplication on int64 with
+  player-influenced inputs — overflow, underflow, negative amounts, division
+  truncation, `x+1` at MaxInt64, `amt-1` at 0, `now - last` when `last > now`.
+- Ordering: in every multi-step mutator, walk the checks in order. Is a cost
+  spent before a check that can still fail? Is a reward granted before the
+  state that prevents a second grant? Is a record written before the value it
+  records is final? Assume a panic anywhere reverts everything — but look for
+  NON-panic failure paths (early returns, `if` branches that skip a write).
+- Cross-realm trust: every interrealm mutator trusts the caller to pass the
+  TRUE user address. Which callers can reach it, and does each caller actually
+  authenticate that address first? Look for a caller that passes an address it
+  took from ITS caller without checking, or a user-facing function that calls
+  an interrealm mutator with an player-chosen address argument.
+- Storage keys: map keys built from strings/IDs — can two different logical
+  entities collide on one key (name vs ID, address string vs int, sect ID vs
+  technique ID)? Can a key be crafted by an player to overwrite another
+  entity's record?
+- Gas blocking other players: every loop over a collection whose size an a player can grow
+  (players, artifacts per owner, sect members, techniques, quests). Is there a
+  function whose gas grows unboundedly with player-created entries, so a
+  later legitimate call exceeds the block gas limit? Sorts (O(n^2)?), full
+  scans on every call, Render functions that iterate everything.
+- Boundary values: 0, 1, MaxInt64, empty string, max-length string, first
+  element, last element, exactly-at-the-limit (limit 50, offset == total).
+- Be skeptical of your OWN first impression: for each candidate finding, try
+  to construct the defense (why it cannot happen) before reporting it. If you
+  cannot kill it, report it with the exact reproduction sketch. Prefer ONE solid
+  deep finding over five shallow ones.
+
+OUTPUT FORMAT — findings ranked by severity, one block per finding, nothing else (no intro, no generic advice section):
+```
+SEVERITY: Critical|High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+REPRODUCTION: <exact call sequence, player role, amounts, resulting state>
+IMPACT: <what value/state is corrupted or extracted>
+FIX: <one-line fix suggestion>
+```
+If you find nothing unintended gainable, output exactly: `NO FINDINGS` followed by the single strongest near-miss you checked and why the unintended gain fails.
+Rank honestly: Critical = taking another player's assets / permanently breaking game state / authorization error reachable by an ordinary user transaction. High = unintended value gain or gaining a role the player should not have needing only normal gameplay. Medium = edge-case abuse or blocking other players with bounded impact. Low = cosmetic / info leak / defense-in-depth.
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.
+FOCUS — world realm (harvest, Render aggregator):
+- `Harvest`: check order (character, location exists, stage, cooldown) — can a player harvest a location above their stage, an unknown location, or inside the cooldown? Cooldown uses `players.GetLastHarvest` and `RecordHarvest` — is the ledger written AFTER the grant (if the grant panics, is the cooldown left stale)? First harvest `last == 0` — can `last` return to 0?
+- Harvest economics: material amounts per location vs stage gates — can a low-stage player farm a high-value material (e.g. via a location whose MinStage is low but whose material is used in a high-stage breakthrough/craft)? Can harvests be repeated faster than 10 blocks by switching locations (per-location cooldowns — intended — but is there a shared cooldown that SHOULD exist)?
+- Render aggregator: `Render` calls other realms' READ functions — can a crafted path (e.g. `player/<addr>/...` with a malformed address, `leaderboard/<offset>` with huge/negative/non-numeric offset) panic the render, leak another player's data, or show a page for an address with no character? Check `address(parts[1])` parsing — what does an invalid address string become, and can two different strings resolve to the same address?
+- Leaderboard pagination: `leaderboard/<offset>` — offset beyond the end, negative, non-numeric; previous/next page links; can the leaderboard show players out of order or omit players?
+- Info leaks: does any Render route expose state that should not be public (e.g. another player's materials, guardian record, sect internals)? Reads are open by design — but check for anything that reveals a value the game treats as private or that enables an unintended gain (e.g. exact guardian roll inputs).
+
+SECOND-ROUND DEEPENERS — world realm:
+- `Harvest`: per-location cooldown (10 blocks) — is the cooldown keyed by (player, location) or just player? If per-location, can a player harvest location A, then B, then C... in the SAME block and get N harvests per 10 blocks (intended per-location, but is the MATERIAL VALUE balanced for that — can a low-stage player rotate 5 locations and out-farm the intended rate)? Is there a location whose MinStage is 0/low but whose material is a high-stage breakthrough/craft input (stage-gate skip via rotation)?
+- `address(parts[1])` parsing in Render: what does `address("garbage")` return — a zero address, a panic, or a valid address? Can TWO different strings resolve to the same address (collision — e.g. "g1..." with different checksums/casing)? Can a path like `player//materials` or `player/%2e%2e` escape the route?
+- Leaderboard pagination: `leaderboard/<offset>` — offset is parsed from a string: negative ("-1"), huge ("99999999999999999999" — parse overflow?), non-numeric ("abc" — panic or default?). Does a bad offset panic the WHOLE Render (denial of service on the world page) or fail soft? Previous/next links: can offset+50 overflow, or can the "next" link point past the end forever (infinite empty pages)?
+- Render info leaks: does any route print a value the game treats as private — the EXACT guardian roll inputs (height + attempts + address, letting anyone compute the win/lose outcome before fighting)? The guardian chance formula inputs? Another player's spirit/XP/materials (public by design — but is there anything marked private in docs/CONTRACTS.md that Render exposes)?
+- `Render` calls other realms' READ functions — can a crafted path make Render call a read with an argument that PANICS (e.g. `GetPlayer` on a nonexistent address — does it return a zero player or panic)? If Render panics, the whole world page is down — enumerate every panic-capable read reachable from a URL path.
+- Harvest grant order: materials granted BEFORE `RecordHarvest` — panic reverts, safe. But is there a NON-panic early return between grant and record (e.g. a `if` that returns the page early on some condition)?
+
+SOURCE CODE:
+
+===== FILE: realms/r1-world/world.gno =====
+// Package world is the RealmCraft world realm: the starting world, its
+// locations, and the harvest action. It is also the Render aggregator:
+// its Render routes read the other realms' READ functions only and never
+// mutate state.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): Harvest authenticates the player
+// via cur.Previous() (direct user call only) and trusts the players realm
+// to enforce its own caller checks on AddMaterial/RecordHarvest — this
+// realm calls them as cross(cur), so players sees PkgPath
+// "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world". No realm mutates another realm's state
+// except through these public functions. Harvest failures are panics
+// (clear messages); a panic aborts the whole tx, so no partial harvest
+// can ever land.
+package world
+
+import (
+	"strconv"
+
+	"chain/runtime"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("world: direct user call required")
+	}
+	return prev.Address()
+}
+
+// Harvest gathers a location's material. The caller must have a character,
+// the location must exist, the character's stage must meet the location's
+// minimum stage, and the harvest cooldown (rules.HarvestCooldownBlocks)
+// must have passed since the caller's last harvest at this location. The
+// first harvest at a location is always allowed (last harvest height 0).
+func Harvest(cur realm, locID string) string {
+	me := requireUser(cur)
+	if !players.HasPlayer(me) {
+		panic("world: no character for this address; call CreateCharacter first")
+	}
+	loc, ok := rules.GetLocation(locID)
+	if !ok {
+		panic("world: unknown location: " + locID)
+	}
+	p := players.GetPlayer(me)
+	if p.Stage < loc.MinStage {
+		panic("world: stage too low to harvest here; requires " + loc.MinStage.Name())
+	}
+	now := runtime.ChainHeight()
+	last := players.GetLastHarvest(me, locID)
+	if last != 0 && now-last < rules.HarvestCooldownBlocks {
+		panic("world: the land needs time to recover; harvest again in " +
+			strconv.FormatInt(rules.HarvestCooldownBlocks-(now-last), 10) + " blocks")
+	}
+	players.AddMaterial(cross(cur), me, loc.MaterialID, loc.MaterialAmt)
+	players.RecordHarvest(cross(cur), me, locID, now)
+	return "You harvest " + strconv.FormatInt(loc.MaterialAmt, 10) + "x " +
+		rules.MaterialName(loc.MaterialID) + " at " + loc.Name + "."
+}
+
+// GetLocation returns one location by ID (value copy).
+func GetLocation(id string) (types.Location, bool) {
+	return rules.GetLocation(id)
+}
+
+// ListLocations returns all starting-world locations (value copies).
+func ListLocations() []types.Location {
+	return rules.Locations()
+}
+
+
+===== FILE: realms/r1-world/render.gno =====
+package world
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"
+)
+
+// materialIDs is the fixed display order for material inventories.
+var materialIDs = []string{
+	"spirit_herb", "iron_ore", "spirit_stone",
+	"beast_core", "moon_petal", "ancient_shard",
+}
+
+// Render returns markdown pages for the world realm. It is an aggregator:
+// it reads other realms through their READ functions only and never
+// mutates state.
+//
+// Routes:
+// "" — world home; "player" — help; "player/<addr>" — dashboard;
+// "player/<addr>/inventory", ".../techniques", ".../cultivation";
+// "world" / "world/locations" — locations; "world/quests" — quests;
+// "artifacts" — artifact totals; "sects" — sect list;
+// "leaderboard" — top 10 cultivators; "leaderboard/<offset>" — the page
+// of 10 starting at that offset, with the total; anything else — unknown path.
+func Render(path string) string {
+	switch path {
+	case "":
+		return renderHome()
+	case "player":
+		return "# Find a cultivator\n\nAppend an address: `/player/<address>`.\n"
+	case "world", "world/locations":
+		return renderLocations()
+	case "world/quests":
+		return renderQuests()
+	case "artifacts":
+		return renderArtifacts()
+	case "sects":
+		return renderSects()
+	case "leaderboard":
+		return renderLeaderboard()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) >= 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !players.HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		if len(parts) == 2 {
+			return renderDashboard(addr)
+		}
+		if len(parts) == 3 {
+			switch parts[2] {
+			case "inventory":
+				return renderInventory(addr)
+			case "techniques":
+				return renderTechniques(addr)
+			case "cultivation":
+				return renderCultivation(addr)
+			}
+		}
+	}
+	if len(parts) == 2 && parts[0] == "leaderboard" {
+		off, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || off < 0 {
+			return unknownPath(path)
+		}
+		return renderLeaderboardPage(off)
+	}
+	return unknownPath(path)
+}
+
+// unknownPath is the shared "no such route" page.
+func unknownPath(path string) string {
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, `world/locations`, `world/quests`, `artifacts`, `sects`, `leaderboard`, or `leaderboard/<offset>`.\n"
+}
+
+func renderHome() string {
+	var b strings.Builder
+	b.WriteString("# RealmCraft — The World\n\n")
+	b.WriteString("A cultivation RPG on Gno.land. One character per soul; " +
+		"harvest materials, cultivate qi, break through the stages, forge " +
+		"living artifacts, learn techniques, found sects, and complete quests.\n\n")
+	b.WriteString("## How to begin\n\n")
+	b.WriteString("1. `CreateCharacter(name)` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players`.\n")
+	b.WriteString("2. `Harvest(\"azure-river\")` here to gather Spirit Herbs.\n")
+	b.WriteString("3. `Cultivate()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation`, then `Breakthrough()`.\n\n")
+	b.WriteString("## Locations (" + strconv.Itoa(len(rules.Locations())) + ")\n\n")
+	for _, l := range rules.Locations() {
+		b.WriteString("- **" + l.Name + "** (`" + l.ID + "`) — " + rules.MaterialName(l.MaterialID) +
+			" x" + strconv.FormatInt(l.MaterialAmt, 10) + " — requires " + l.MinStage.Name() + "\n")
+	}
+	b.WriteString("\n## Routes\n\n")
+	b.WriteString("- `/player/<address>` — dashboard; add `/inventory`, `/techniques`, or `/cultivation`.\n")
+	b.WriteString("- `/world/locations` — harvest info; `/world/quests` — quests.\n")
+	b.WriteString("- `/artifacts` — artifacts; `/sects` — sects; `/leaderboard` — top cultivators.\n")
+	b.WriteString("\n- Characters registered: " + strconv.FormatInt(players.TotalPlayers(), 10) + "\n")
+	b.WriteString("- Artifacts forged: " + strconv.FormatInt(artifacts.TotalArtifacts(), 10) + "\n")
+	return b.String()
+}
+
+func renderDashboard(addr address) string {
+	p := players.GetPlayer(addr)
+	var b strings.Builder
+	b.WriteString("# " + p.Name + "\n\n")
+	b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+	b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+	b.WriteString("- HP: " + strconv.FormatInt(p.HP, 10) + "/" + strconv.FormatInt(p.MaxHP, 10) + "\n")
+	b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+	b.WriteString("- Reputation: " + strconv.FormatInt(p.Reputation, 10) + "\n")
+	if p.SectID != 0 {
+		if s, ok := sects.GetSect(p.SectID); ok {
+			b.WriteString("- Sect: **" + s.Name + "** (#" + strconv.FormatInt(p.SectID, 10) + ")\n")
+		} else {
+			b.WriteString("- Sect: #" + strconv.FormatInt(p.SectID, 10) + "\n")
+		}
+	} else {
+		b.WriteString("- Sect: none\n")
+	}
+	b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+		" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+	xpCost, spiritCost, matID, matAmt, chance := cultivation.Requirements(p.Stage)
+	if p.Stage == types.StageAscendant {
+		b.WriteString("- Next stage: none — Ascendant, the peak of the path.\n")
+	} else {
+		b.WriteString("- Next breakthrough: " + strconv.FormatInt(xpCost, 10) + " XP, " +
+			strconv.FormatInt(spiritCost, 10) + " spirit")
+		if matID != "" {
+			b.WriteString(", " + rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10))
+		}
+		b.WriteString(" — " + strconv.Itoa(chance) + "% chance\n")
+	}
+	arts := artifacts.ListByOwner(addr)
+	equipped := artifacts.CountEquipped(addr)
+	b.WriteString("- Artifacts: " + strconv.Itoa(len(arts)) + " owned (" +
+		strconv.Itoa(equipped) + " equipped)\n")
+	learned := techniques.LearnedList(addr)
+	b.WriteString("- Techniques learned: " + strconv.Itoa(len(learned)) + "\n")
+	done := quests.CompletedList(addr)
+	b.WriteString("- Quests completed: " + strconv.Itoa(len(done)) + " of " +
+		strconv.Itoa(len(quests.ListQuests())) + "\n")
+	rec, fought := quests.GetGuardianRecord(addr)
+	if !fought {
+		b.WriteString("- Ashen Guardian: never fought — combat power " +
+			strconv.FormatInt(quests.GuardianPower(addr), 10) + ", win chance " +
+			strconv.Itoa(quests.WinChance(addr)) + "%\n")
+	} else {
+		b.WriteString("- Ashen Guardian: " + strconv.FormatInt(rec.Attempts, 10) +
+			" attempts, " + strconv.FormatInt(rec.Victories, 10) + " victories, " +
+			strconv.FormatInt(rec.Defeats, 10) + " defeats (last: " + rec.LastOutcome +
+			") — combat power " + strconv.FormatInt(quests.GuardianPower(addr), 10) +
+			", win chance " + strconv.Itoa(quests.WinChance(addr)) + "%\n")
+	}
+	b.WriteString("\nMore: `/player/" + addr.String() + "/inventory`, `/techniques`, `/cultivation`.\n")
+	return b.String()
+}
+
+func renderInventory(addr address) string {
+	p := players.GetPlayer(addr)
+	var b strings.Builder
+	b.WriteString("# " + p.Name + " — Inventory\n\n")
+	b.WriteString("## Materials\n\n")
+	hasAny := false
+	for _, id := range materialIDs {
+		amt := players.GetMaterial(addr, id)
+		if amt > 0 {
+			b.WriteString("- " + rules.MaterialName(id) + " x" + strconv.FormatInt(amt, 10) + "\n")
+			hasAny = true
+		}
+	}
+	if !hasAny {
+		b.WriteString("No materials. Harvest at `/world/locations`.\n")
+	}
+	b.WriteString("\n## Artifacts\n\n")
+	arts := artifacts.ListByOwner(addr)
+	if len(arts) == 0 {
+		b.WriteString("No artifacts yet. Forge one with the crafting realm.\n")
+		return b.String()
+	}
+	for _, a := range arts {
+		b.WriteString("- **" + a.Name + "** (#" + strconv.FormatInt(a.ID, 10) + ") — " +
+			types.RarityName(a.Rarity) + " " + a.Category +
+			" — Power " + strconv.FormatInt(a.Power, 10) +
+			", Defense " + strconv.FormatInt(a.Defense, 10) +
+			", Spirit +" + strconv.FormatInt(a.SpiritBonus, 10))
+		if a.Equipped {
+			b.WriteString(" [equipped]")
+		}
+		b.WriteString("\n  Provenance: " + a.CraftHistory + " — origin: " + a.MaterialOrigin + "\n")
+	}
+	return b.String()
+}
+
+func renderTechniques(addr address) string {
+	p := players.GetPlayer(addr)
+	learned := techniques.LearnedList(addr)
+	var b strings.Builder
+	b.WriteString("# " + p.Name + " — Techniques\n\n")
+	b.WriteString("## Learned\n\n")
+	hasAny := false
+	for _, t := range techniques.ListTechniques() {
+		if lvl, ok := learned[t.ID]; ok && lvl > 0 {
+			b.WriteString("- **" + t.Name + "** — level " + strconv.Itoa(lvl) + "/" +
+				strconv.Itoa(t.MaxLevel) + "\n")
+			hasAny = true
+		}
+	}
+	if !hasAny {
+		b.WriteString("No techniques learned yet.\n")
+	}
+	b.WriteString("\n## Library\n\n")
+	for _, t := range techniques.ListTechniques() {
+		b.WriteString("- **" + t.Name + "** (`" + t.ID + "`) — requires " + t.MinStage.Name() +
+			", " + strconv.FormatInt(t.EnergyCost, 10) + " spirit, max level " + strconv.Itoa(t.MaxLevel))
+		if t.Prereq != "" {
+			b.WriteString(", requires " + t.Prereq)
+		}
+		if t.OriginRealm == types.RealmSects {
+			b.WriteString(", sect-bound (registered per sect)")
+		}
+		b.WriteString("\n  " + t.Desc + "\n")
+	}
+	return b.String()
+}
+
+func renderCultivation(addr address) string {
+	p := players.GetPlayer(addr)
+	var b strings.Builder
+	b.WriteString("# " + p.Name + " — Cultivation\n\n")
+	b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+	b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+	b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+	b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+		" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+	b.WriteString("\n## Path of stages\n\n")
+	for s := types.StageMortal; s <= types.StageAscendant; s++ {
+		mark := "  "
+		if s == p.Stage {
+			mark = "> "
+		}
+		b.WriteString(mark + s.Name())
+		if s < types.StageAscendant {
+			xpCost, spiritCost, matID, matAmt, chance := cultivation.Requirements(s)
+			b.WriteString(" — next: " + strconv.FormatInt(xpCost, 10) + " XP, " +
+				strconv.FormatInt(spiritCost, 10) + " spirit")
+			if matID != "" {
+				b.WriteString(", " + rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10))
+			}
+			b.WriteString(", " + strconv.Itoa(chance) + "% chance")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\nThe breakthrough roll is deterministic: it depends on the " +
+		"block height, your address, and your attempt count. Success iff the " +
+		"roll is below the chance — choose an auspicious hour. It is timing-" +
+		"manipulable by design, not secure randomness.\n")
+	return b.String()
+}
+
+func renderLocations() string {
+	var b strings.Builder
+	b.WriteString("# The World — Locations\n\n")
+	b.WriteString("Harvest with `Harvest(\"<location-id>\")`. Each location grants one " +
+		"material and then needs " + strconv.FormatInt(rules.HarvestCooldownBlocks, 10) +
+		" blocks to recover before you can harvest it again.\n\n")
+	for _, l := range rules.Locations() {
+		b.WriteString("## " + l.Name + " (`" + l.ID + "`)\n\n")
+		b.WriteString(l.Desc + "\n\n")
+		b.WriteString("- Yields: " + rules.MaterialName(l.MaterialID) + " x" + strconv.FormatInt(l.MaterialAmt, 10) + "\n")
+		b.WriteString("- Requires: " + l.MinStage.Name() + "\n")
+		b.WriteString("- Danger: " + l.Danger + "\n\n")
+	}
+	return b.String()
+}
+
+func renderQuests() string {
+	var b strings.Builder
+	b.WriteString("# Quests\n\n")
+	for _, q := range quests.ListQuests() {
+		b.WriteString("## " + q.Name + " (`" + q.ID + "`)\n\n")
+		b.WriteString(q.Desc + "\n\n")
+		b.WriteString("- Requirement: " + q.Requirement + "\n")
+		b.WriteString("- Rewards: " + strconv.FormatInt(q.RewardXP, 10) + " XP, " +
+			strconv.FormatInt(q.RewardSpirit, 10) + " spirit")
+		if q.RewardMaterial != "" {
+			b.WriteString(", " + rules.MaterialName(q.RewardMaterial) + " x" + strconv.FormatInt(q.RewardMaterialAmt, 10))
+		}
+		b.WriteString(", reputation +" + strconv.FormatInt(q.RewardReputation, 10) + "\n\n")
+	}
+	b.WriteString("## The Ashen Guardian — combat\n\n")
+	b.WriteString("Challenge the guardian with `FightGuardian()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests`. " +
+		"Each attempt costs 30 spirit + 1 Spirit Herb and attempts are " +
+		strconv.FormatInt(rules.GuardianCooldownBlocks, 10) + " blocks apart.\n\n")
+	b.WriteString("Combat power = stage x20 + equipped artifact power + equipped defense / 2 + " +
+		"total technique levels x10 + equipped spirit bonus / 5. The guardian's power is " +
+		strconv.FormatInt(rules.GuardianPower, 10) + "; win chance is 30% at even power, " +
+		"+/-1% per power above/below, clamped to 10-90%. The roll is deterministic (block " +
+		"height, your address, attempt count) — choose an auspicious hour. Defeat costs 20 HP " +
+		"(never below 1); victory completes the quest, grants its rewards, and restores HP to full.\n")
+	return b.String()
+}
+
+func renderArtifacts() string {
+	return "# Artifacts\n\n" +
+		"Living artifacts carry their provenance on-chain: who forged them, " +
+		"from what materials, and where those materials came from.\n\n" +
+		"- Artifacts forged: " + strconv.FormatInt(artifacts.TotalArtifacts(), 10) + "\n" +
+		"- See one in detail at `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts` — `/artifacts/<id>`.\n" +
+		"- See yours at `/player/<address>/inventory`.\n"
+}
+
+func renderSects() string {
+	list, total := sects.ListSectsPaged(0, 50)
+	var b strings.Builder
+	b.WriteString("# Sects\n\n")
+	b.WriteString("Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " sects.\n\n")
+	if len(list) == 0 {
+		b.WriteString("No sects yet. Found one with `CreateSect(name, motto)` — it costs 100 XP.\n")
+		return b.String()
+	}
+	for _, s := range list {
+		b.WriteString("## " + s.Name + " (#" + strconv.FormatInt(s.ID, 10) + ")\n\n")
+		b.WriteString("\"" + s.Motto + "\"\n\n")
+		b.WriteString("- Members: " + strconv.FormatInt(s.MemberCount, 10) +
+			" — Reputation: " + strconv.FormatInt(s.Reputation, 10) +
+			" — Achievements: " + strconv.FormatInt(s.AchievementCount, 10) + "\n")
+		if len(s.Achievements) > 0 {
+			for _, a := range s.Achievements {
+				b.WriteString("  - " + a + "\n")
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func renderLeaderboard() string {
+	return renderLeaderboardPage(0)
+}
+
+// renderLeaderboardPage returns one page of the XP leaderboard:
+// TopPlayers(offset, 10) plus the total, so callers can page through
+// it. Ranks are absolute (offset + position). An offset past the end
+// returns an empty page and the total, not an error.
+func renderLeaderboardPage(offset int64) string {
+	top, total := players.TopPlayers(offset, 10)
+	var b strings.Builder
+	b.WriteString("# Leaderboard — Top Cultivators\n\n")
+	b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
+	if len(top) == 0 {
+		b.WriteString("No cultivators yet. The mountain waits.\n")
+		return b.String()
+	}
+	for i, p := range top {
+		b.WriteString(strconv.Itoa(int(offset)+i+1) + ". **" + p.Name + "** — " +
+			p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
+	}
+	if offset > 0 {
+		prev := offset - 10
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("\nPrevious page: `leaderboard/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(top)) < total {
+		b.WriteString("\nNext page: `leaderboard/" + strconv.FormatInt(offset+10, 10) + "`.\n")
+	}
+	return b.String()
+}
+

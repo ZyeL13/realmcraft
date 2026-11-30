@@ -1,0 +1,3 @@
+NO FINDINGS
+
+Strongest near-miss checked: claiming Ashen Guardian rewards through both entry points. An ordinary Qi Gathering player with 30 spirit and 1 spirit herb calls `FightGuardian(cur)` and wins, receiving 150 XP, 1 spirit stone, and 10 reputation. Victory sets the same `completed[me]["ashen-guardian"]` entry that both entry points check. A subsequent `CompleteQuest(cur, "ashen-guardian")` or `FightGuardian(cur)` panics before granting rewards or charging costs. If a reward call panics during the original victory, the entire transaction reverts, including its rewards and completion mark; no partial payout survives to duplicate.

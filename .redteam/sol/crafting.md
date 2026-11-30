@@ -1,0 +1,3 @@
+NO FINDINGS
+
+Near miss checked: an ordinary user with a character calls `crafting.Craft(cur, recipeID)` while holding at least `r.Mats[0].Amt`, `r.Mats[1].Amt`, and `r.Mats[2].Amt` for the recipe returned by `rules.GetRecipe(recipeID)`. The call order is `players.ConsumeMaterials(cross(cur), me, r.Mats[0], r.Mats[1], r.Mats[2])`, then `artifacts.MintArtifact(..., me, ...)`, then the two craft counters increment. If minting panics after consumption, the transaction reverts the material deduction, so no materials are lost without an artifact. If minting succeeds, both the consumed materials and artifact fields come from the same trusted recipe, `me` is the authenticated caller, and counters increment only afterward.

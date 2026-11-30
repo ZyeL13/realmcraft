@@ -1,0 +1,1594 @@
+[21:26:44] pre-creating keys (funded by gnodev at launch)
+[21:27:05] keys ready
+[21:27:11] gnodev ready at height 2
+[21:27:11] MsgRun scripts written
+[21:27:11] --- S4: underscore heading impersonation (known Luna residual) ---
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4603308
+HEIGHT:     3
+STORAGE DELTA:  2480 bytes
+STORAGE FEE:    248000ugnot
+TOTAL TX COST:  348000ugnot
+EVENTS:     [{"bytes_delta":2480,"fee_delta":{"denom":"ugnot","amount":248000},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    8zqWAIYGKyMRYWAljZ8fIPxgRtBx6pPuUa9AOClUj20=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4866220
+HEIGHT:     4
+STORAGE DELTA:  2461 bytes
+STORAGE FEE:    246100ugnot
+TOTAL TX COST:  346100ugnot
+EVENTS:     [{"bytes_delta":2461,"fee_delta":{"denom":"ugnot","amount":246100},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    yOozRf7o9cN91IcZ8Itdc7E26reRMTqvsM/KB7L9oio=
+[21:27:12] heading A: # Alice
+[21:27:12] heading B: # __Alice__
+[21:27:12] PASS: raw headings are '# Alice' vs '# __Alice__' — both DISPLAY as Alice in Markdown
+[21:27:12] VERDICT: S4 PROVEN AS STATED (but ALREADY KNOWN: Luna RT-03 residual / Phase 2 audit 3.6 — not new)
+[21:27:12] --- S1: TopPlayers selection-sort gas vs N ---
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4986713
+HEIGHT:     6
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    lebcexVOhzZScEQWbn+EzEDVSkwcWmpaDO08TwfH0fA=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5132394
+HEIGHT:     8
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    wGd8X3amXdnaTM9VnA46mfnyN4HPyBRTzZQhy9OtlSA=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5278103
+HEIGHT:     10
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    KD0ct++3AWpUsLxuBfCuN5xfUgvpmcJZhZdOtN6med8=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5423759
+HEIGHT:     11
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    w98lRPjiE6VzfdxjYGN6bQTr433dEI/GIDoqXwedtBk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5569452
+HEIGHT:     13
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    1mcBqiU0HAu0LvLJmQfJ5Oe8VJopEv1HywUYoVbRzkI=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5715142
+HEIGHT:     14
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    c0sav7cFbEhdtXI2YuuuACWA+uwxJcrxwZFUXq5SbmU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5860830
+HEIGHT:     16
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    KHUfTaCfMmYwwMkvFOa9L/CztypCOIWAEHNrF6+dbwk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6006518
+HEIGHT:     18
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    UKdk2c+DVQAEBeKpAQQ75IH3xdiiGnguPiZIaTSdWPk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6152237
+HEIGHT:     20
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    GsEHKibAa3b1cKlgQruSIa2AUk9fXojk4dN+pVKkjEs=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6297882
+HEIGHT:     22
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    B6vYipQBlfKXHZ1Qh8Iu3+Vhvd6eeEDoYUegLp/HIUI=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6443558
+HEIGHT:     23
+STORAGE DELTA:  2458 bytes
+STORAGE FEE:    245800ugnot
+TOTAL TX COST:  345800ugnot
+EVENTS:     [{"bytes_delta":2458,"fee_delta":{"denom":"ugnot","amount":245800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    6tnd5NfBw+OlRngfNpoo1nybi/T6D/g4b9V8YA2xiAY=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6589367
+HEIGHT:     25
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    oh7EOk/Rf8eQNfkXAU+ShBpcvd5dIixjUDBiDbMAyWo=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6735160
+HEIGHT:     27
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    /X2r2rQLaH4TC/DVGrHKLJD8slf1GO3B43rAaeXmGPQ=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6880967
+HEIGHT:     29
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    xoCNHFJrZoUn/3IXAy4Db+NCG3HHZTTSOnKYjsI5308=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7026774
+HEIGHT:     31
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    qon77PLEIwajU5CQkgcUZcfHX4zLtxhBaKhaZTCt08o=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7172581
+HEIGHT:     33
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    6FkOIuWEE8M/y8nKoHHp+NYGchq2PbWx3mlidPeRv2Q=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7318388
+HEIGHT:     35
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    vCAE+39KaDGMTjf/DwPhh6EEhK3kEmEgwJ5AMvfTN/c=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7464195
+HEIGHT:     37
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    vcwO/4iqV2JWKGYr3HqiPvPygxzYaVUDswddp87a8ss=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7610091
+HEIGHT:     39
+STORAGE DELTA:  2468 bytes
+STORAGE FEE:    246800ugnot
+TOTAL TX COST:  346800ugnot
+EVENTS:     [{"bytes_delta":2468,"fee_delta":{"denom":"ugnot","amount":246800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    FPEI38mkA/2/D4IWdlU6MulI/3e0sl1q78ETv4Q9cAs=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7756085
+HEIGHT:     41
+STORAGE DELTA:  2469 bytes
+STORAGE FEE:    246900ugnot
+TOTAL TX COST:  346900ugnot
+EVENTS:     [{"bytes_delta":2469,"fee_delta":{"denom":"ugnot","amount":246900},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    1p+j3rZMN6e0tezHhXo+7DLBEKqgSnGvijcgugMYy5U=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7901997
+HEIGHT:     43
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    cPrUmVqyvXClJ1YO1NghtJGKceMjvUgtrEQ/yv05sjI=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8047806
+HEIGHT:     45
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    4mFTSK8IKXV5vqrzJLl2n64a9wM1AgMxURo9riRujIk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8193618
+HEIGHT:     47
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    ZQfdx1j81xKEnghj3jvjzIhVFjddWARg2BjKliMgCiI=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8339458
+HEIGHT:     49
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    NJYCIwxMwVdevVUlHLQbzWCnhTT23wdyau6XdcIEcUU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8485301
+HEIGHT:     51
+STORAGE DELTA:  2465 bytes
+STORAGE FEE:    246500ugnot
+TOTAL TX COST:  346500ugnot
+EVENTS:     [{"bytes_delta":2465,"fee_delta":{"denom":"ugnot","amount":246500},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    4xYjnYtU4cKXhgAL0QIADSkCZrwA5AFWQR/du8i05GA=
+Enter password.
+1 27
+
+OK!
+GAS WANTED: 500000000
+GAS USED:   9054298
+HEIGHT:     0
+EVENTS:     []
+INFO:       estimated gas usage: 9054298 (suggested, with 5% margin: 9507013), gas fee: 9507ugnot, current gas price: 1ugnot/1000gas
+
+TX HASH:    
+[21:27:18] TopPlayers(0,1) gas at N=25: 9054298
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8631074
+HEIGHT:     53
+STORAGE DELTA:  2466 bytes
+STORAGE FEE:    246600ugnot
+TOTAL TX COST:  346600ugnot
+EVENTS:     [{"bytes_delta":2466,"fee_delta":{"denom":"ugnot","amount":246600},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    0qOEX+Bsw574FDPK0ois6NQi5P0vyQt/3Itd4NUljEM=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8776998
+HEIGHT:     55
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    5LaDOz4H0R9LdPt3w9BF5XJYAY5oD4VYCO78ACfTOVk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8922810
+HEIGHT:     57
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    YJHPu9+EKnaDY9TgOfriEGS3QBYYt6ej6wiPM3eeqHw=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9068650
+HEIGHT:     59
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    gEpKL6TMLV2N6NQImFloclWOcdi+xJn3po6uZv9Z+Xo=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9214462
+HEIGHT:     61
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    7C5O+Y6zmANEBRq3DnHZgh3eHkt+LYuqP4nT/XKBhQM=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9360240
+HEIGHT:     63
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    dFnooETM/6oOkm2QyLF3LrJsS0M7XwdSVPGKm4Oo9Uk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9506052
+HEIGHT:     65
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    j7dyrruwdjIjoHaC1IrI6sLxsuSzUXuzvMsJ7N+jVz4=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9651892
+HEIGHT:     67
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    wPAQrREtwZEheTd4Z5vS2Emo15qlAwpvrHjxe3VMsAU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9797704
+HEIGHT:     69
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    871aNFwwzMa0oVodExBKgoH5bLJ/+Nd/grjEzMgD2IU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9943482
+HEIGHT:     71
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    3IHiVuxpj2pIXCmrRUAaS7XdNBfUaeJvFtg9kTVO5Xc=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   10089291
+HEIGHT:     73
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    21jDvoIiH5PFXq25lHa79eBxVKhjerqthJgYNGlQDQc=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   10235103
+HEIGHT:     75
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    gOEgH/Sjz7c6RPHMfo8puNmwTUoObzUXvcmfHsMifSg=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   10380912
+HEIGHT:     77
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    hUl/hMtet4+k0oomWmw9sAyZ0IXRIcUwcPkrkEm0gO0=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   10526724
+HEIGHT:     79
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    h95OIJGTCt4FaYWn/sT0eIY8XzF5CoCaevPeJJI0/Ig=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   10672533
+HEIGHT:     81
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    wCAs8UVtazBS+Yc4tKE9cJZ26tDaJtEXIG9wXL7SMmo=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   10818345
+HEIGHT:     83
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    mrCKpw/si4gmjSx3yI/Cf0Twd5b6jVveenzk2d+LtUQ=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   10964154
+HEIGHT:     85
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    cFgZtOLTdJIbDWjx2/xqd6oLIG/2a24I9J3p4lAfp0A=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   11109948
+HEIGHT:     87
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    Lh2eGnofPUUL/NA0sSUcQjx2yxzgkxyovWM1TdCa2Cg=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   11255760
+HEIGHT:     89
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    6nE2HQYjF9ePcavYw9kDDwTyFJH8izYn7CMkEAfuXlw=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   11401510
+HEIGHT:     91
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    zMtk5cABbQCgAvJVVYdgUXnGanBjFTLLYcGdGnWCdwc=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   11547290
+HEIGHT:     93
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    wGmsjr7ExzQTtxDuSnrb6D4W/jyVJ32ZRrDU7HaeSDk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   11693073
+HEIGHT:     95
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    ca9+BULBnrArAUh1UvnngUYJ8wcD0gofB6PpKapkaDg=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   11838854
+HEIGHT:     97
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    39tBQTWR/jiOYy/G7M8poxQoPcR1366Pm6kTneI7FbU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   11984634
+HEIGHT:     99
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    n8AYeoZzMBJPpyt9o8f9Xlt0P705ZJvp+dvEGSPaT9I=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   12130448
+HEIGHT:     101
+STORAGE DELTA:  2466 bytes
+STORAGE FEE:    246600ugnot
+TOTAL TX COST:  346600ugnot
+EVENTS:     [{"bytes_delta":2466,"fee_delta":{"denom":"ugnot","amount":246600},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    XmCG0SoZMkkXIUswLk6ZocV3fpJtfjeX7Iphmy1qEPg=
+Enter password.
+1 52
+
+OK!
+GAS WANTED: 500000000
+GAS USED:   21089400
+HEIGHT:     0
+EVENTS:     []
+INFO:       estimated gas usage: 21089400 (suggested, with 5% margin: 22143870), gas fee: 22144ugnot, current gas price: 1ugnot/1000gas
+
+TX HASH:    
+[21:27:24] TopPlayers(0,1) gas at N=50: 21089400
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   12276268
+HEIGHT:     103
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    CC7vMwKQVFtKCT0+oKEnoOQ2DzRPDr/b7Wnn0SoC+d8=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   12422116
+HEIGHT:     105
+STORAGE DELTA:  2468 bytes
+STORAGE FEE:    246800ugnot
+TOTAL TX COST:  346800ugnot
+EVENTS:     [{"bytes_delta":2468,"fee_delta":{"denom":"ugnot","amount":246800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    6DwvyWXlqaLGv3hv8FAamWb94FOty/6BeFxI6qDpSz0=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   12567977
+HEIGHT:     107
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    XsL9dXBCKKi+3fuoBJoEL3i/ild58Oxx7Z7uK9TWC30=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   12713757
+HEIGHT:     109
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    qvnMy4epLodfprUd2/r9mJrAQoyW1PzokO7+Wbum6kA=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   12859537
+HEIGHT:     111
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    xiuf6rRinYdX4/cLCoGMrTGaLWe/TZeINxS+4kDi6JE=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   13005317
+HEIGHT:     113
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    pH04fJ9yYONRgbQgDtHq3JaPMWe4IGrRr/slhx3IFtc=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   13151097
+HEIGHT:     115
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    bRJJHyFhyKngIzfXLJnEputAC1R8NVK0aejWFfonzKw=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   13296909
+HEIGHT:     117
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    cnoDhWLXdQNShlpimgGIF93AJoIwxDiFdCf7Tm2gKLo=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   13442689
+HEIGHT:     119
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    M6opVcGpIpUQheWkoKRBnIp+eqWfcOBH2yJjuzDla3Y=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   13588441
+HEIGHT:     121
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    7z6VlPju5B/fzWQ1NWGAbXz5p1IvKnAISK2oaF2WWf8=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   13734222
+HEIGHT:     123
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    syw0MlgllYhH4mmwbenQSRSHMxj3XwnDV9a3bGoExGo=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   13880036
+HEIGHT:     125
+STORAGE DELTA:  2466 bytes
+STORAGE FEE:    246600ugnot
+TOTAL TX COST:  346600ugnot
+EVENTS:     [{"bytes_delta":2466,"fee_delta":{"denom":"ugnot","amount":246600},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    HczbjIB9ikh61GPXP4RFLZ1akKHXlX7zhVWohXURtJ0=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   14025856
+HEIGHT:     127
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    KMh8MHjWDAveC3CcrYCF+N/beeXg2uUYfvdqrZG8WmA=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   14171636
+HEIGHT:     129
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    ywcUE6GDyjGpyilhj8zGVZfDE8EbYlDlKWcZSkgVU2U=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   14317416
+HEIGHT:     131
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    RycMMLlGzH8t/23S2txxjI0xzsl8YhC+xuKisPyC9eU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   14463197
+HEIGHT:     133
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    wzgXPg2mQzwAUoXUtdMh1Tr2jeLJSKFohQsG8CAWXig=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   14608977
+HEIGHT:     135
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    D8UdtpdJ4iMm4FaLcwi3xoIYTd8Mtb6XkSVXxaXxPjU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   14754757
+HEIGHT:     137
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    IMuQbOt+vey7KFF0EvND7b7GJYhA8zd92l/P2d4TAqQ=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   14900538
+HEIGHT:     139
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    hyAcbexJgbAqBb5hK7WA75TIZn0ATcLQFLMiNHhIIK0=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   15046318
+HEIGHT:     141
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    1X/3K+nNOpDl10fOVw5E4MLGgznhEsiMJC4l38Zc41E=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   15192098
+HEIGHT:     143
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    yYtYpoPC6bNcnHdZQcO8GpHoPDEvrUXeWRCum/4OHNA=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   15337878
+HEIGHT:     145
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    teW2eVgWG1qWu4p66yViXttIbXR0DZFd2inT9jOa+UI=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   15483692
+HEIGHT:     147
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    QwefjuNfpIV176y7PWEvAeaxVG43gQhNSMfsfJ+y/4I=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   15629473
+HEIGHT:     149
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    brbB5FmnVcU/kqr/vj3CKmhgpGgK7Kq6h8X6Q7gYwAU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   15775222
+HEIGHT:     151
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    xeiThDzWEeEYmfE3Kmp1nI0CjdHBn0n29kVVbb3DEas=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   15921002
+HEIGHT:     153
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    dnOUM0KJ+IxculXTItyduzQhD7E8MoeIcsZKAiM7sRk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   16066782
+HEIGHT:     155
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    YJxH1iNA93VotzNfzZIHdV/AwoGXl2G8QKQSpVT/ouU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   16212562
+HEIGHT:     157
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    o+6f+ib/lk8JI53XTcRNF0PaLai1zZdsnh4IvPGkIBA=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   16358343
+HEIGHT:     159
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    t7iHX0sLWrfLQJBZWXKdU4FJo8z4paeBYnHzJvFBwOY=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   16504123
+HEIGHT:     161
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    1zRcOJLIuGQcaYg6f4rSDTYszRvundzRVfgKzZGUluw=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   16649903
+HEIGHT:     163
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    YfEsGCD0hFUlTydS9kzr7dF9NEGyLiLEG6kZn/8pc2I=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   16795684
+HEIGHT:     165
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    yTPH15J4Gu2ssbdZP9rAp2b78BW517b44xPR4gEzU9E=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   16941495
+HEIGHT:     167
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    wQKGCdwk5H1ZwBcsZ46ddcrH+dfDT3jTRX37H2qcRY0=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   17087244
+HEIGHT:     169
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    Qpw+iLbVCY/AR3uLJro/m6QxYRbkdZZmdCe4Jh+M0j0=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   17233024
+HEIGHT:     171
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    DhyVcwh7JFuQxY+AtHiuZb6RzL5cfR0aTMFgCzc4+A4=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   17378838
+HEIGHT:     173
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    F7j+CeUcDwE3fBDaSM2hn1GBaFOT+FKtM8JFptCl1Ks=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   17524619
+HEIGHT:     175
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    MftZdBTwWbt/+vZUSL5bov765aU7lU3CN9mPqv9ewz8=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   17670380
+HEIGHT:     177
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    s8vtBdfoNqyy+B5EjSI5e1oo8nXfBumc4O36IdOYJEU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   17816175
+HEIGHT:     179
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    BC/efQm2oaG7sbgD0+mgygEdeBmf1h0NdXlYDnN4RAU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   17962001
+HEIGHT:     181
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    tsvP8Y7aVom8GLrCXSZ11jyyFYF2PgmAHC3Fd+oiCjk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   18107793
+HEIGHT:     183
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    jzpiu4KGD1Q3PWq6e6IKI+8xXTYGMGEkyzomERowOhU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   18253558
+HEIGHT:     185
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    tEd3LFfXdTq/9pzQ9vkLG1EiAXnArfZ5y//JAJ6qeJQ=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   18399350
+HEIGHT:     187
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    OLH0CNEKHaYW7zgVXQ8z9jsVZGaHEDnoOKRzX3EuX4E=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   18545145
+HEIGHT:     189
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    m4McOAOVZSGIEerXuAWT/YBh6XjvfISbYQgp/OGPkMk=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   18690938
+HEIGHT:     191
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    S2KPYKZ0WBZOe8BsYY3OEIPKUHPwDMtx6S3spLNoRWY=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   18836733
+HEIGHT:     193
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    OEzwMv0/74Ag080rUwGIZUXtTYZZdlVhQnMc3TV8xLU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   18982559
+HEIGHT:     195
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    vY8uQEXCxjdxmU2xO2/4mFIKdVpFp2Dc6pOBN7w4uZg=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   19128321
+HEIGHT:     197
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    CKFaIEgACq5G8w4PhoHscWUnZ6ScMBsKgOmvnEHmFQE=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   19274147
+HEIGHT:     199
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    n7OkSdxOA4fzQl6UyaUHVySk/h5U1ng6gBn2Op6OyTc=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   19419908
+HEIGHT:     201
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    symWoKZMKPy6PYxbKnC8POIcdGEgRROZXn2EnkF43qE=
+Enter password.
+1 102
+
+OK!
+GAS WANTED: 500000000
+GAS USED:   63506141
+HEIGHT:     0
+EVENTS:     []
+INFO:       estimated gas usage: 63506141 (suggested, with 5% margin: 66681449), gas fee: 66682ugnot, current gas price: 1ugnot/1000gas
+
+TX HASH:    
+[21:27:35] TopPlayers(0,1) gas at N=100: 63506141
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   19565704
+HEIGHT:     203
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    UCv17KLwz7xB4A8ZsWJEdd9/lYU8H9bnvadQd5URbY0=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   19711497
+HEIGHT:     205
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    VfFQHtS8hDD80RpjzkbZmcnm26NrYCSoAhZ5ltt5cSA=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   19857292
+HEIGHT:     207
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       
+TX HASH:    ZUAzryt1QQXUi8ytKtSgQKEAhr2wDrw98SCYrP3EbWo=
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   20003097
+HEIGHT:     0
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       suggested gas-wanted (gas used + 5%): 21003252
+TX HASH:    
+--= Error =--
+Data: out of gas error
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20003097) exceeds tx's gas wanted (20000000) during operation: simulation
+--= /Error =--
+[21:27:36] FAIL: syb 103 creates bot103: maketx failed:     0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20003097) exceeds tx's gas wanted (20000000) during operation: simulation --= /Error =-- 
+[21:27:36] VERDICT: S1 INCONCLUSIVE (setup)
+[21:27:36] --- S2: ListSectsPaged gas vs nextSectID (live count fixed at 1) ---
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   20338298
+HEIGHT:     0
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       suggested gas-wanted (gas used + 5%): 21355213
+TX HASH:    
+--= Error =--
+Data: out of gas error
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20338298) exceeds tx's gas wanted (20000000) during operation: simulation
+--= /Error =--
+[21:27:36] FAIL: V creates character: maketx failed:     0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20338298) exceeds tx's gas wanted (20000000) during operation: simulation --= /Error =-- 
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   20588158
+HEIGHT:     0
+STORAGE DELTA:  2465 bytes
+STORAGE FEE:    246500ugnot
+TOTAL TX COST:  346500ugnot
+EVENTS:     [{"bytes_delta":2465,"fee_delta":{"denom":"ugnot","amount":246500},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       suggested gas-wanted (gas used + 5%): 21617566
+TX HASH:    
+--= Error =--
+Data: out of gas error
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20588158) exceeds tx's gas wanted (20000000) during operation: simulation
+--= /Error =--
+[21:27:36] FAIL: A creates character: maketx failed:     0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20588158) exceeds tx's gas wanted (20000000) during operation: simulation --= /Error =-- 
+[21:27:36] VERDICT: S2 INCONCLUSIVE (setup)
+[21:27:36] --- S3: Transfer to backtick-payload address, then Render ---
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   20338298
+HEIGHT:     0
+STORAGE DELTA:  2464 bytes
+STORAGE FEE:    246400ugnot
+TOTAL TX COST:  346400ugnot
+EVENTS:     [{"bytes_delta":2464,"fee_delta":{"denom":"ugnot","amount":246400},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"}]
+INFO:       suggested gas-wanted (gas used + 5%): 21355213
+TX HASH:    
+--= Error =--
+Data: out of gas error
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20338298) exceeds tx's gas wanted (20000000) during operation: simulation
+--= /Error =--
+[21:27:36] FAIL: C creates character: maketx failed:     0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:gas used (20338298) exceeds tx's gas wanted (20000000) during operation: simulation --= /Error =-- 
+[21:27:36] VERDICT: S3 INCONCLUSIVE (setup)
+[21:27:36] --- W1: leaderboard/9223372036854775807 ---
+# Leaderboard — Top Cultivators
+
+Showing 0 of 105 cultivators.
+
+No cultivators yet. The mountain waits.
+[21:27:37] PASS: huge offset renders an empty page, no panic
+[21:27:37] VERDICT: W1 CONFIRMED: MaxInt64 leaderboard offset is a safe empty page
+[21:27:37] === sol attack run done: PASS=2 FAIL=4 (transcript /home/hatch/workspace/realmcraft/.redteam/runs/run-20261130-212644/transcript.txt) ===

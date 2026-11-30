@@ -1,0 +1,3 @@
+NO FINDINGS
+
+NEAR-MISS: An invalid non-Ascendant `Stage` would make `StageReq` return zero XP, zero spirit, no material, and 0% chance, allowing `Breakthrough(cur)` by an ordinary user with a character to fail while spending zero spirit and granting +5 XP. That state is unreachable: character creation starts at `StageMortal`; `Breakthrough` rejects `StageAscendant` before calling `StageReq`; and the only reachable stage update is `SetStage(cur, me, p.Stage+1)` after all success costs are spent. A failed breakthrough leaves the stage unchanged, so repeated calls cannot move the player into the default case.
