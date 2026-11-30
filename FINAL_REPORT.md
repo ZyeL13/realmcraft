@@ -33,11 +33,14 @@ paged leaderboard, registry), reconciled every doc against the code,
 and caught a real bug in the process: every live `maketx call` command
 used the nonexistent `--chain-id` flag plus a bare `--send`.
 
-**Testnet deployment is NOT done and is NOT claimed.** It is BLOCKED on a
-missing gnokey key + faucet funds, and on a NEW Phase-3 finding: the
-VPS deploy path is unverified because SSH auth from this VM to the VPS
-fails (see § Deployment). Everything below distinguishes implemented /
-tested / deployed honestly.
+**Testnet deployment is SUBMITTED but NOT yet live.** All 10 packages
+were broadcast from the VPS on 30 Nov 2026 (key `realmcraft7`,
+`g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0`, heights 1521792–1521801,
+all `success:true` — see § Deployment). Onyx's inert submission policy
+parks every new package until the gpao oracle enables it: **1/10 is
+live (`types`); the other 9 are parked** (`vm/qinertpaths` confirms
+all 9), awaiting gpao's 10-minute reoffer cascade. Do NOT call the game
+deployed until `qrender` on the world realm returns real content.
 
 ## What was built
 
@@ -56,7 +59,7 @@ tested / deployed honestly.
 | Frontend demo (static, no fake state) | `frontend/` | Done, synced to Phase-2/3 realm functions (see § Frontend) |
 | Docs | `docs/` (10 files) | Done, reconciled in Phase 3 |
 | Deploy script (refuses to run without a funded key) | `scripts/deploy.sh` | Done, + gnokey-binary check in Phase 3 |
-| VPS deploy runbook | `docs/DEPLOYMENT_VPS_RUNBOOK.md` | Done (VPS checks unverified — SSH auth fails, see § Deployment) |
+| VPS deploy runbook | `docs/DEPLOYMENT_VPS_RUNBOOK.md` | Done — SSH root cause found (pass `-i /home/hatch/.ssh/id_ed25519`); deploy ran from the VPS 30 Nov, see § Deployment |
 
 ## Fully implemented (and tested)
 
@@ -177,56 +180,65 @@ v1.8.0 `realm`/`cross()` model, `cur.Previous()` auth (never
 fact that realm state persists across test functions in one run (tests assert
 relative changes).
 
-## Deployment — BLOCKED (exact blocker, nothing fabricated)
+## Deployment — SUBMITTED 10/10, LIVE 1/10 (parked under Onyx inert policy)
 
-- `gnokey list` returns empty; no `~/.gnokey` keybase exists on this machine.
-- No testnet funds exist for any key.
-- No key was created (creating one produces a mnemonic that must be shown
-  to / funded by the user; the faucet at https://faucet.gno.land is a web
-  form, and this subagent has no live-browser access).
-- `scripts/deploy.sh` refuses to run without `KEY=<funded key>` and prints
-  the blocker (verified: exit 1).
-- **Deployment cannot run from this VM even with a key** (Phase-2 finding,
-  `docs/DEPLOYMENT_VERIFICATION.md`): `gnokey`'s RPC client ignores proxy
-  env vars and this VM has no direct egress — `gnokey query` fails with a
-  TLS handshake error while curl works. Deploy from a host with direct
-  egress (e.g. the VPS).
-- **Phase-3 finding: the VPS path is itself UNVERIFIED — SSH auth fails.**
-  `ssh -o ProxyCommand="python3 ~/workspace/ssh_proxy.py %h %p" root@43.156.211.27`
-  → `Permission denied (publickey,password)` (30 Nov ~15:51 WIB). The
-  proxy tunnel works (handshake answered); this VM's key
-  (`~/.ssh/id_ed25519`, "hatch") is simply not authorized on the VPS,
-  and no other key exists here. So Onyx RPC reachability FROM the VPS,
-  OS/disk/RAM, Go/gno presence, and `~/.gnokey` existence there are all
-  UNKNOWN. `docs/DEPLOYMENT_VPS_RUNBOOK.md` covers both unblock paths:
-  authorize this VM's public key (printed in the runbook) or run the
-  steps on the VPS directly. Two more Phase-3 traps recorded in the
-  runbook: `gno-src/go.mod` requires **Go 1.25.9** (the local 1.24.6
-  tarball only worked via `GOTOOLCHAIN=auto` downloading 1.25.9), and
-  `deploy.sh` defaults `GNOKEY` to `.toolchain/gnokey`, which will not
-  exist on the VPS copy — set `GNOKEY=/path/to/gnokey` or copy the
-  binaries. `deploy.sh` now fails fast with a clear message when the
-  gnokey binary itself is missing (verified live).
+Deployed 30 Nov 2026 from the VPS (`/root/realmcraft`,
+`KEY=realmcraft7 ./scripts/deploy.sh`, commit `97a1913`). Deployer:
+`g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0` (fresh empty-password key,
+funded 100 GNOT). All 10 `addpkg` txs `success:true`, heights
+1521792–1521801 (consecutive), total gas 372,963,815. Balance
+100,000,000 → 98,470,100ugnot (spent 1,529,900ugnot ≈ 372,964 fees +
+≈ 1,156,936 deposits/charges; per-package deposit figures not printed
+by the sims). Full table + tx hashes: `docs/DEPLOYMENT.md` § Deployment
+log; raw log `/root/realmcraft/.deploy-real.log`.
+
+- **PA namespace, not `realmcraft`.** Deploying to namespace
+  `realmcraft` was REJECTED live ("not authorized to deploy packages to
+  namespace `realmcraft`", `r/sys/names`); public namereg only accepts
+  `nym-[a-z]{5,13}\d{3}` names. User approved PA deploy 30 Nov 16:52 WIB.
+  All paths renamed (commit `76a6e45`).
+- **The blocker now: Onyx inert policy.** Under
+  `code_submission_policy=inert` (active at genesis, proven from gno
+  source), `MsgAddPackage` parks the package under `inert_pkg:<path>`;
+  only the gpao oracle key can send `MsgEnablePackage`. Live state
+  (height 1,521,931): `types` LIVE (qfile lists files, qrender
+  `NoRenderDeclError` as expected for a pure package); rules, players,
+  artifacts, cultivation, techniques, sects, crafting, quests, world
+  PARKED (all 9 in `vm/qinertpaths`; qrender `InvalidPkgPathError`;
+  web realm page HTTP 404). gpao re-offers parked submissions every
+  10 minutes (max 3 reoffers), dependency-ordered — expect rules first
+  (its only import, types, is live), then the rest level by level,
+  ~30–60 min total. Not yet observed (still 9/9 parked at height
+  1,522,031).
+- **Earlier blockers, all resolved:** SSH auth from this VM to the VPS
+  (root cause: ssh looks in `/root/.ssh/`, key at
+  `/home/hatch/.ssh/id_ed25519` — pass `-i` + proxy wrapper); the
+  password-locked first key `realmcraft`
+  (`g1tvaha80dyrg73z3tgx6m0wtsfymh2npfezaqd2`, still holds 100 GNOT —
+  do NOT touch); `gnokey` cannot use a proxy, so deploy runs from the
+  VPS (direct egress), never this VM. `deploy.sh` balance-parse bug,
+  `-insecure-password-stdin` for the empty-password key, and gas
+  defaults (GAS_WANTED=80000000, GAS_FEE=100000ugnot) all fixed before
+  the deploy; dry run #4 simulated 10/10 OK.
 - **Verify URL demoted to unverified (Phase 3).** `deploy.sh` prints
   `https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` as its verify
   URL, but that web host does NOT appear on the re-checked networks
-  page (only the RPC alias does). It needs a live check before anyone
-  relies on it; the RPC endpoint itself (`rpc.onyx.testnets.gno.land:443`,
-  chain `onyx-1`, height 1,520,522 at the Phase-3 check) is verified live.
+  page (only the RPC alias does) — and with world parked it currently
+  returns HTTP 404. The RPC endpoint itself (`rpc.onyx.testnets.gno.land:443`,
+  chain `onyx-1`) is verified live.
 - Target (verified from docs.gno.land + `gnokey --help` + live `/status`):
   Onyx testnet, chain-id `onyx-1`, RPC `https://rpc.onyx.testnets.gno.land:443`,
-  web `https://latest.testnets.gno.land` (live height 1,518,096 at the
-  Phase-2 check; node `v1.8.0-rc.1`). Deploy order + commands are in
+  web `https://latest.testnets.gno.land`. Deploy order + commands are in
   `docs/DEPLOYMENT.md` and `scripts/deploy.sh` (pure packages → players →
   artifacts → cultivation → techniques → sects → crafting → quests →
   world). Storage deposit: `addpkg -max-deposit` must be set from simulation
   output at deploy time (`DRY_RUN=1` / `-simulate only`); no amount was invented.
   Two Phase-1 doc errors were fixed in Phase 2: `--chain-id` does not exist
   (real flag `-chainid`) and bare `--send` breaks `addpkg`.
-- **To unblock (parent/user action):** run `gnokey add <name>` on a machine
-  with browser access, fund the address at the faucet, verify with
-  `gnokey query bank/balances/<addr> -remote https://rpc.onyx.testnets.gno.land:443`,
-  then `KEY=<name> ./scripts/deploy.sh`.
+- **Next step (no user action needed):** re-check activation with
+  `gnokey query vm/qinertpaths` + `qrender` on world (commands in
+  `docs/DEPLOYMENT.md`); when all 10 are live, run the step-7 live
+  verification and remove the frontend's NOT YET DEPLOYED banner.
 
 ## Frontend
 

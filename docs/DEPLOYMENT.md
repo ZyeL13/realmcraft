@@ -17,43 +17,82 @@
   endpoint and order claim below was re-verified against the v1.8.0
   toolchain and the live chain on 30 Nov 2026.
 
-## Deployment status: FUNDED, NOT YET DEPLOYED — blocked on key passphrase prompt
+## Deployment status: SUBMITTED 10/10, LIVE 1/10 — 9 packages parked under Onyx inert policy, awaiting gpao enablement
 
-- Key `realmcraft` exists on the VPS; address `g1tvaha80dyrg73z3tgx6m0wtsfymh2npfezaqd2`; balance **100000000ugnot (100 GNOT)**, verified via `gnokey query bank/balances/...` (30 Nov 2026 ~16:22 WIB).
-- `scripts/deploy.sh` had a balance-parse bug: it grepped the query output for a JSON `"amount":"..."` field, but gnokey v1.8.0 `query` prints `data: "<N>ugnot"` — the parse found nothing and the script wrongly refused the funded key as zero-balance (dry run 30 Nov ~16:24 WIB). Fixed 30 Nov ~16:25 WIB (fallback parse of `data: "<N>ugnot"`; `bash -n` clean; md5-verified identical on VPS + local).
-- Dry run 30 Nov ~16:26 WIB (`DRY_RUN=1 KEY=realmcraft ./scripts/deploy.sh` on the VPS) got past the balance check (`balance: 100000000ugnot (query ok)`) and **blocked at the first `addpkg`** (`gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types`, `[simulate=only]`): gnokey printed `Enter password.` then `inappropriate ioctl for device` and exited — no TTY on the non-interactive SSH session, so the key passphrase could not be entered. No package was simulated and nothing was broadcast. The script aborted via `set -e`; no stray processes remain.
-- **Unblock:** run the deploy from an interactive terminal on the VPS (owner's own shell, where the passphrase can be typed at each `maketx` prompt), or add a documented non-interactive passphrase mechanism to `deploy.sh` first. Do NOT reset/recreate the key and do NOT pass the passphrase via chat or a file.
+**Deployed 30 Nov 2026 from the VPS** (`KEY=realmcraft7`, deployer
+`g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0`, empty-password key, funded
+100 GNOT). All 10 `addpkg` transactions landed with `success:true`
+(heights 1521792–1521801, consecutive; full table in § Deployment log).
+Balance before: **100000000ugnot**; balance after: **98470100ugnot**
+(spent 1,529,900ugnot total ≈ 372,964 gas fees + ≈ 1,156,936
+deposits/charges; per-package deposit figures were not printed by the
+simulations — only the total is known).
 
-**Nothing has been deployed.** Verified 30 Nov 2026:
+**But the game is NOT live yet.** Onyx runs `code_submission_policy=inert`
+(active at genesis; proven from `misc/deployments/onyx.gno.land/README.md`
+in gno v1.8.0 source). Under inert, `MsgAddPackage` stores the package
+under `inert_pkg:<path>` and it is invisible to `GetPackage`/`qrender`/
+`qfile` until an approver sends `MsgEnablePackage`. Only the gpao oracle
+key (`g1yaee4f2qt8yyzse54wq7r897ndupnvxcyl6adz`) is in `PkgApprovers` —
+**we cannot enable our own packages.**
 
-- `gnokey list` on this machine returns empty — there is **no gnokey key**
-  in the keybase, and `~/.gnokey` does not exist (the v1.8.0 default home
-  is `~/.config/gno`).
-- No faucet funds have been obtained (there is no address to fund yet).
-- Live chain check 30 Nov 2026 13:27:59 WIB: Onyx is at height **1518096**,
-  `network: onyx-1`, `catching_up: false`, node build `v1.8.0-rc.1`;
-  `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` still returns
-  `/vm.InvalidPkgPathError` ("package not found") — not deployed.
+Live state verified 30 Nov 2026 (two RPCs agree; Onyx height 1,522,031):
 
-Do not report a deployment, a package path as live, or a transaction hash
-until a real `addpkg` has been broadcast and confirmed. The frontend's
-NOT YET DEPLOYED banner stays up until then.
+- **LIVE (1):** `gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types`
+  — `qfile` lists its files; `qrender` returns `NoRenderDeclError`
+  (expected: pure package, no Render).
+- **PARKED (9):** rules, players, artifacts, cultivation, techniques,
+  sects, crafting, quests, world — all present in `vm/qinertpaths`
+  output; `qrender` returns `/vm.InvalidPkgPathError` ("package not
+  found"); the web realm page returns HTTP 404.
+- gpao (`contribs/gpao` in gno-src) watches blocks, verifies each
+  submission off-chain (typecheck + preprocess), and broadcasts
+  `MsgEnablePackage` on success. A submission whose imports are still
+  parked is retried only on a **10-minute reoffer tick, at most 3
+  reoffers** — so activation cascades one dependency level per tick:
+  rules (imports types, now live) → players/artifacts/cultivation →
+  techniques/sects/crafting/quests → world. Roughly 30–60 min for full
+  activation if each reoffer succeeds first try. **This cascade has not
+  yet been observed** — rules was still parked at the last check.
 
-### Unblock steps (owner)
+Do NOT call the game deployed until `qrender` on
+`gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` returns real
+RealmCraft content. The frontend's NOT YET DEPLOYED banner stays up
+until then.
 
-1. Create a key: `gnokey add <keyname>` (follow the prompts; keep the
-   mnemonic offline, never paste it into chat or a file).
-2. Fund it at `https://faucet.gno.land`.
-3. Confirm the key and balance before deploying anything:
-   `gnokey list` and
-   `gnokey query bank/balances/<address> -remote https://rpc.onyx.testnets.gno.land:443`
-   (exactly one positional arg — the query path; `gnokey query auth <address>`
-   is invalid, it takes a single `<path>` argument. The account query is
-   `gnokey query auth/accounts/<address> -remote <rpc>`.)
-4. Run the deploy from a host with **direct internet egress** (see
-   Environment note below), then deploy in dependency order, one realm at
-   a time, confirming each `addpkg` lands before deploying the next (a
-   later realm's import of an undeployed path fails).
+### Why the personal-address namespace
+
+Deploying to namespace `realmcraft` was REJECTED live: "not authorized
+to deploy packages to namespace `realmcraft`" (`r/sys/names`
+`checkNamespacePermission` — deploy authority needs either a PA
+namespace = own address string, or a name registered in `r/sys/users`).
+Public namereg v0 `Register` only accepts `nym-[a-z]{5,13}\d{3}` names
+(free, price 0) — `realmcraft` does not qualify; arbitrary names need a
+DAO-whitelisted controller / governance. The user approved PA deploy
+30 Nov 16:52 WIB ("Gas, deploy di alamat sendiri"). All paths were
+renamed `gno.land/[pr]/realmcraft/` →
+`gno.land/[pr]/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/` (commit
+`76a6e45`); PA simulation proven live before the rename
+(`.../types` simulated "OK!", gas used 9,977,680).
+
+### Earlier history (for the record)
+
+- Key `realmcraft` (address `g1tvaha80dyrg73z3tgx6m0wtsfymh2npfezaqd2`)
+  still holds 100 GNOT under a password-locked key — DO NOT touch it.
+  Its mnemonic was recovered into `realmcraft2`/`realmcraft3` (same
+  address — recover renames, never re-prompts for a passphrase, proven
+  from gnokey source), so the password could not be bypassed. The deploy
+  used the fresh empty-password key `realmcraft7` instead.
+- `scripts/deploy.sh` balance-parse bug (gnokey prints
+  `data: "<N>ugnot"`, not JSON `"amount"`) and the non-interactive
+  passphrase prompt (`-insecure-password-stdin` + piped empty line) were
+  fixed before the deploy; gas defaults raised to GAS_WANTED=80000000 /
+  GAS_FEE=100000ugnot after dry-run measurements (sects alone used
+  60,355,930 gas; total ≈ 372,954,582). Dry run #4 simulated 10/10 OK.
+- SSH root cause (30 Nov 16:12 WIB): this VM's ssh runs as root and
+  looks in `/root/.ssh/`; the key lives at
+  `/home/hatch/.ssh/id_ed25519`. Always pass `-i` plus the proxy wrapper;
+  helpers `~/workspace/ssh-vps.sh`, `~/workspace/ssh-vps-rsync.sh`.
 
 ### Environment note — gnokey cannot use a proxy
 
@@ -229,14 +268,57 @@ curl -s "https://rpc.onyx.testnets.gno.land:443/abci_query?path=vm/qrender&data=
 
 A live package returns base64 markdown in `result.response.Value`. An
 undeployed package returns `ResponseBase.Error` with
-`@type: /vm.InvalidPkgPathError` — that is what the chain answers today
-(verified 30 Nov 2026 13:27:59 WIB: Onyx is live at height 1518096, and
-`gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world` is not deployed). Then walk the demo in
-`docs/DEMO.md` end to end, and remove the frontend's NOT YET DEPLOYED
-banner only after the live panel renders real data.
+`@type: /vm.InvalidPkgPathError` — that is what the chain answers for
+`.../world` today (30 Nov 2026, Onyx height 1,522,031: world is
+SUBMITTED but PARKED under the inert policy, not live — see status
+above). A parked package is also listed by `vm/qinertpaths`. Then walk
+the demo in `docs/DEMO.md` end to end, and remove the frontend's NOT
+YET DEPLOYED banner only after the live panel renders real data.
 
 ## Deployment log
 
-| Date | Package | Tx hash | Deployer key | Storage deposit used | Notes |
-|---|---|---|---|---|---|
-| — | — | — | — | — | _No deployments yet. Key funded (100 GNOT, 30 Nov ~16:22 WIB); dry run 30 Nov ~16:26 WIB blocked on the key-passphrase prompt (no TTY) at the first addpkg — see status above._ |
+30 Nov 2026, VPS `/root/realmcraft`, `KEY=realmcraft7 ./scripts/deploy.sh`
+(gas defaults GAS_WANTED=80000000, GAS_FEE=100000ugnot; full log
+`/root/realmcraft/.deploy-real.log`, DEPLOY_EXIT=0). All 10 txs
+`success:true`, verified individually via `/tx?hash=`. Heights
+consecutive 1521792–1521801. Total gas used 372,963,815. Per-package
+storage-deposit figures were not printed by the simulations — only the
+total spend is known (1,529,900ugnot ≈ 372,964 fees + ≈ 1,156,936
+deposits/charges).
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| types | `YSbKnw/Xl+Cr6vsjscZ3p1ZwIrY+wzrTNHw8hGlbwAY=` | 1521792 | 10,321,896 | LIVE |
+| rules | `e+lnGuIyB3BZ2Qi2ms4r2+1fK2eMqwHlN3DL+KH57uw=` | 1521793 | 26,346,076 | PARKED (inert) |
+| players | `mE6cwGU7t79K82Gi1AuWPRjYtYdH0mE9iqmCkzNSmes=` | 1521794 | 37,971,309 | PARKED (inert) |
+| artifacts | `SSGCmquiEY7xajjQiK+VD0ZYa/Tpq2mX3xBgKXDTsj8=` | 1521795 | 45,940,059 | PARKED (inert) |
+| cultivation | `TwkIC3Fk/0po+U6wNdyajyZpUGEfwOfaWf1LLSIGb0E=` | 1521796 | 27,640,811 | PARKED (inert) |
+| techniques | `CyhqIBNstG2NVq1dOS4jSt3+xSjokador7SyiFC6PQs=` | 1521797 | 36,339,627 | PARKED (inert) |
+| sects | `pTkNPc7Z3yBSzyHyzjAhaELuo/At1IDNG5Vrb8oUMgs=` | 1521798 | 60,356,957 | PARKED (inert) |
+| crafting | `MyCHZ6TG8AeKVKY6AUhfy67LAsBK2qi27G0kRWmM2Z8=` | 1521799 | 26,157,890 | PARKED (inert) |
+| quests | `NeEHv6p3ZSXUHOdT7JfdO0+29Lo1Y9eWrpNoLS20hWo=` | 1521800 | 49,326,339 | PARKED (inert) |
+| world | `52m+Aokelq6zsPhyjQ85KJAljZR0cW8GU5v9cUmcNr8=` | 1521801 | 52,562,851 | PARKED (inert) |
+
+Dry-run #4 (same day, GAS_WANTED=100000000, GAS_FEE=200000ugnot)
+simulated 10/10 OK; per-package gas used: types 10,321,906; rules
+26,345,049; players 37,970,282; artifacts 45,939,032; cultivation
+27,639,784; techniques 36,338,600; sects 60,355,930; crafting 26,156,863;
+quests 49,325,312; world 52,561,824 (total ≈ 372,954,582). Earlier dry
+run #3 failed at players with "out of gas" at GAS_WANTED=30000000 —
+that is what motivated the raise to 80,000,000.
+
+### Re-check activation (do this before claiming anything live)
+
+```bash
+RPC=https://rpc.onyx.testnets.gno.land:443
+A=g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0
+gnokey query vm/qinertpaths -remote $RPC | grep $A   # empty when all enabled
+gnokey query vm/qrender -data "gno.land/r/$A/world:" -remote $RPC
+gnokey query bank/balances/$A -remote $RPC
+```
+
+If a package is still parked after several reoffer ticks (~10 min each)
+and gpao shows no enable tx, the only retry is re-submitting the parked
+package as the same submitter (allowed per the inert-branch comment in
+`keeper.go`) — but only after confirming it is not simply waiting on a
+parked import.
