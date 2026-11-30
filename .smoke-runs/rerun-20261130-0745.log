@@ -1,0 +1,500 @@
+[07:42:32] === STEP: preflight
+[07:42:32] gnodev: /home/hatch/workspace/realmcraft/.toolchain/gnodev
+[07:42:35] PASS: toolchain present (gnodev, gnokey, python3, curl)
+[07:42:35] phase-2 presence: FightGuardian=1 ListPlayers=1 ListArtifacts=1 TopPlayers=1 RegisterSectTechnique=1
+[07:42:35] TopPlayers has the paginated (offset, limit) signature
+[07:42:35] === STEP: keys
+[07:42:36] creating throwaway local-only key smoke-wren (empty passphrase, unencrypted — dev chain only)
+[07:42:37] creating throwaway local-only key smoke-rowan (empty passphrase, unencrypted — dev chain only)
+[07:42:37] player A: Wren = g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt (key smoke-wren)
+[07:42:37] player B: Rowan = g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8 (key smoke-rowan)
+[07:42:37] PASS: keys ready (keybase /tmp/realmcraft-smoke/gnokey)
+[07:42:37] === STEP: start gnodev
+[07:42:37] starting: gnodev local -home /tmp/realmcraft-smoke/gnokey -node-rpc-listener 127.0.0.1:26657 -web-listener 127.0.0.1:8888 -no-examples -no-watch -empty-blocks <10 package dirs>
+[07:42:37] gnodev pid 3093, log /home/hatch/workspace/realmcraft/.smoke-runs/run-20261130-0745/gnodev.log
+[07:43:03] PASS: gnodev ready at height 2 (rpc 127.0.0.1:26657, web 127.0.0.1:8888, chain-id dev)
+[07:43:03] === STEP: deploy check (gnodev auto-deploys the workspace at startup)
+[07:43:03] PASS: deployed: gno.land/r/realmcraft/world
+[07:43:03] PASS: deployed: gno.land/r/realmcraft/players
+[07:43:04] PASS: deployed: gno.land/r/realmcraft/cultivation
+[07:43:04] PASS: deployed: gno.land/r/realmcraft/artifacts
+[07:43:04] PASS: deployed: gno.land/r/realmcraft/techniques
+[07:43:05] PASS: deployed: gno.land/r/realmcraft/sects
+[07:43:05] PASS: deployed: gno.land/r/realmcraft/crafting
+[07:43:06] PASS: deployed: gno.land/r/realmcraft/quests
+[07:43:06] PASS: deployed: gno.land/p/realmcraft/rules (MaxSpiritForStage(0)=50 via qeval)
+[07:43:07] PASS: world home renders
+[07:43:07] === STEP: 1. create character
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4518198
+HEIGHT:     8
+STORAGE DELTA:  2419 bytes
+STORAGE FEE:    241900ugnot
+TOTAL TX COST:  341900ugnot
+EVENTS:     [{"bytes_delta":2419,"fee_delta":{"denom":"ugnot","amount":241900},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    7aLax2uILuaJrbMNG7SiKhvNzZXiFkOLzr5oinlCarc=
+[07:43:08] PASS: CreateCharacter tx accepted
+[07:43:08] PASS: TotalPlayers() == 1
+[07:43:09] PASS: dashboard shows Wren, Mortal, XP 0, HP 100/100, Spirit 50/50
+[07:43:10] PASS: starter materials: spirit_herb x2, iron_ore x1
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   1657284
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 1740149
+TX HASH:    
+--= Error =--
+Data: players: character already exists for this address
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"players: character already exists for this address", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: players: character already exists for this address
+Stacktrace:
+panic: players: character already exists for this address
+CreateCharacter at gno.land/r/realmcraft/players/players.gno:77
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:10] PASS: duplicate character rejected
+[07:43:10] === STEP: 2. harvest
+[07:43:10] PASS: harvest azure-river: +2 spirit_herb
+[07:43:11] PASS: spirit_herb now x4
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3399954
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3569952
+TX HASH:    
+--= Error =--
+Data: world: the land needs time to recover; harvest again in 9 blocks
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"world: the land needs time to recover; harvest again in 9 blocks", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: world: the land needs time to recover; harvest again in 9 blocks
+Stacktrace:
+panic: world: the land needs time to recover; harvest again in 9 blocks
+Harvest at gno.land/r/realmcraft/world/world.gno:57
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:11] PASS: harvest cooldown enforced (10 blocks)
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3499720
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3674706
+TX HASH:    
+--= Error =--
+Data: world: stage too low to harvest here; requires Golden Core
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"world: stage too low to harvest here; requires Golden Core", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: world: stage too low to harvest here; requires Golden Core
+Stacktrace:
+panic: world: stage too low to harvest here; requires Golden Core
+Harvest at gno.land/r/realmcraft/world/world.gno:52
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:12] PASS: stage gate enforced (celestial-trial needs Golden Core)
+[07:43:12] === STEP: 3. cultivate x7
+[07:43:41] PASS: 7x Cultivate accepted (+8 XP each)
+[07:43:41] PASS: XP == 56 after 7 cultivates
+[07:43:41] === STEP: 4. breakthrough 0->1 (100%)
+[07:43:41] PASS: Breakthrough #1 succeeded: ascended to Body Tempering
+[07:43:41] PASS: stage 1 state: XP 6, Spirit 60/60 (breakthrough renewal)
+[07:43:41] === STEP: 5. harvest more, craft Ember Blade
+[07:43:41] PASS: harvest forgotten-mountain: +1 spirit_stone
+[07:43:42] PASS: harvest ashen-ruins: +2 iron_ore (total 3)
+[07:43:42] PASS: Craft ember-blade returned artifact id 1
+[07:43:42] PASS: TotalArtifacts() == 1
+[07:43:42] PASS: inventory shows Ember Blade (Rare, Power 25, provenance)
+[07:43:42] === STEP: 6. learn technique, complete first quests
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5300380
+HEIGHT:     59
+STORAGE DELTA:  603 bytes
+STORAGE FEE:    60300ugnot
+TOTAL TX COST:  160300ugnot
+EVENTS:     [{"bytes_delta":603,"fee_delta":{"denom":"ugnot","amount":60300},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    5Hd4lefruvAC4vV8LORRQaSCpkAhzuGscA/akbyPJf4=
+[07:43:42] PASS: LearnTechnique ninefold-temper accepted
+[07:43:42] PASS: ninefold-temper level 1
+[07:43:42] PASS: quest first-steps complete (+50 XP)
+[07:43:43] PASS: quest craftsmans-proof complete (+200 XP)
+[07:43:43] PASS: XP 256, Reputation 17 after both quests
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3168152
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3326560
+TX HASH:    
+--= Error =--
+Data: quests: quest already completed
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"quests: quest already completed", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: quests: quest already completed
+Stacktrace:
+panic: quests: quest already completed
+CompleteQuest at gno.land/r/realmcraft/quests/quests.gno:66
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:43] PASS: double quest claim rejected
+[07:43:43] === STEP: 7. breakthrough 1->2 (100%)
+[07:43:43] PASS: Breakthrough #2 succeeded: ascended to Qi Gathering
+[07:43:44] PASS: stage 2 state: XP 106, Spirit 90/90
+[07:43:44] === STEP: 8. craft plate + ring, equip all three
+[07:43:44] PASS: harvest spirit-forest: +1 beast_core
+[07:43:44] PASS: harvest ashen-ruins again: iron_ore back to 2 (cooldown waited out)
+[07:43:44] PASS: harvest forgotten-mountain again: spirit_stone x2 total
+[07:43:44] PASS: Craft mountain-plate returned artifact id 2
+[07:43:45] PASS: Craft spirit-ring returned artifact id 3
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   3164775
+HEIGHT:     76
+EVENTS:     []
+INFO:       
+TX HASH:    LuB8oWBLjCKe8opHIKOcm/rLea6CpA6YVr5WP5kbt3c=
+[07:43:45] PASS: Equip artifact #1 accepted
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   3166670
+HEIGHT:     78
+EVENTS:     []
+INFO:       
+TX HASH:    fNaRztfLD82KkbZwNwjIa0GFdNd9DHigYKMuFKM3gG4=
+[07:43:45] PASS: Equip artifact #2 accepted
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   3167868
+HEIGHT:     80
+EVENTS:     []
+INFO:       
+TX HASH:    SbK7ftXZBEBkvJRl/qzw5Hc9Zo86R4Pt9atRF7UphWg=
+[07:43:45] PASS: Equip artifact #3 accepted
+[07:43:46] PASS: CountEquipped() == 3 (Weapon + Armor + Ring)
+[07:43:46] === STEP: 9. level techniques, check combat power
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5367369
+HEIGHT:     82
+STORAGE DELTA:  5 bytes
+STORAGE FEE:    500ugnot
+TOTAL TX COST:  100500ugnot
+EVENTS:     [{"bytes_delta":5,"fee_delta":{"denom":"ugnot","amount":500},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    ASq6mWQ27iyNlS5hxLU/8B/sx4YUB5422YdhpGH0lnU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5033051
+HEIGHT:     84
+EVENTS:     []
+INFO:       
+TX HASH:    BmOGZVnRgHt1YZwvJhiHgaMOao5/xGrLhJdTMdpKWQo=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5377308
+HEIGHT:     85
+STORAGE DELTA:  112 bytes
+STORAGE FEE:    11200ugnot
+TOTAL TX COST:  111200ugnot
+EVENTS:     [{"bytes_delta":112,"fee_delta":{"denom":"ugnot","amount":11200},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    Q8Njdhd7uJ5dEI/JLE3zC1vKEOj0fFZc45HPcNwbsSU=
+[07:43:46] PASS: ninefold-temper -> 3, void-step -> 1
+[07:43:47] PASS: GuardianPower 126, WinChance 36% (40 stage + 25 blade + 15 plate + 6 ring + 30 + 10 techniques)
+[07:43:47] === STEP: 10. FightGuardian — defeat on a timed losing height
+[07:43:50] PASS: FightGuardian #1: defeat observed (roll >= 36)
+[07:43:51] PASS: defeat cost 20 HP (130/150)
+[07:43:51] PASS: dashboard records the defeat
+[07:43:51] === STEP: 11. FightGuardian — victory on a timed winning height
+[07:44:03] PASS: 3x Cultivate to restore fight spirit (XP now 130)
+[07:45:12] PASS: FightGuardian #2: victory observed (roll < 36)
+[07:45:12] PASS: ashen-guardian IsCompleted == true
+[07:45:15] PASS: victory rewards: XP 280, HP restored 150/150, Reputation 27
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   2500833
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 2625875
+TX HASH:    
+--= Error =--
+Data: quests: guardian already defeated; the Ashen Guardian quest is complete
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"quests: guardian already defeated; the Ashen Guardian quest is complete", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: quests: guardian already defeated; the Ashen Guardian quest is complete
+Stacktrace:
+panic: quests: guardian already defeated; the Ashen Guardian quest is complete
+FightGuardian at gno.land/r/realmcraft/quests/quests.gno:148
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:45:17] PASS: second victory rejected (guardian already defeated)
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3172360
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3330978
+TX HASH:    
+--= Error =--
+Data: quests: quest already completed
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"quests: quest already completed", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: quests: quest already completed
+Stacktrace:
+panic: quests: quest already completed
+CompleteQuest at gno.land/r/realmcraft/quests/quests.gno:66
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:45:18] PASS: ashen-guardian cannot be claimed twice (no double reward)
+[07:45:18] === STEP: 12. breakthrough — failure at a timed height, then success (adaptive stage)
+[07:45:18] failure demo round 1 at stage 'Qi Gathering' (need 400 XP, 80 spirit, spirit_stone x1, chance 90%)
+[07:46:50] failure demo: attempts=2 (ok 2, failed 0), xp=408 spirit=80 spirit_stone=2
+[07:46:51] failure demo: targeting height 287 (want roll >= 90, attempts 2)
+287
+[07:47:01] failure demo round 1 landed on a SUCCESS instead (block slip) — Wren is now Foundation Establishment; re-demoing at the new stage
+[07:47:02] failure demo round 2 at stage 'Foundation Establishment' (need 1000 XP, 150 spirit, spirit_stone x2, chance 80%)
+[07:57:31] ensure_material: harvested forgotten-mountain (spirit_stone now 2/2)
+[07:57:31] failure demo: attempts=3 (ok 3, failed 0), xp=1000 spirit=160 spirit_stone=2
+[07:57:32] failure demo: targeting height 1050 (want roll >= 80, attempts 3)
+1049
+[07:57:40] PASS: Breakthrough failure observed at stage Foundation Establishment (roll >= 80)
+[07:57:40] PASS: failure persisted: spirit spent (160 -> 10), +5 XP insight (1000 -> 1005)
+[07:57:41] PASS: failure kept the material (spirit_stone x2) and the stage (Foundation Establishment)
+[07:57:41] PASS: dashboard records FailedBreakthroughs 1
+[08:00:06] PASS: Breakthrough success observed at stage Foundation Establishment (roll < 80)
+[08:00:08] PASS: stage advanced to Golden Core: XP 1229 -> 229 (cost 1000, +5 x0 failed retries), Spirit renewed to full
+[08:00:08] === STEP: 13. found sect, second account joins, sect technique grant
+[08:00:08] PASS: CreateSect returned sect id 1 (cost 100 XP)
+[08:00:09] PASS: XP 229 -> 129 after sect cost
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4562144
+HEIGHT:     1229
+STORAGE DELTA:  2407 bytes
+STORAGE FEE:    240700ugnot
+TOTAL TX COST:  340700ugnot
+EVENTS:     [{"bytes_delta":2407,"fee_delta":{"denom":"ugnot","amount":240700},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    5sjgGuI+MXP3XAjRctMmUnL4f1y3RJokamz8FqJw7gA=
+[08:00:09] PASS: second character Rowan created
+[08:00:09] PASS: TotalPlayers() == 2
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5343277
+HEIGHT:     1231
+STORAGE DELTA:  736 bytes
+STORAGE FEE:    73600ugnot
+TOTAL TX COST:  173600ugnot
+EVENTS:     [{"bytes_delta":736,"fee_delta":{"denom":"ugnot","amount":73600},"pkg_path":"gno.land/r/realmcraft/sects"}]
+INFO:       
+TX HASH:    4vejgBCNKKPWjqKpCtvQ9660xGgnyKK+lVfzyGnw7OE=
+[08:00:09] PASS: Rowan joined sect #1
+[08:00:09] PASS: direct learn fails on the stage gate first (stage check precedes registry check)
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   4670482
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 4904007
+TX HASH:    
+--= Error =--
+Data: techniques: Crimson Oath Guard is not registered to sect #1
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"techniques: Crimson Oath Guard is not registered to sect #1", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: techniques: Crimson Oath Guard is not registered to sect #1
+Stacktrace:
+panic: techniques: Crimson Oath Guard is not registered to sect #1
+GrantTechnique at gno.land/r/realmcraft/techniques/techniques.gno:197
+GrantSectTechnique at gno.land/r/realmcraft/sects/sects.gno:276
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+... 29 more lines elided,events:[]
+--= /Error =--
+[08:00:09] PASS: grant of unregistered technique rejected
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5625433
+HEIGHT:     1233
+STORAGE DELTA:  528 bytes
+STORAGE FEE:    52800ugnot
+TOTAL TX COST:  152800ugnot
+EVENTS:     [{"bytes_delta":528,"fee_delta":{"denom":"ugnot","amount":52800},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    xc8j2cdUJRrwLlA7R5h48hHMq7dkgYFgmeoLxmP/JP8=
+[08:00:09] PASS: RegisterSectTechnique azure-dragon accepted (leader only)
+[08:00:09] PASS: IsRegistered(1, azure-dragon) == true
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6063012
+HEIGHT:     1235
+STORAGE DELTA:  594 bytes
+STORAGE FEE:    59400ugnot
+TOTAL TX COST:  159400ugnot
+EVENTS:     [{"bytes_delta":594,"fee_delta":{"denom":"ugnot","amount":59400},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    EpBnPCh8CAOAHAQ0QQoxYOKOkgctSWoBscagYZwPTLA=
+[08:00:10] PASS: GrantSectTechnique accepted
+[08:00:10] PASS: Rowan learned azure-dragon at level 1 via sect grant (grant bypasses stage)
+[08:00:10] PASS: direct learn now fails on the stage gate (not the registry gate)
+[08:00:10] === STEP: 14. sect oath quest
+[08:00:11] PASS: quest sect-oath complete (+80 XP)
+[08:00:12] PASS: final Wren state: XP 209, Reputation 32 (+80 XP, +5 rep from the oath)
+[08:00:13] PASS: sect reputation +5 from the oath
+[08:00:14] PASS: sects list shows Azure Sect (2 members); detail page shows Oathsworn, Achievements: 1
+[08:00:14] === STEP: 15. paginated lists (ListPlayers / ListArtifacts / TopPlayers)
+page ok: len=1 total=2 first=Wren
+[08:00:14] PASS: ListPlayers(0,1): [Wren], total 2
+page ok: len=1 total=2 first=Rowan
+[08:00:15] PASS: ListPlayers(1,1): [Rowan], total 2
+page ok: len=0 total=2 first=
+[08:00:15] PASS: ListPlayers(5,10): empty page, total 2 (offset past end)
+page ok: len=1 total=2 first=Wren
+[08:00:15] PASS: TopPlayers(0,1): [Wren] first (highest XP)
+page ok: len=1 total=2 first=Rowan
+[08:00:16] PASS: TopPlayers(1,1): [Rowan] second
+page ok: len=2 total=3 first=Ember Blade
+[08:00:16] PASS: ListArtifacts(0,2): [Ember Blade, ...], total 3
+page ok: len=1 total=3 first=Ring of Flowing Qi
+[08:00:17] PASS: ListArtifacts(2,2): [Ring of Flowing Qi], total 3
+[08:00:17] PASS: ListPlayers(0,0) rejected (limit must be > 0)
+[08:00:17] === STEP: 16. leaderboard + Render checks
+[08:00:17] PASS: leaderboard renders both players
+[08:00:18] PASS: techniques page lists learned techniques
+[08:00:19] PASS: cultivation page shows current stage (Golden Core)
+[08:00:19] PASS: world artifacts route shows 3 forged artifacts
+[08:00:19] PASS: artifacts realm home lists all three forged artifacts
+[08:00:19] PASS: quests route lists the quests
+[08:00:19] PASS: unknown path renders the 'mists shift' page
+[08:00:19] ------------------------------------------------------------
+[08:00:20] SMOKE SUMMARY: 96 passed, 0 failed, 0 skipped
+[08:00:20] run dir: /home/hatch/workspace/realmcraft/.smoke-runs/run-20261130-0745
+[08:00:20] gnodev log: /home/hatch/workspace/realmcraft/.smoke-runs/run-20261130-0745/gnodev.log
+[08:00:20] accounts: A=g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt (Wren) B=g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8 (Rowan); rpc 127.0.0.1:26657 web 127.0.0.1:8888 chain-id dev
+[08:00:20] stopping gnodev (pid 3093)

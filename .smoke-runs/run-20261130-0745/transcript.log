@@ -1,0 +1,2718 @@
+[07:42:32] === STEP: preflight
+[07:42:32] gnodev: /home/hatch/workspace/realmcraft/.toolchain/gnodev
+USAGE
+  gnodev <cmd> [flags] 
+
+[07:42:35] PASS: toolchain present (gnodev, gnokey, python3, curl)
+[07:42:35] phase-2 presence: FightGuardian=1 ListPlayers=1 ListArtifacts=1 TopPlayers=1 RegisterSectTechnique=1
+[07:42:35] TopPlayers has the paginated (offset, limit) signature
+[07:42:35] === STEP: keys
+[07:42:36] creating throwaway local-only key smoke-wren (empty passphrase, unencrypted — dev chain only)
+Enter a passphrase to encrypt your private key on disk: 
+WARNING: a key with no passphrase will be stored UNENCRYPTED.
+This is unsafe for any key used on-chain.
+
+* smoke-wren (local) - addr: g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt pub: gpub1pgfj7ard9eg82cjtv4u4xetrwqer2dntxyfzxz3pqgl7y0yj9enezqyfngddgx2vv9jgc33dzqp9xfyp8c7nnrt8eg7fy54wpqq, path: <nil>
+
+It is the only way to recover your account if you ever forget your passphrase.
+current give save upon brown tortoise dynamic divorce avoid sketch rapid flip urban planet ticket crash rigid swing tower choice nothing fragile join predict
+[07:42:37] creating throwaway local-only key smoke-rowan (empty passphrase, unencrypted — dev chain only)
+Enter a passphrase to encrypt your private key on disk: 
+WARNING: a key with no passphrase will be stored UNENCRYPTED.
+This is unsafe for any key used on-chain.
+
+* smoke-rowan (local) - addr: g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8 pub: gpub1pgfj7ard9eg82cjtv4u4xetrwqer2dntxyfzxz3pqgfqgkh9zscm98q04m9ctn6vjp5mgplwhncvrsqpmn95dzyu0r44w9j5nrv, path: <nil>
+
+It is the only way to recover your account if you ever forget your passphrase.
+cherry aim iron duck silly curve stable snow quit tray soft isolate stool earth box anger magic once uncover art equal fiscal expire reveal
+[07:42:37] player A: Wren = g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt (key smoke-wren)
+[07:42:37] player B: Rowan = g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8 (key smoke-rowan)
+[07:42:37] PASS: keys ready (keybase /tmp/realmcraft-smoke/gnokey)
+[07:42:37] === STEP: start gnodev
+[07:42:37] starting: gnodev local -home /tmp/realmcraft-smoke/gnokey -node-rpc-listener 127.0.0.1:26657 -web-listener 127.0.0.1:8888 -no-examples -no-watch -empty-blocks <10 package dirs>
+[07:42:37] gnodev pid 3093, log /home/hatch/workspace/realmcraft/.smoke-runs/run-20261130-0745/gnodev.log
+[07:43:03] PASS: gnodev ready at height 2 (rpc 127.0.0.1:26657, web 127.0.0.1:8888, chain-id dev)
+[07:43:03] === STEP: deploy check (gnodev auto-deploys the workspace at startup)
+[07:43:03] PASS: deployed: gno.land/r/realmcraft/world
+[07:43:03] PASS: deployed: gno.land/r/realmcraft/players
+[07:43:04] PASS: deployed: gno.land/r/realmcraft/cultivation
+[07:43:04] PASS: deployed: gno.land/r/realmcraft/artifacts
+[07:43:04] PASS: deployed: gno.land/r/realmcraft/techniques
+[07:43:05] PASS: deployed: gno.land/r/realmcraft/sects
+[07:43:05] PASS: deployed: gno.land/r/realmcraft/crafting
+[07:43:06] PASS: deployed: gno.land/r/realmcraft/quests
+[07:43:06] PASS: deployed: gno.land/p/realmcraft/rules (MaxSpiritForStage(0)=50 via qeval)
+[07:43:07] PASS: world home renders
+[07:43:07] === STEP: 1. create character
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4518198
+HEIGHT:     8
+STORAGE DELTA:  2419 bytes
+STORAGE FEE:    241900ugnot
+TOTAL TX COST:  341900ugnot
+EVENTS:     [{"bytes_delta":2419,"fee_delta":{"denom":"ugnot","amount":241900},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    7aLax2uILuaJrbMNG7SiKhvNzZXiFkOLzr5oinlCarc=
+[07:43:08] PASS: CreateCharacter tx accepted
+[07:43:08] PASS: TotalPlayers() == 1
+[07:43:09] PASS: dashboard shows Wren, Mortal, XP 0, HP 100/100, Spirit 50/50
+[07:43:10] PASS: starter materials: spirit_herb x2, iron_ore x1
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   1657284
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 1740149
+TX HASH:    
+--= Error =--
+Data: players: character already exists for this address
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"players: character already exists for this address", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: players: character already exists for this address
+Stacktrace:
+panic: players: character already exists for this address
+CreateCharacter at gno.land/r/realmcraft/players/players.gno:77
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:10] PASS: duplicate character rejected
+[07:43:10] === STEP: 2. harvest
+Enter password.
+("You harvest 2x Spirit Herb at Azure River Valley." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5576823
+HEIGHT:     12
+STORAGE DELTA:  124 bytes
+STORAGE FEE:    12400ugnot
+TOTAL TX COST:  112400ugnot
+EVENTS:     [{"bytes_delta":124,"fee_delta":{"denom":"ugnot","amount":12400},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    caPFQocVwFivmHhWGvM2qtAAqoSKI8QzZE5ned463sw=
+[07:43:10] PASS: harvest azure-river: +2 spirit_herb
+[07:43:11] PASS: spirit_herb now x4
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3399954
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3569952
+TX HASH:    
+--= Error =--
+Data: world: the land needs time to recover; harvest again in 9 blocks
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"world: the land needs time to recover; harvest again in 9 blocks", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: world: the land needs time to recover; harvest again in 9 blocks
+Stacktrace:
+panic: world: the land needs time to recover; harvest again in 9 blocks
+Harvest at gno.land/r/realmcraft/world/world.gno:57
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:11] PASS: harvest cooldown enforced (10 blocks)
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3499720
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3674706
+TX HASH:    
+--= Error =--
+Data: world: stage too low to harvest here; requires Golden Core
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"world: stage too low to harvest here; requires Golden Core", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: world: stage too low to harvest here; requires Golden Core
+Stacktrace:
+panic: world: stage too low to harvest here; requires Golden Core
+Harvest at gno.land/r/realmcraft/world/world.gno:52
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:12] PASS: stage gate enforced (celestial-trial needs Golden Core)
+[07:43:12] === STEP: 3. cultivate x7
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4826948
+HEIGHT:     15
+STORAGE DELTA:  159 bytes
+STORAGE FEE:    15900ugnot
+TOTAL TX COST:  115900ugnot
+EVENTS:     [{"bytes_delta":159,"fee_delta":{"denom":"ugnot","amount":15900},"pkg_path":"gno.land/r/realmcraft/cultivation"}]
+INFO:       
+TX HASH:    3dLZBug56aj2fAcaHlBFpEqdMrJnxwxQxKW/4PmvFPU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496829
+HEIGHT:     21
+EVENTS:     []
+INFO:       
+TX HASH:    g3g/G/jGwbII7ox5Sh0eDle1U9PCyHgVjPbq5OzBvP0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496829
+HEIGHT:     27
+EVENTS:     []
+INFO:       
+TX HASH:    Z2otbkfP+bzo2aC9xUTv/cebQMZ1Ztf/x7t8+Ep6vUo=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496829
+HEIGHT:     33
+EVENTS:     []
+INFO:       
+TX HASH:    F6pEKrRhhCEI8tetDlEOouVv9Uwt9aCgH75XbZq3JfI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496829
+HEIGHT:     39
+EVENTS:     []
+INFO:       
+TX HASH:    YPF6RfK5Ci70nZyczB0ag1WGs7CKRevV0LhDx81NL4w=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496829
+HEIGHT:     45
+EVENTS:     []
+INFO:       
+TX HASH:    e9ejY3HHQgUcE4KX7hMOooa8qQ6c9bW7c9uuF8g0q2M=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496829
+HEIGHT:     51
+EVENTS:     []
+INFO:       
+TX HASH:    UJlfDaqtVkLwVgPzLhQS5iXYQBslyxlndyHtYwSPoQs=
+[07:43:41] PASS: 7x Cultivate accepted (+8 XP each)
+[07:43:41] PASS: XP == 56 after 7 cultivates
+[07:43:41] === STEP: 4. breakthrough 0->1 (100%)
+[07:43:41] PASS: Breakthrough #1 succeeded: ascended to Body Tempering
+[07:43:41] PASS: stage 1 state: XP 6, Spirit 60/60 (breakthrough renewal)
+[07:43:41] === STEP: 5. harvest more, craft Ember Blade
+Enter password.
+("You harvest 1x Spirit Stone at Forgotten Mountain." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5582869
+HEIGHT:     55
+STORAGE DELTA:  237 bytes
+STORAGE FEE:    23700ugnot
+TOTAL TX COST:  123700ugnot
+EVENTS:     [{"bytes_delta":237,"fee_delta":{"denom":"ugnot","amount":23700},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    mmUVDBwzo+h3HH7QltpTkeNnt3qMCHG/SDNslvmP6Jk=
+[07:43:41] PASS: harvest forgotten-mountain: +1 spirit_stone
+Enter password.
+("You harvest 2x Iron Ore at Ashen Ruins." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5592304
+HEIGHT:     56
+STORAGE DELTA:  114 bytes
+STORAGE FEE:    11400ugnot
+TOTAL TX COST:  111400ugnot
+EVENTS:     [{"bytes_delta":114,"fee_delta":{"denom":"ugnot","amount":11400},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    rrLC1GdlRqa2+pBErLOFoHUprLD5VxO/zY93KWhUxaQ=
+[07:43:42] PASS: harvest ashen-ruins: +2 iron_ore (total 3)
+Enter password.
+(1 int64)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7383615
+HEIGHT:     57
+STORAGE DELTA:  1467 bytes
+STORAGE FEE:    146700ugnot
+TOTAL TX COST:  246700ugnot
+EVENTS:     [{"bytes_delta":1308,"fee_delta":{"denom":"ugnot","amount":130800},"pkg_path":"gno.land/r/realmcraft/artifacts"},{"bytes_delta":159,"fee_delta":{"denom":"ugnot","amount":15900},"pkg_path":"gno.land/r/realmcraft/crafting"}]
+INFO:       
+TX HASH:    LNx+oX3PqEcUTm/fABVinBJHnjngaHvhExPcPlHvj2o=
+[07:43:42] PASS: Craft ember-blade returned artifact id 1
+[07:43:42] PASS: TotalArtifacts() == 1
+[07:43:42] PASS: inventory shows Ember Blade (Rare, Power 25, provenance)
+[07:43:42] === STEP: 6. learn technique, complete first quests
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5300380
+HEIGHT:     59
+STORAGE DELTA:  603 bytes
+STORAGE FEE:    60300ugnot
+TOTAL TX COST:  160300ugnot
+EVENTS:     [{"bytes_delta":603,"fee_delta":{"denom":"ugnot","amount":60300},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    5Hd4lefruvAC4vV8LORRQaSCpkAhzuGscA/akbyPJf4=
+[07:43:42] PASS: LearnTechnique ninefold-temper accepted
+[07:43:42] PASS: ninefold-temper level 1
+[07:43:42] PASS: quest first-steps complete (+50 XP)
+[07:43:43] PASS: quest craftsmans-proof complete (+200 XP)
+[07:43:43] PASS: XP 256, Reputation 17 after both quests
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3168152
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3326560
+TX HASH:    
+--= Error =--
+Data: quests: quest already completed
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"quests: quest already completed", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: quests: quest already completed
+Stacktrace:
+panic: quests: quest already completed
+CompleteQuest at gno.land/r/realmcraft/quests/quests.gno:66
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:43:43] PASS: double quest claim rejected
+[07:43:43] === STEP: 7. breakthrough 1->2 (100%)
+[07:43:43] PASS: Breakthrough #2 succeeded: ascended to Qi Gathering
+[07:43:44] PASS: stage 2 state: XP 106, Spirit 90/90
+[07:43:44] === STEP: 8. craft plate + ring, equip all three
+Enter password.
+("You harvest 1x Beast Core at Spirit Beast Forest." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5601373
+HEIGHT:     67
+STORAGE DELTA:  229 bytes
+STORAGE FEE:    22900ugnot
+TOTAL TX COST:  122900ugnot
+EVENTS:     [{"bytes_delta":229,"fee_delta":{"denom":"ugnot","amount":22900},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    BO1WhD5lWGl2S09F9EjVeuPdrBeQ6hH+Hby0q4+9oGU=
+[07:43:44] PASS: harvest spirit-forest: +1 beast_core
+Enter password.
+("You harvest 2x Iron Ore at Ashen Ruins." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5269994
+HEIGHT:     69
+EVENTS:     []
+INFO:       
+TX HASH:    BG+Zo9clNVG9W93rX9031XwxHHiPioVs2oVnAmtypJw=
+[07:43:44] PASS: harvest ashen-ruins again: iron_ore back to 2 (cooldown waited out)
+Enter password.
+("You harvest 1x Spirit Stone at Forgotten Mountain." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5267414
+HEIGHT:     71
+EVENTS:     []
+INFO:       
+TX HASH:    RhxhcIRl+STKLHKs2a2mAzsZM0Dg9iCjIS1qv+l+PDk=
+[07:43:44] PASS: harvest forgotten-mountain again: spirit_stone x2 total
+[07:43:44] PASS: Craft mountain-plate returned artifact id 2
+[07:43:45] PASS: Craft spirit-ring returned artifact id 3
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   3164775
+HEIGHT:     76
+EVENTS:     []
+INFO:       
+TX HASH:    LuB8oWBLjCKe8opHIKOcm/rLea6CpA6YVr5WP5kbt3c=
+[07:43:45] PASS: Equip artifact #1 accepted
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   3166670
+HEIGHT:     78
+EVENTS:     []
+INFO:       
+TX HASH:    fNaRztfLD82KkbZwNwjIa0GFdNd9DHigYKMuFKM3gG4=
+[07:43:45] PASS: Equip artifact #2 accepted
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   3167868
+HEIGHT:     80
+EVENTS:     []
+INFO:       
+TX HASH:    SbK7ftXZBEBkvJRl/qzw5Hc9Zo86R4Pt9atRF7UphWg=
+[07:43:45] PASS: Equip artifact #3 accepted
+[07:43:46] PASS: CountEquipped() == 3 (Weapon + Armor + Ring)
+[07:43:46] === STEP: 9. level techniques, check combat power
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5367369
+HEIGHT:     82
+STORAGE DELTA:  5 bytes
+STORAGE FEE:    500ugnot
+TOTAL TX COST:  100500ugnot
+EVENTS:     [{"bytes_delta":5,"fee_delta":{"denom":"ugnot","amount":500},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    ASq6mWQ27iyNlS5hxLU/8B/sx4YUB5422YdhpGH0lnU=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5033051
+HEIGHT:     84
+EVENTS:     []
+INFO:       
+TX HASH:    BmOGZVnRgHt1YZwvJhiHgaMOao5/xGrLhJdTMdpKWQo=
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5377308
+HEIGHT:     85
+STORAGE DELTA:  112 bytes
+STORAGE FEE:    11200ugnot
+TOTAL TX COST:  111200ugnot
+EVENTS:     [{"bytes_delta":112,"fee_delta":{"denom":"ugnot","amount":11200},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    Q8Njdhd7uJ5dEI/JLE3zC1vKEOj0fFZc45HPcNwbsSU=
+[07:43:46] PASS: ninefold-temper -> 3, void-step -> 1
+[07:43:47] PASS: GuardianPower 126, WinChance 36% (40 stage + 25 blade + 15 plate + 6 ring + 30 + 10 techniques)
+[07:43:47] === STEP: 10. FightGuardian — defeat on a timed losing height
+[07:43:47] timed FightGuardian: attempt 1 targeting heights 90 (runlen 2, want lose, chance 36%, attempts 1)
+Enter password.
+(false bool)
+("Defeat. The guardian stands unmoved (roll 91 against 36% chance). You lose 20 HP and limp away; the guardian recovers in 15 blocks." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   8342045
+HEIGHT:     90
+STORAGE DELTA:  742 bytes
+STORAGE FEE:    74200ugnot
+TOTAL TX COST:  174200ugnot
+EVENTS:     [{"bytes_delta":742,"fee_delta":{"denom":"ugnot","amount":74200},"pkg_path":"gno.land/r/realmcraft/quests"}]
+INFO:       
+TX HASH:    G1drak6MpaK7w0KB21Tzy1FnxbvadGyfH5h2Xwj7ogo=
+[07:43:50] timed FightGuardian: observed wanted outcome (lose) at height 90
+[07:43:50] PASS: FightGuardian #1: defeat observed (roll >= 36)
+[07:43:51] PASS: defeat cost 20 HP (130/150)
+[07:43:51] PASS: dashboard records the defeat
+[07:43:51] === STEP: 11. FightGuardian — victory on a timed winning height
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496145
+HEIGHT:     93
+EVENTS:     []
+INFO:       
+TX HASH:    aAe4ssJ9v3f9Md8DPD6dJfPJkdBrbEmAhHq/kXb6m3s=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496145
+HEIGHT:     99
+EVENTS:     []
+INFO:       
+TX HASH:    JHTE4GQwEAJ0nnM8Fybd5AcazFbvNj3xliLEPkcFL9k=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496145
+HEIGHT:     106
+EVENTS:     []
+INFO:       
+TX HASH:    k6tt2kZu2EJM2BbxyHCWQHH11++SIdc2MWoy/jvmzJ4=
+[07:44:03] PASS: 3x Cultivate to restore fight spirit (XP now 130)
+[07:44:05] timed FightGuardian: attempt 1 targeting heights 169 (runlen 2, want win, chance 36%, attempts 2)
+Enter password.
+(true bool)
+("Victory! The Ashen Guardian falls (roll 33 against 36% chance). Quest complete: The Ashen Guardian! Rewards: +150 XP, +1x Spirit Stone, +10 reputation. The guardian's fall renews you; HP restored to full." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   9523457
+HEIGHT:     169
+STORAGE DELTA:  117 bytes
+STORAGE FEE:    11700ugnot
+TOTAL TX COST:  111700ugnot
+EVENTS:     [{"bytes_delta":117,"fee_delta":{"denom":"ugnot","amount":11700},"pkg_path":"gno.land/r/realmcraft/quests"}]
+INFO:       
+TX HASH:    3ZOr/YhtM+saTmmBHjL5tTK2sSPP6zvI6Wz8JigH+T0=
+[07:45:12] timed FightGuardian: observed wanted outcome (win) at height 169
+[07:45:12] PASS: FightGuardian #2: victory observed (roll < 36)
+[07:45:12] PASS: ashen-guardian IsCompleted == true
+[07:45:15] PASS: victory rewards: XP 280, HP restored 150/150, Reputation 27
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   2500833
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 2625875
+TX HASH:    
+--= Error =--
+Data: quests: guardian already defeated; the Ashen Guardian quest is complete
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"quests: guardian already defeated; the Ashen Guardian quest is complete", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: quests: guardian already defeated; the Ashen Guardian quest is complete
+Stacktrace:
+panic: quests: guardian already defeated; the Ashen Guardian quest is complete
+FightGuardian at gno.land/r/realmcraft/quests/quests.gno:148
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:45:17] PASS: second victory rejected (guardian already defeated)
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3172360
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3330978
+TX HASH:    
+--= Error =--
+Data: quests: quest already completed
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"quests: quest already completed", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: quests: quest already completed
+Stacktrace:
+panic: quests: quest already completed
+CompleteQuest at gno.land/r/realmcraft/quests/quests.gno:66
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[07:45:18] PASS: ashen-guardian cannot be claimed twice (no double reward)
+[07:45:18] === STEP: 12. breakthrough — failure at a timed height, then success (adaptive stage)
+[07:45:18] failure demo round 1 at stage 'Qi Gathering' (need 400 XP, 80 spirit, spirit_stone x1, chance 90%)
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496145
+HEIGHT:     180
+EVENTS:     []
+INFO:       
+TX HASH:    3/EL0/3SESQ2hFhtWnyEJ7vjogfhSz9ACcFGWBAeXaY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496145
+HEIGHT:     186
+EVENTS:     []
+INFO:       
+TX HASH:    6xR0Z7RkeUm8fH0QuzzGzlmWVg0ZJTNMT82lDpB84Ec=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496145
+HEIGHT:     193
+EVENTS:     []
+INFO:       
+TX HASH:    mDYm/T1zG2Gz7Mi8cQMb08rijGwMG5OcRaZRGZciIXM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4805393
+HEIGHT:     200
+STORAGE DELTA:  2 bytes
+STORAGE FEE:    200ugnot
+TOTAL TX COST:  100200ugnot
+EVENTS:     [{"bytes_delta":2,"fee_delta":{"denom":"ugnot","amount":200},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    tkcMwdGLMRtbx87WSNVHBXljZqQAbpLx8TpI7KhpDdw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     206
+EVENTS:     []
+INFO:       
+TX HASH:    F+lUZCfX/Dabc/mLZCwoM4nQENDPGCoQtust0OjGDrY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     213
+EVENTS:     []
+INFO:       
+TX HASH:    iXtBTgzTNSXSjktQ1LYhjhnaxokQCtJ8ZyLZx5PeSbs=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     219
+EVENTS:     []
+INFO:       
+TX HASH:    RDmD6uR76nVMAbJ31e4Ii/XcOH84EjzrJClXnMtuhlY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     227
+EVENTS:     []
+INFO:       
+TX HASH:    xLSyd3Ys7VG8McdR+2kBLCc3dmNtrd4RYWQ7EUk+HOg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     233
+EVENTS:     []
+INFO:       
+TX HASH:    C8d9KCCw4tR1QmWaReRl1YcgEb44gfzYvoS0xiIRshc=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     240
+EVENTS:     []
+INFO:       
+TX HASH:    VSWtjt1j8ihxl/B3RqfU7bTnJTE1xLeyrtXTmkJxNCE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     246
+EVENTS:     []
+INFO:       
+TX HASH:    4FB+EP0kymk80k7bAu0EzNOoyZjf+vCaL53N1LcJttc=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     252
+EVENTS:     []
+INFO:       
+TX HASH:    7DEysJ3mAkyuCPKs7Tz6Fzt/iwfcRtGIdBhk2L9YiaU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     259
+EVENTS:     []
+INFO:       
+TX HASH:    uaubMLv6eDIu3TcgLIrzKN6+BdwFCbNQfDL0JjqU+64=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     265
+EVENTS:     []
+INFO:       
+TX HASH:    /xBA6rmibcKOY0JjX5w/Fs7VQTz/v9C/Dz2/yzwJP+w=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     271
+EVENTS:     []
+INFO:       
+TX HASH:    Dd11y6HOJRD4RXWiFEdpzR1o2zeX1W0M2RtLVG+O2aA=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496225
+HEIGHT:     277
+EVENTS:     []
+INFO:       
+TX HASH:    tHxgQtRzJ7Zlv0H7NiNTPmKOfE/NTwIWCbubusDpR6c=
+[07:46:50] failure demo: attempts=2 (ok 2, failed 0), xp=408 spirit=80 spirit_stone=2
+[07:46:51] failure demo: targeting height 287 (want roll >= 90, attempts 2)
+Enter password.
+(true bool)
+("You ascended to Foundation Establishment!" string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5999593
+HEIGHT:     289
+STORAGE DELTA:  3 bytes
+STORAGE FEE:    300ugnot
+TOTAL TX COST:  100300ugnot
+EVENTS:     [{"bytes_delta":3,"fee_delta":{"denom":"ugnot","amount":300},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    jQkTDY1huwlXnsvILES5yHQIT+2D43ihGwrbqVbPMBA=
+[07:47:01] failure demo round 1 landed on a SUCCESS instead (block slip) — Wren is now Foundation Establishment; re-demoing at the new stage
+[07:47:02] failure demo round 2 at stage 'Foundation Establishment' (need 1000 XP, 150 spirit, spirit_stone x2, chance 80%)
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     295
+EVENTS:     []
+INFO:       
+TX HASH:    ZVwdxYtuA4z9iA2a75g9lwDqUG+acRT2M00eZyXX0fg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     301
+EVENTS:     []
+INFO:       
+TX HASH:    bS633r5aY+Z6SqGqpJv/IgGVMGeDFgTtlFobEin+igQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     307
+EVENTS:     []
+INFO:       
+TX HASH:    FYlNRQW5/WDOibpOnWrxUMmp3dWnUh9mksx4CHRoryw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     313
+EVENTS:     []
+INFO:       
+TX HASH:    0+1cTqD/5s3Tl4cFOxO0SPNT37TtsBCdmhgAdzAB93c=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     319
+EVENTS:     []
+INFO:       
+TX HASH:    +Au4oRUH57KfdqzxsdMuD72NHAccR7LT3U5xkmJFV+w=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     325
+EVENTS:     []
+INFO:       
+TX HASH:    ZMmbcijHdja2aZv6LgVdcwPQTUUbB7cALJdjOkt44tg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     331
+EVENTS:     []
+INFO:       
+TX HASH:    yB2QPFA2fX9c0jSq/3VY/WApQAAUlrIgekbNj54jrbA=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     337
+EVENTS:     []
+INFO:       
+TX HASH:    Ru+08smldRaq6N9b3plC9xVlKH7V6iXeyhtXSOt083w=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     343
+EVENTS:     []
+INFO:       
+TX HASH:    xmtP4Ghftt1auS7AYzv3ZJoMKuVISdUkkrQbTZhYpBA=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     349
+EVENTS:     []
+INFO:       
+TX HASH:    2ZnzhChQcf2MSwtvstvmdYqXuxvIa0tEEHiwxURoQlo=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     355
+EVENTS:     []
+INFO:       
+TX HASH:    CTpa1GfAcKg2GoVLNKlQPxX04jmpUPx2oIvTYaPp4Qc=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     361
+EVENTS:     []
+INFO:       
+TX HASH:    qeGZ2TERgSAqkn4a5N4keNjuMOjzO9zv7gpxT3xh9R4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     367
+EVENTS:     []
+INFO:       
+TX HASH:    2HzK08zT7odr5Vzj00zRJlASFm3s+DgORfctsAZFp6Q=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     373
+EVENTS:     []
+INFO:       
+TX HASH:    VHY8RG5DlX8NrPn/UvzXDi9WFOW1VEIuedrSpplNqhk=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     379
+EVENTS:     []
+INFO:       
+TX HASH:    ptOA2TuhfhoxSILIOCszHLf4UQSmxQUHyqpw+XMYIks=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     385
+EVENTS:     []
+INFO:       
+TX HASH:    NbrC1JHsnHQiJ3lGhG45MXUMGKCqmji+UX4IxUbKYls=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     391
+EVENTS:     []
+INFO:       
+TX HASH:    DO3kwnI1mPRYTmaY9jdtx/KnUaPorg89m0cW5KayMZE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     397
+EVENTS:     []
+INFO:       
+TX HASH:    OhYzTO2IxakIQeEGXrQDwqUF6kPofWJuXPPxudk8/4A=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     403
+EVENTS:     []
+INFO:       
+TX HASH:    UdyhcUYpKS2ols8zQmRsaQ7kbCfOeXS3ZFh9jt7dBiM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     409
+EVENTS:     []
+INFO:       
+TX HASH:    sf7OgpGEgxjYtlD/7WBJbaGt0yU0T5SbD+yABBgFTFs=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     415
+EVENTS:     []
+INFO:       
+TX HASH:    eCi7/NERwzyLaGxGGgNcMSEz4PTUIpJJQfkXpOW7OrU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     421
+EVENTS:     []
+INFO:       
+TX HASH:    94vCcWXlZ1TkFx6yjS3l6AnqIqeLV8jAZzkKC0j6D90=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     427
+EVENTS:     []
+INFO:       
+TX HASH:    D0ofW6RXh8BvYatjRJDnQyCCFU+7JOewWJmjcKYhMdA=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     433
+EVENTS:     []
+INFO:       
+TX HASH:    spMb1x4tePBKp9KGSi9O8eWp2gSo6EQMwJ4Y8xPWDsY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     439
+EVENTS:     []
+INFO:       
+TX HASH:    fxlQ6Dn1qDc/fCNjnCJVahxfuBHCQU28GsEqYRK4X6E=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     445
+EVENTS:     []
+INFO:       
+TX HASH:    dKG2iBXW1gyypE288bdmKcjhvgbUPS7a/hFe4Cv6jYI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     451
+EVENTS:     []
+INFO:       
+TX HASH:    sBij78ztgfmMd9ZYu5bkhGEppW3uSxFUf+VxR0E0QH0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     457
+EVENTS:     []
+INFO:       
+TX HASH:    ieSCc7BnpURt+VWtYy6pVHdMkj0/EsAeyM0DaMq50sQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     463
+EVENTS:     []
+INFO:       
+TX HASH:    JY9bc5RwS1WnbUtPKHpdaAq/3gQSRbdAX3kuThD88z4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     469
+EVENTS:     []
+INFO:       
+TX HASH:    SLsNxLndHLmKAb/TkdS5ZB/xysI1dmsmIhVXisD/QsU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     475
+EVENTS:     []
+INFO:       
+TX HASH:    rE2vepiCienrc5hGEjq9YKKGuQqkYBXRKae4TNEXjko=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     481
+EVENTS:     []
+INFO:       
+TX HASH:    UUUkAoskpVFF9mKbY/eh0z8Hv2pT8OFW9M0XPgOYk/w=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     487
+EVENTS:     []
+INFO:       
+TX HASH:    +0cM3k3U0JzedEIYcaSZ3jHjWGUWVg0zjYa+bi+C0k4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     493
+EVENTS:     []
+INFO:       
+TX HASH:    9+qSlDT0+mcIqYKwoZ5e430RZybF4OaHIDKt84W1PTw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     499
+EVENTS:     []
+INFO:       
+TX HASH:    HWaIlQ8Xv7R7A1+nclfHczqTKJC5dFzvnAY+v9ZsrVo=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     505
+EVENTS:     []
+INFO:       
+TX HASH:    aumpwTtwaKHydyo0CswEhrLdIcGtO8/mBLrZeNiAcqQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     511
+EVENTS:     []
+INFO:       
+TX HASH:    2jldYRdVi5AtPQkfiSCXD9Yir0Mrmy20ylY3U8lhZKE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     517
+EVENTS:     []
+INFO:       
+TX HASH:    EN6gxHyIvM7i1dvhVq4rpJg3O3cec6CRstkXixez/tc=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     523
+EVENTS:     []
+INFO:       
+TX HASH:    fqqJenw6n+yrVOQcYeLcEALkFXaCI4C0qttU+MpP28U=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     530
+EVENTS:     []
+INFO:       
+TX HASH:    XCZLuOHPyWmMbp8/HTcOp2HEf0aDe68+ohNEAW6Fiss=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     536
+EVENTS:     []
+INFO:       
+TX HASH:    p4+r7U1FjTqd/d2plfEHd9cUmdIbNQMqs2JQwTo1orw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     542
+EVENTS:     []
+INFO:       
+TX HASH:    9qWNV1WOC1pAcDzmTPmZj33T0kTqNtm1EW2pQgkqSPg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     548
+EVENTS:     []
+INFO:       
+TX HASH:    y+8lePvxtxB0uw8b8RrpSXjqJaBKVswmhW36elWRS7s=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     554
+EVENTS:     []
+INFO:       
+TX HASH:    rmAGR70t88XTFYc5uLI/8kVHPUwsMwYRa7VuF5eQV4o=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     560
+EVENTS:     []
+INFO:       
+TX HASH:    ifnJUS3oFlZ+cIj4OwpjBBaPExYgo3Wtst4XYV2KSNY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     567
+EVENTS:     []
+INFO:       
+TX HASH:    jM4U+mTds0Oe7cK7YrL25W9RRQ73zcZ2y35r/YWoZmM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     573
+EVENTS:     []
+INFO:       
+TX HASH:    czWqBAsB6M5al8mVQJLY41E7//oXk7SRL0N9/oTmgco=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     579
+EVENTS:     []
+INFO:       
+TX HASH:    3eNQHp9z6Q3Kg0bSa2dBqjYL5KAbpVyxEMQTTwC8WB0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     585
+EVENTS:     []
+INFO:       
+TX HASH:    ymr3adGo65haaomudSSCeA8NZ5hxkpwuAEmHufZ0q5I=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     591
+EVENTS:     []
+INFO:       
+TX HASH:    9vpF4QxgAnO2o83f6AaKObdqxO1dKUtN4MGZyHA5ZC0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     597
+EVENTS:     []
+INFO:       
+TX HASH:    RMTP72tMhujboNCiLMhNpL3EFKLGkvGPUv9XrOIsfm0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     603
+EVENTS:     []
+INFO:       
+TX HASH:    bZMZQhCUsV254BEsKbS5QhLjBUoR9x6vrcjo0uYUfUQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     609
+EVENTS:     []
+INFO:       
+TX HASH:    pRF3yLUYG810PgzgdGxIFAIm4EOGcG/l/3Z/HlWHFNE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     615
+EVENTS:     []
+INFO:       
+TX HASH:    YnHf9eB+o+URHnvdDjqcvskRCHF+JeWyW6mp9AWDs4Y=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     621
+EVENTS:     []
+INFO:       
+TX HASH:    VIpJ3dY0mjbvTUz5vYhINVdvRSa+RhxiQ0mohaSKevQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     627
+EVENTS:     []
+INFO:       
+TX HASH:    7MYPEPzn8jMGsW2+4tXrdkkoW5tB62PLmSH9jAKT94M=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     633
+EVENTS:     []
+INFO:       
+TX HASH:    I3E0h3F1zzJoY62SMTk00EJsh05CNCtAcTm7o4vKFxk=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     639
+EVENTS:     []
+INFO:       
+TX HASH:    ZnFJal//qVgCrfLXy9gjCgHHvS+6On55H2ANNys2d7Q=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     646
+EVENTS:     []
+INFO:       
+TX HASH:    X91yHC0dhSr9bVG15wkgBieVtQ/iXh4hzH+SqbcWpR4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     653
+EVENTS:     []
+INFO:       
+TX HASH:    x67wp2zB3Zi80JGmtwQL5lZ4y2MCiSyfe0vkk77L7hE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     659
+EVENTS:     []
+INFO:       
+TX HASH:    lVTpKtjRjnB0VwymTbBtvE4t6+DU6C3CGFoKigf53SM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     665
+EVENTS:     []
+INFO:       
+TX HASH:    m8csObBXW7C3pbfqlWeShhltCe79BTOLUTehdXX+G+k=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     671
+EVENTS:     []
+INFO:       
+TX HASH:    C5GzxZxcmli08ni8GkRSjeRMIhyjFKj1wdi8zzBuAtg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     677
+EVENTS:     []
+INFO:       
+TX HASH:    gaedhwux1R7zGIDsnMvXENJBKX4lCLP0wMQ+DLU0R0M=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     683
+EVENTS:     []
+INFO:       
+TX HASH:    MdeoIN+9CwyR0yCFfuGJdtAgaGQtuj401Gl7e955G+8=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     689
+EVENTS:     []
+INFO:       
+TX HASH:    Bc6V/UcXZj5lA5kDZI/Xsv8UBMrYa+oUj9aPI61Anxc=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     695
+EVENTS:     []
+INFO:       
+TX HASH:    Zx6be6IZB3HDFPaGZa2J6ASkZmEsTltqnGF2eyT2WCY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     701
+EVENTS:     []
+INFO:       
+TX HASH:    aYhDpFNsS75+n+Ec4g20rQdFyznGEywPzz9Q44hacEw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     707
+EVENTS:     []
+INFO:       
+TX HASH:    87VCtzxQH1Kgd71AryXdf+bYP5aAWPulYzsNdbldjHI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     713
+EVENTS:     []
+INFO:       
+TX HASH:    N9kMC7I6jobLFZ3MTnFRx5SErJOURhrEdYJkQAN5bSs=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     719
+EVENTS:     []
+INFO:       
+TX HASH:    rfXqhxkJYzgQackqxSGKXpri89x9hcslyDxFOSYhR4k=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     725
+EVENTS:     []
+INFO:       
+TX HASH:    8T5gVNTgLr+Xnu450vaOS5WT5feHWFBbXo5/kAJcu6A=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     731
+EVENTS:     []
+INFO:       
+TX HASH:    S/pu2YmPio3dJuxCRISfhsslQpObHMVPiZeO9izDbyM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     737
+EVENTS:     []
+INFO:       
+TX HASH:    hdF/8OzSS9NECdU2b+4KRsh16G1FIxT38bDwqh3iMfw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     743
+EVENTS:     []
+INFO:       
+TX HASH:    c9X5tMiDTLmAGj98Vb6of9r29suJrqBh8VjHQ6xMIaY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     749
+EVENTS:     []
+INFO:       
+TX HASH:    P1ENUB3jbjR9UYcXwUjF9nxGYFbqJiKBtcVgDnJZC8w=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497069
+HEIGHT:     755
+EVENTS:     []
+INFO:       
+TX HASH:    LY8W1Ris22h+rBZAxtdLo9gkVdO8bOo4ENcHVx5dSBA=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497083
+HEIGHT:     761
+EVENTS:     []
+INFO:       
+TX HASH:    /sY7SABNAk9dYB+vjbx7LuYLhL6g6Jt5skKlKim4nTQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     767
+EVENTS:     []
+INFO:       
+TX HASH:    VlPGvvWDrluQtvVZ4KRMkZRZ/g8x0MwNKiCk3RmaPmw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     773
+EVENTS:     []
+INFO:       
+TX HASH:    uI/+rjcydNJlfPq1FjOoRCViB1dDqoy0ES1MW7Hyi/M=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     779
+EVENTS:     []
+INFO:       
+TX HASH:    GjQwE6ii//m+74GYOIVtVQ8kb3pJYlj7v0zwIBv+QKU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     785
+EVENTS:     []
+INFO:       
+TX HASH:    oZ+bsRsk/0o7iCajSLKg/qzDbAxEWAIkHADv4f4cHD8=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     791
+EVENTS:     []
+INFO:       
+TX HASH:    xiPkltTAEJ9d7WNsrNRP1vmE1fB5VWlhKJzBidqS174=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     797
+EVENTS:     []
+INFO:       
+TX HASH:    SbtBTSSHscRYFGTkV1P/cfB3cCd84UO9JlyfcUdxNhU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     803
+EVENTS:     []
+INFO:       
+TX HASH:    9wy6j5sJDVir5zNQuHTB7LHi0pRvEf99r+PBOXOtQsI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     809
+EVENTS:     []
+INFO:       
+TX HASH:    EjoBrZKesJM4/OotkrCocLbUKFI23sHAx0931pVSeeQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     815
+EVENTS:     []
+INFO:       
+TX HASH:    ZNytWB1sgMWEeFR4AYYDDDi6l9dfRM0Yf3pJlx6yDTU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     821
+EVENTS:     []
+INFO:       
+TX HASH:    xXm4OVRNu7kGQcU912euL1EcdGXmXDHx0WmceGTJdtU=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     827
+EVENTS:     []
+INFO:       
+TX HASH:    TYInkBGl7Ck+Cydd5hzDGl0PSg0jZHkSXyXjdF7ygMI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     833
+EVENTS:     []
+INFO:       
+TX HASH:    Yu3JC9YumBp6uN7TqvP9LQAfDuZ/fIpAyDlfxrqNbHk=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     839
+EVENTS:     []
+INFO:       
+TX HASH:    8KLz/JLL4HyNG7uEdKEIZHSdpGu/xYKCqZVdciO10K4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     845
+EVENTS:     []
+INFO:       
+TX HASH:    gfFunWr0rBz19cw7FNOvoUZt5vN/yswVhh6+pg/4gq0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     851
+EVENTS:     []
+INFO:       
+TX HASH:    2d3ScMeuJNriTsQaNdDPY3C0rJKS8vaLWvZZHKNJqwc=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     857
+EVENTS:     []
+INFO:       
+TX HASH:    sthnepptL9E9eEIy26KKOHYJuNEP14lVvUWDsJ2j4Eg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     863
+EVENTS:     []
+INFO:       
+TX HASH:    MR4ngvk7/Cx2tLhYRh8j6lfMQ36/YqmekG+T0BEvmd0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     869
+EVENTS:     []
+INFO:       
+TX HASH:    BUvW1flB8IF1unZXYhkP8gOk612HeDR0RpedRYjvy1E=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     875
+EVENTS:     []
+INFO:       
+TX HASH:    cs6schvgy1dqEsLTB6EB3Iuk5I5Tlq7VOWXHXh5MSn0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     881
+EVENTS:     []
+INFO:       
+TX HASH:    ZE+RWX2Ty4WzHMKC8vC+2iliK/qjjIgyrRIpYK5xP1g=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     887
+EVENTS:     []
+INFO:       
+TX HASH:    tUxeAsO7xDdsEluHxlKYFMb9/qkhhHx+uKblHn406qs=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     893
+EVENTS:     []
+INFO:       
+TX HASH:    xWpv5cusD98oYkcjdJaxquiDu8E6NBPGyWF4Vfmx7TE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     899
+EVENTS:     []
+INFO:       
+TX HASH:    on4E6M2tAIY02WNm6pRP6tPZwxxt1Ljs9awwgFfhh/Y=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     905
+EVENTS:     []
+INFO:       
+TX HASH:    2VUShEHCj6uTFBQyLAy8YRd3u1m93rFPjqgtjSDv4zk=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     911
+EVENTS:     []
+INFO:       
+TX HASH:    I3te3fcLww4bHIHFDZz7uiKKoXbFoHzsiy5BwO76UfE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     917
+EVENTS:     []
+INFO:       
+TX HASH:    2lHWNuOt0NWiZOfUHHCk2qbSj8CgeWlewCPAZSBmR8k=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     923
+EVENTS:     []
+INFO:       
+TX HASH:    espqK1uLXj/VJiRdMOyAEf8T4PGduNnIUNgHFgn9V7s=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     929
+EVENTS:     []
+INFO:       
+TX HASH:    YjHUvgv16a8QtWtOpKx/w3LfSlHNxjztVAJJufq0ZSE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     935
+EVENTS:     []
+INFO:       
+TX HASH:    dFf2j77aZVqNr3utWyBRfV+Ovr92uhCXodxQzVE5WW0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     941
+EVENTS:     []
+INFO:       
+TX HASH:    +6Km2zcMAMMlbf3yC6n0s4joJfaEdxgX17Y02TWrELw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     947
+EVENTS:     []
+INFO:       
+TX HASH:    yZelucHCALBdDfOKwyBjUuSTbqX1qC9RgJj6YI9oYTI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     953
+EVENTS:     []
+INFO:       
+TX HASH:    HOL2ALh+fN+s7dwmJxPxDky9JP5L4FUfbEQ2/40OUl8=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     959
+EVENTS:     []
+INFO:       
+TX HASH:    kcepUtFAK5KsnvyVtRNBME59tSN0gRgJ4rybsZbNpUw=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     965
+EVENTS:     []
+INFO:       
+TX HASH:    y8DTPGD44oFic02VVYHyYqeiKv7BnJ9vUFPBLWsT9VM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     971
+EVENTS:     []
+INFO:       
+TX HASH:    jCnDKVoMVDXjdpY6MtVQcUralj0zfQuIcoLAWSC5gM4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     977
+EVENTS:     []
+INFO:       
+TX HASH:    gkM39xwcwFAOzDnfFACztkZXt4OH3z9Kizp5gi45UT4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     983
+EVENTS:     []
+INFO:       
+TX HASH:    i0kag/yysNCGnV1uT/yNv+Z9Tt9qbEcPPSWwQi5dAYo=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     989
+EVENTS:     []
+INFO:       
+TX HASH:    k/gO3FU0b19XmmjKRG33ffvoAFWtuUOv5i+uRIM1bTM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     996
+EVENTS:     []
+INFO:       
+TX HASH:    tqGm/Myro7+gzzt952xjJYqBvQ7NSEhpY4mCGfOqhBQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     1002
+EVENTS:     []
+INFO:       
+TX HASH:    92p5zJpL7RYG+3L0ryUJvsYZSxZy7nDKOX4E9prCFuM=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     1008
+EVENTS:     []
+INFO:       
+TX HASH:    v+anFqACvIrQLAqQ7/NG1ZXqbalUsv+aKqyzwUtJAnA=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     1014
+EVENTS:     []
+INFO:       
+TX HASH:    86D1eeixLvqEuFOuUgg/iWQIrP7pi4Hdxgb84VNPTGQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     1020
+EVENTS:     []
+INFO:       
+TX HASH:    yfw/RXAEn9WP2hK4f6g9v7zmE3hEkCIcipkVjS1+rzI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     1026
+EVENTS:     []
+INFO:       
+TX HASH:    /NXvrjHelcwHfV7w/Kl4s52rKwpOltdgs4VmiEmCBk8=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     1032
+EVENTS:     []
+INFO:       
+TX HASH:    QJ8Yyum8N9v29/0IG6PVVGqbgx5U4MuT1U3IcXB9uR0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4497100
+HEIGHT:     1038
+EVENTS:     []
+INFO:       
+TX HASH:    JWkBgq8ayNCImbXyiQhvymjuR+rhydAIbiz4aQEK2Yc=
+Enter password.
+("You harvest 1x Spirit Stone at Forgotten Mountain." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5602088
+HEIGHT:     1040
+STORAGE DELTA:  6 bytes
+STORAGE FEE:    600ugnot
+TOTAL TX COST:  100600ugnot
+EVENTS:     [{"bytes_delta":6,"fee_delta":{"denom":"ugnot","amount":600},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    KfVXWhVnpYEOwSsIoDsMmadocFoDg0xZzkYeoiywBI4=
+[07:57:31] ensure_material: harvested forgotten-mountain (spirit_stone now 2/2)
+[07:57:31] failure demo: attempts=3 (ok 3, failed 0), xp=1000 spirit=160 spirit_stone=2
+[07:57:32] failure demo: targeting height 1050 (want roll >= 80, attempts 3)
+Enter password.
+(false bool)
+("The breakthrough failed; the heavens were unmoved this time (roll 93 against 80). You keep the insight: +5 XP." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5311662
+HEIGHT:     1050
+EVENTS:     []
+INFO:       
+TX HASH:    QcMPXQnG4FPmtITDzQMBKJmvAr9EnCo49+Fnp6WWD88=
+[07:57:40] PASS: Breakthrough failure observed at stage Foundation Establishment (roll >= 80)
+[07:57:40] PASS: failure persisted: spirit spent (160 -> 10), +5 XP insight (1000 -> 1005)
+[07:57:41] PASS: failure kept the material (spirit_stone x2) and the stage (Foundation Establishment)
+[07:57:41] PASS: dashboard records FailedBreakthroughs 1
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1053
+EVENTS:     []
+INFO:       
+TX HASH:    XOLkmYaJgI/LtCU5OuJXmrYLBeFsGOxznADGcIK2Z8Y=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1059
+EVENTS:     []
+INFO:       
+TX HASH:    NPVa8OAltigYlpjwTk6ld/mtOE4nC6uDSjfVZ1mqAgI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1065
+EVENTS:     []
+INFO:       
+TX HASH:    3h485S1lFPCBbB4qQNHwMoSxIDSPkpykHcntatil6NE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1071
+EVENTS:     []
+INFO:       
+TX HASH:    fhvPCegUm1G/8ewRbVblUFbBv9iVdfmEFp1JBroX5Ys=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1077
+EVENTS:     []
+INFO:       
+TX HASH:    ODMqLQJNBvn0KYS+1hW5DBVfIlaYs16fp+5/23lcUvE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1084
+EVENTS:     []
+INFO:       
+TX HASH:    DQXjox7nfU7RR1y5p5r65kO0GUd5b/b5A4a76MG8YVg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1090
+EVENTS:     []
+INFO:       
+TX HASH:    trbvlSWrSmsMquXSlMEHNV2m5RGrc3rHA2LLbPsI254=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1096
+EVENTS:     []
+INFO:       
+TX HASH:    IqvAC+ewSRdhY2t/ajaCFJAjJTkQ0fkHKkSPDVHh66o=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1102
+EVENTS:     []
+INFO:       
+TX HASH:    DMm11vKaEbBAcIELfRa43jmRVfKA6B4IMS37Ud9kav8=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1108
+EVENTS:     []
+INFO:       
+TX HASH:    KRqjYk4Y2Dhm5RFo+N2h0rUi3Ae1OMVM345tt8CdLAY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1115
+EVENTS:     []
+INFO:       
+TX HASH:    zrkbi7A2ZGwJPt6Y0OohtxTd0aMGgJCTquGp6zh/AU4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1121
+EVENTS:     []
+INFO:       
+TX HASH:    us29fnx2awxWImL8uvBWJ/y2c11gpX4+smMPJtI9OrQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1127
+EVENTS:     []
+INFO:       
+TX HASH:    mVf1vEnlo4C7/Gw0FHkjIvurJe/k+iBetQf8eKHuv8U=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1134
+EVENTS:     []
+INFO:       
+TX HASH:    JGkXbnyNtnhDTsG/PXM+XdecBhgl9rOW6VCn5uF64WA=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1140
+EVENTS:     []
+INFO:       
+TX HASH:    zBFbSjItdUFXQkQlYYRNfFSthSmnBR6a/wduaZcp1S0=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1146
+EVENTS:     []
+INFO:       
+TX HASH:    hX87bmGGze8u9Wk1XUE2ahMeXFxSrQIkO28PYoosKDg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1153
+EVENTS:     []
+INFO:       
+TX HASH:    TQbqMf6zNCNNiji9x7z4Q2LLsvEZl032MPpweP99xDg=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1159
+EVENTS:     []
+INFO:       
+TX HASH:    S9oI7FsAdfHG2FDt5CU5g/G0WsUTWhjr2OH9e01y3LI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1165
+EVENTS:     []
+INFO:       
+TX HASH:    sv0Ftn4gQllPGrIOdJp69Jq7TV3Xu261x8Gp117/PWI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1172
+EVENTS:     []
+INFO:       
+TX HASH:    De1XzXz3HEaIjWX4HIZ+noHEGElHMexs18lCxVJ/KpY=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1178
+EVENTS:     []
+INFO:       
+TX HASH:    cbloYcgf4b7iCvtYrtpJTsO+ZcS+bEzZsX1lJ0uSh6s=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1184
+EVENTS:     []
+INFO:       
+TX HASH:    h3lCgFhZ4jULdDhAhhnsXcAPS3d4+uA0vPYLAY+39d4=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1190
+EVENTS:     []
+INFO:       
+TX HASH:    J7mYpWt3qMeGsvwfBjg+WxdtsERP045iqWyGcvb44NE=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1196
+EVENTS:     []
+INFO:       
+TX HASH:    yO7PuJbW4sfZ/nspSFrJ9HFNbSnIdpPJqNwEP7Q0jSk=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1202
+EVENTS:     []
+INFO:       
+TX HASH:    I7nIWjqtfDF66cNn6p+PgqYL+cXcYtkMTg88gVQnpNQ=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1208
+EVENTS:     []
+INFO:       
+TX HASH:    tt0Z09LoiPhnvtRazPxIlG5VCna2S5SwZU+9aklMvWI=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1214
+EVENTS:     []
+INFO:       
+TX HASH:    4x330OJYMg2XqyeQCKKjMLmwffLDVCrbc6ZcrGW4Q/s=
+Enter password.
+("You breathe in the mountain air and cultivate. +8 XP, +5 spirit." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4496416
+HEIGHT:     1220
+EVENTS:     []
+INFO:       
+TX HASH:    9FVQkCf35HQU0dYA8Ig6i8jB2rdTFg4iCREN55fnYXM=
+[08:00:05] timed Breakthrough: attempt 1 targeting heights 1224 (runlen 2, want win, chance 80%, attempts 4)
+Enter password.
+(true bool)
+("You ascended to Golden Core!" string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5692119
+HEIGHT:     1224
+EVENTS:     []
+INFO:       
+TX HASH:    DTiR0LMGYQr+fGWAuboGVl63MVZA4+YSbY/3ak+l8wc=
+[08:00:06] timed Breakthrough: observed wanted outcome (win) at height 1224
+[08:00:06] PASS: Breakthrough success observed at stage Foundation Establishment (roll < 80)
+[08:00:08] PASS: stage advanced to Golden Core: XP 1229 -> 229 (cost 1000, +5 x0 failed retries), Spirit renewed to full
+[08:00:08] === STEP: 13. found sect, second account joins, sect technique grant
+[08:00:08] PASS: CreateSect returned sect id 1 (cost 100 XP)
+[08:00:09] PASS: XP 229 -> 129 after sect cost
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   4562144
+HEIGHT:     1229
+STORAGE DELTA:  2407 bytes
+STORAGE FEE:    240700ugnot
+TOTAL TX COST:  340700ugnot
+EVENTS:     [{"bytes_delta":2407,"fee_delta":{"denom":"ugnot","amount":240700},"pkg_path":"gno.land/r/realmcraft/players"}]
+INFO:       
+TX HASH:    5sjgGuI+MXP3XAjRctMmUnL4f1y3RJokamz8FqJw7gA=
+[08:00:09] PASS: second character Rowan created
+[08:00:09] PASS: TotalPlayers() == 2
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5343277
+HEIGHT:     1231
+STORAGE DELTA:  736 bytes
+STORAGE FEE:    73600ugnot
+TOTAL TX COST:  173600ugnot
+EVENTS:     [{"bytes_delta":736,"fee_delta":{"denom":"ugnot","amount":73600},"pkg_path":"gno.land/r/realmcraft/sects"}]
+INFO:       
+TX HASH:    4vejgBCNKKPWjqKpCtvQ9660xGgnyKK+lVfzyGnw7OE=
+[08:00:09] PASS: Rowan joined sect #1
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3804865
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 3995109
+TX HASH:    
+--= Error =--
+Data: techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)
+Stacktrace:
+panic: techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)
+LearnTechnique at gno.land/r/realmcraft/techniques/techniques.gno:119
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[08:00:09] PASS: direct learn fails on the stage gate first (stage check precedes registry check)
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   4670482
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 4904007
+TX HASH:    
+--= Error =--
+Data: techniques: Crimson Oath Guard is not registered to sect #1
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"techniques: Crimson Oath Guard is not registered to sect #1", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: techniques: Crimson Oath Guard is not registered to sect #1
+Stacktrace:
+panic: techniques: Crimson Oath Guard is not registered to sect #1
+GrantTechnique at gno.land/r/realmcraft/techniques/techniques.gno:197
+GrantSectTechnique at gno.land/r/realmcraft/sects/sects.gno:276
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+... 29 more lines elided,events:[]
+--= /Error =--
+[08:00:09] PASS: grant of unregistered technique rejected
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   5625433
+HEIGHT:     1233
+STORAGE DELTA:  528 bytes
+STORAGE FEE:    52800ugnot
+TOTAL TX COST:  152800ugnot
+EVENTS:     [{"bytes_delta":528,"fee_delta":{"denom":"ugnot","amount":52800},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    xc8j2cdUJRrwLlA7R5h48hHMq7dkgYFgmeoLxmP/JP8=
+[08:00:09] PASS: RegisterSectTechnique azure-dragon accepted (leader only)
+[08:00:09] PASS: IsRegistered(1, azure-dragon) == true
+Enter password.
+
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   6063012
+HEIGHT:     1235
+STORAGE DELTA:  594 bytes
+STORAGE FEE:    59400ugnot
+TOTAL TX COST:  159400ugnot
+EVENTS:     [{"bytes_delta":594,"fee_delta":{"denom":"ugnot","amount":59400},"pkg_path":"gno.land/r/realmcraft/techniques"}]
+INFO:       
+TX HASH:    EpBnPCh8CAOAHAQ0QQoxYOKOkgctSWoBscagYZwPTLA=
+[08:00:10] PASS: GrantSectTechnique accepted
+[08:00:10] PASS: Rowan learned azure-dragon at level 1 via sect grant (grant bypasses stage)
+Enter password.
+GAS WANTED: 20000000
+GAS USED:   3876356
+HEIGHT:     0
+EVENTS:     []
+INFO:       vm.version=develop, suggested gas-wanted (gas used + 5%): 4070174
+TX HASH:    
+--= Error =--
+Data: techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)
+Msg Traces:
+    0  github.com/gnolang/gno/tm2/pkg/errors/errors.go:103 - deliver transaction failed: log:msg:0,success:false,log:--= Error =--
+Data: errors.FmtError{format:"techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)", args:[]interface {}(nil)}
+Msg Traces:
+    0  gno/tm2/pkg/errors/errors.go:103 - VM panic: techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)
+Stacktrace:
+panic: techniques: Azure Dragon Sword Art requires stage Qi Gathering (you are Mortal)
+LearnTechnique at gno.land/r/realmcraft/techniques/techniques.gno:119
+
+
+Stack Trace:
+    0  gno/tm2/pkg/errors/errors.go:88
+    1  gno/tm2/pkg/errors/errors.go:103
+    2  gno/gno.land/pkg/sdk/vm/keeper.go:1560
+    3  gno/gno.land/pkg/sdk/vm/keeper.go:1514
+    4  toolchain/runtime/panic.go:783
+    5  gno/gnovm/pkg/gnolang/machine.go:1880
+... 28 more lines elided,events:[]
+--= /Error =--
+[08:00:10] PASS: direct learn now fails on the stage gate (not the registry gate)
+[08:00:10] === STEP: 14. sect oath quest
+[08:00:11] PASS: quest sect-oath complete (+80 XP)
+[08:00:12] PASS: final Wren state: XP 209, Reputation 32 (+80 XP, +5 rep from the oath)
+[08:00:13] PASS: sect reputation +5 from the oath
+[08:00:14] PASS: sects list shows Azure Sect (2 members); detail page shows Oathsworn, Achievements: 1
+[08:00:14] === STEP: 15. paginated lists (ListPlayers / ListArtifacts / TopPlayers)
+{"results":[{"T":{"@type":"/gno.SliceType","Elt":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"Vrd":false},"V":{"@type":"/gno.SliceValue","Base":{"@type":"/gno.ArrayValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"List":[{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Wren"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"0QAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"IAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"CAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Rowan"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"zQQAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}}]}}],"Data":null},"Offset":"0","Length":"1","Maxcap":"2"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AgAAAAAAAAA="}]}
+[08:00:14] PASS: ListPlayers(0,1): [Wren], total 2
+{"results":[{"T":{"@type":"/gno.SliceType","Elt":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"Vrd":false},"V":{"@type":"/gno.SliceValue","Base":{"@type":"/gno.ArrayValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"List":[{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Wren"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"0QAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"IAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"CAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Rowan"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"zQQAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}}]}}],"Data":null},"Offset":"1","Length":"1","Maxcap":"1"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AgAAAAAAAAA="}]}
+[08:00:15] PASS: ListPlayers(1,1): [Rowan], total 2
+{"results":[{"T":{"@type":"/gno.SliceType","Elt":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"Vrd":false},"V":{"@type":"/gno.SliceValue","Base":{"@type":"/gno.ArrayValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"List":[],"Data":null},"Offset":"0","Length":"0","Maxcap":"0"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AgAAAAAAAAA="}]}
+[08:00:15] PASS: ListPlayers(5,10): empty page, total 2 (offset past end)
+{"results":[{"T":{"@type":"/gno.SliceType","Elt":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"Vrd":false},"V":{"@type":"/gno.SliceValue","Base":{"@type":"/gno.ArrayValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"List":[{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Wren"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"0QAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"IAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"CAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Rowan"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"zQQAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}}]}}],"Data":null},"Offset":"0","Length":"1","Maxcap":"2"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AgAAAAAAAAA="}]}
+[08:00:15] PASS: TopPlayers(0,1): [Wren] first (highest XP)
+{"results":[{"T":{"@type":"/gno.SliceType","Elt":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"Vrd":false},"V":{"@type":"/gno.SliceValue","Base":{"@type":"/gno.ArrayValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"List":[{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Wren"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"0QAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAEAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"IAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"CAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"BAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Player"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"06dab56a94c6f4254b96d1c0d56d0af1cbf87e0f:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Rowan"}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Stage"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"ZAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"MgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"zQQAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}}]}}],"Data":null},"Offset":"1","Length":"1","Maxcap":"1"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AgAAAAAAAAA="}]}
+[08:00:16] PASS: TopPlayers(1,1): [Rowan] second
+{"results":[{"T":{"@type":"/gno.SliceType","Elt":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"Vrd":false},"V":{"@type":"/gno.SliceValue","Base":{"@type":"/gno.ArrayValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"List":[{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ember Blade"}},{"T":{"@type":"/gno.PrimitiveType","value":"32"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Weapon"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"GQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"gno.land/r/realmcraft/crafting"}},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Forged by Wren from 3x iron_ore at Ashen Ruins"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ashen Ruins"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"OQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"4"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AgAAAAAAAAA="},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Mountain Heart Plate"}},{"T":{"@type":"/gno.PrimitiveType","value":"32"},"N":"AgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Armor"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"HgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"gno.land/r/realmcraft/crafting"}},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Forged by Wren from 2x iron_ore + 1x beast_core at Spirit Beast Forest"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Spirit Beast Forest"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"SAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"4"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AwAAAAAAAAA="},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ring of Flowing Qi"}},{"T":{"@type":"/gno.PrimitiveType","value":"32"},"N":"AgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ring"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"HgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"gno.land/r/realmcraft/crafting"}},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Forged by Wren from 2x spirit_herb + 1x spirit_stone at Azure River Valley"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Azure River Valley"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"SgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"4"},"N":"AQAAAAAAAAA="}]}}],"Data":null},"Offset":"0","Length":"2","Maxcap":"3"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AwAAAAAAAAA="}]}
+[08:00:16] PASS: ListArtifacts(0,2): [Ember Blade, ...], total 3
+{"results":[{"T":{"@type":"/gno.SliceType","Elt":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"Vrd":false},"V":{"@type":"/gno.SliceValue","Base":{"@type":"/gno.ArrayValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"List":[{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ember Blade"}},{"T":{"@type":"/gno.PrimitiveType","value":"32"},"N":"AQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Weapon"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"GQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"gno.land/r/realmcraft/crafting"}},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Forged by Wren from 3x iron_ore at Ashen Ruins"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ashen Ruins"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"OQAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"4"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AgAAAAAAAAA="},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Mountain Heart Plate"}},{"T":{"@type":"/gno.PrimitiveType","value":"32"},"N":"AgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Armor"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"HgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"gno.land/r/realmcraft/crafting"}},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Forged by Wren from 2x iron_ore + 1x beast_core at Spirit Beast Forest"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Spirit Beast Forest"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"SAAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"4"},"N":"AQAAAAAAAAA="}]}},{"T":{"@type":"/gno.RefType","ID":"gno.land/p/realmcraft/types.Artifact"},"V":{"@type":"/gno.StructValue","ObjectInfo":{"ID":"0053b5a37e5f8f40930a557fba87abda16015ec4:0","ModTime":"0","RefCount":"0","LastObjectSize":"0"},"Fields":[{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AwAAAAAAAAA="},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ring of Flowing Qi"}},{"T":{"@type":"/gno.PrimitiveType","value":"32"},"N":"AgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Ring"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"HgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"gno.land/r/realmcraft/crafting"}},{"T":{"@type":"/gno.RefType","ID":".uverse.address"},"V":{"@type":"/gno.StringValue","value":"g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Forged by Wren from 2x spirit_herb + 1x spirit_stone at Azure River Valley"}},{"T":{"@type":"/gno.PrimitiveType","value":"16"},"V":{"@type":"/gno.StringValue","value":"Azure River Valley"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"SgAAAAAAAAA="},{"T":{"@type":"/gno.PrimitiveType","value":"4"},"N":"AQAAAAAAAAA="}]}}],"Data":null},"Offset":"2","Length":"1","Maxcap":"1"}},{"T":{"@type":"/gno.PrimitiveType","value":"1024"},"N":"AwAAAAAAAAA="}]}
+[08:00:17] PASS: ListArtifacts(2,2): [Ring of Flowing Qi], total 3
+[08:00:17] PASS: ListPlayers(0,0) rejected (limit must be > 0)
+[08:00:17] === STEP: 16. leaderboard + Render checks
+[08:00:17] PASS: leaderboard renders both players
+[08:00:18] PASS: techniques page lists learned techniques
+[08:00:19] PASS: cultivation page shows current stage (Golden Core)
+[08:00:19] PASS: world artifacts route shows 3 forged artifacts
+[08:00:19] PASS: artifacts realm home lists all three forged artifacts
+[08:00:19] PASS: quests route lists the quests
+[08:00:19] PASS: unknown path renders the 'mists shift' page
+[08:00:19] ------------------------------------------------------------
+[08:00:20] SMOKE SUMMARY: 96 passed, 0 failed, 0 skipped
+[08:00:20] run dir: /home/hatch/workspace/realmcraft/.smoke-runs/run-20261130-0745
+[08:00:20] gnodev log: /home/hatch/workspace/realmcraft/.smoke-runs/run-20261130-0745/gnodev.log
+[08:00:20] accounts: A=g1fsq4ta7nu98sc26jp308tmltejxvywec9dgtgt (Wren) B=g1yzz2y2yae876c4zlqk749sz2mrqygneprrday8 (Rowan); rpc 127.0.0.1:26657 web 127.0.0.1:8888 chain-id dev
+[08:00:20] stopping gnodev (pid 3093)
