@@ -70,6 +70,18 @@ func mustExist(addr address) types.Player {
 	return p
 }
 
+// foldName lowercases ASCII A-Z for case-insensitive name comparison.
+// Names are ASCII-only (rules.ValidateName), so a byte-wise fold is exact.
+func foldName(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + ('a' - 'A')
+		}
+	}
+	return string(b)
+}
+
 // CreateCharacter registers one character per address.
 func CreateCharacter(cur realm, name string) {
 	me := requireUser(cur)
@@ -78,6 +90,13 @@ func CreateCharacter(cur realm, name string) {
 	}
 	if !rules.ValidateName(name) {
 		panic("players: invalid name (2-24 chars, letters/digits/space/_/-)")
+	}
+	// Display names must be unique (case-insensitive) so the leaderboard
+	// cannot show two indistinguishable entries. (RT-01.)
+	for _, addr := range order {
+		if foldName(players[addr].Name) == foldName(name) {
+			panic("players: name already taken")
+		}
 	}
 	players[me] = types.Player{
 		Addr:          me,

@@ -434,7 +434,7 @@ func Quests() []types.QuestDef {
 		{
 			ID: "craftsmans-proof", Name: "Craftsman's Proof",
 			Desc:        "Forge any artifact with your own hands and show it to the world.",
-			Requirement: "Own an artifact you crafted yourself.",
+			Requirement: "Forge any artifact with your own hands.",
 			RewardXP:    200, RewardSpirit: 50, RewardMaterial: "", RewardMaterialAmt: 0,
 			RewardReputation: 15,
 		},

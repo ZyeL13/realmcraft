@@ -61,6 +61,49 @@ func TestDuplicateCharacterRejected(cur realm, t *testing.T) {
 	}
 }
 
+func TestDuplicateDisplayNameRejected(cur realm, t *testing.T) {
+	// RT-01: display names must be unique across addresses,
+	// case-insensitively, so the leaderboard cannot show two
+	// indistinguishable entries.
+	a := address("g1rtone00000000000000000000000000000000000")
+	testing.SetOriginCaller(a)
+	CreateCharacter(cross(cur), "RtAlice")
+	before := TotalPlayers()
+	// Same name, different address.
+	b := address("g1rttwo00000000000000000000000000000000000")
+	testing.SetOriginCaller(b)
+	aborted := revive(func() {
+		CreateCharacter(cross(cur), "RtAlice")
+	})
+	msg, ok := aborted.(string)
+	if !ok || !strings.Contains(msg, "name already taken") {
+		t.Errorf("expected name-taken rejection, got %#v", aborted)
+	}
+	// Case variant of the same name.
+	c := address("g1rtthree000000000000000000000000000000000")
+	testing.SetOriginCaller(c)
+	aborted = revive(func() {
+		CreateCharacter(cross(cur), "rtalice")
+	})
+	msg, ok = aborted.(string)
+	if !ok || !strings.Contains(msg, "name already taken") {
+		t.Errorf("expected case-variant name-taken rejection, got %#v", aborted)
+	}
+	// A distinct name still succeeds.
+	d := address("g1rtfour0000000000000000000000000000000000")
+	testing.SetOriginCaller(d)
+	CreateCharacter(cross(cur), "RtBob")
+	if !HasPlayer(d) || GetPlayer(d).Name != "RtBob" {
+		t.Errorf("expected distinct name RtBob to succeed")
+	}
+	if TotalPlayers() != before+1 {
+		t.Errorf("expected exactly 1 new player after rejected duplicates, got total %d (was %d)", TotalPlayers(), before)
+	}
+	if HasPlayer(b) || HasPlayer(c) {
+		t.Errorf("expected no character for rejected duplicate names")
+	}
+}
+
 func TestInvalidNamesRejected(cur realm, t *testing.T) {
 	carol := address("g1carol00000000000000000000000000000000000")
 	testing.SetOriginCaller(carol)

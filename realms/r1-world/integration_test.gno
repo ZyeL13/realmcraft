@@ -137,7 +137,7 @@ func TestHarvestCraftQuestChain(cur realm, t *testing.T) {
 		}
 	}
 
-	// Craftsman's Proof quest (own an artifact you crafted): +200 XP.
+	// Craftsman's Proof quest (forged an artifact): +200 XP.
 	testing.SetOriginCaller(inta)
 	msg = quests.CompleteQuest(cross(cur), "craftsmans-proof")
 	if !quests.IsCompleted(inta, "craftsmans-proof") {

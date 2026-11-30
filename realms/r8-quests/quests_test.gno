@@ -114,6 +114,44 @@ func TestCraftsmansProofUnmet(cur realm, t *testing.T) {
 	}
 }
 
+func TestCraftsmansProofAfterTransferAway(cur realm, t *testing.T) {
+	// RT-02: the requirement is ever-crafted ("Forge any artifact with
+	// your own hands"), not current ownership. Craft an Ember Blade,
+	// transfer it away, then CompleteQuest must still succeed — the
+	// player owns 0 artifacts but PlayerHasCrafted stays true.
+	smith := address("g1rtsmith00000000000000000000000000000000")
+	testing.SetOriginCaller(smith)
+	players.CreateCharacter(cross(cur), "RtSmith")
+	// Ember Blade needs 3 iron ore (1 starter + 2 provisioned).
+	guardianGrant(cur, smith, "iron_ore", 2)
+	testing.SetOriginCaller(smith)
+	bladeID := crafting.Craft(cross(cur), "ember-blade")
+	if !artifacts.PlayerHasCrafted(smith) {
+		t.Fatalf("setup: expected PlayerHasCrafted after crafting")
+	}
+	other := address("g1rtother00000000000000000000000000000000")
+	testing.SetOriginCaller(smith)
+	artifacts.Transfer(cross(cur), bladeID, other)
+	if len(artifacts.ListByOwner(smith)) != 0 {
+		t.Errorf("setup: expected 0 owned artifacts after transfer, got %d", len(artifacts.ListByOwner(smith)))
+	}
+	if !artifacts.PlayerHasCrafted(smith) {
+		t.Errorf("setup: expected PlayerHasCrafted to stay true after transfer")
+	}
+	testing.SetOriginCaller(smith)
+	msg := CompleteQuest(cross(cur), "craftsmans-proof")
+	if !IsCompleted(smith, "craftsmans-proof") {
+		t.Errorf("expected craftsmans-proof completed after transfer-away, msg %q", msg)
+	}
+	p := players.GetPlayer(smith)
+	if p.XP != 200 || p.Reputation != 15 {
+		t.Errorf("expected XP 200 rep 15 after craftsmans-proof, got %+v", p)
+	}
+	if p.Spirit != 50 {
+		t.Errorf("expected spirit 50 (capped at MaxSpirit) after craftsmans-proof, got %d", p.Spirit)
+	}
+}
+
 func TestUnknownQuest(cur realm, t *testing.T) {
 	erin := address("g1erin000000000000000000000000000000000000")
 	testing.SetOriginCaller(erin)
