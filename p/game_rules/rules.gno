@@ -11,8 +11,8 @@ import (
 
 // Name limits.
 const (
-	MinNameLen = 2
-	MaxNameLen = 24
+	MinNameLen  = 2
+	MaxNameLen  = 24
 	MaxMottoLen = 80
 )
 
@@ -184,10 +184,10 @@ func BreakthroughRoll(height int64, addr address, attempts int64) int {
 
 // Harvest / cultivate tuning.
 const (
-	HarvestCooldownBlocks  int64 = 10
+	HarvestCooldownBlocks   int64 = 10
 	CultivateCooldownBlocks int64 = 5
-	CultivateXP            int64 = 8
-	CultivateSpirit        int64 = 5
+	CultivateXP             int64 = 8
+	CultivateSpirit         int64 = 5
 )
 
 // Ashen Guardian combat tuning. The guardian's power is fixed; a
@@ -200,11 +200,11 @@ const (
 // GuardianCooldownBlocks apart. A defeat costs GuardianDefeatHP HP
 // (never below 1); a victory restores HP to full.
 const (
-	GuardianPower           int64 = 120
-	GuardianCooldownBlocks  int64 = 15
-	GuardianSpiritCost      int64 = 30
-	GuardianHerbCost        int64 = 1
-	GuardianDefeatHP        int64 = 20
+	GuardianPower          int64 = 120
+	GuardianCooldownBlocks int64 = 15
+	GuardianSpiritCost     int64 = 30
+	GuardianHerbCost       int64 = 1
+	GuardianDefeatHP       int64 = 20
 )
 
 // GuardianChance returns the win chance in percent for a combat power
@@ -421,28 +421,28 @@ func Quests() []types.QuestDef {
 			ID: "first-steps", Name: "First Steps",
 			Desc:        "Gather spirit herbs until you hold at least 3. The valley provides.",
 			Requirement: "Hold at least 3 Spirit Herbs.",
-			RewardXP: 50, RewardSpirit: 20, RewardMaterial: "", RewardMaterialAmt: 0,
+			RewardXP:    50, RewardSpirit: 20, RewardMaterial: "", RewardMaterialAmt: 0,
 			RewardReputation: 2,
 		},
 		{
 			ID: "ashen-guardian", Name: "The Ashen Guardian",
 			Desc:        "Face the guardian of the Ashen Ruins in combat. Only Qi Gathering cultivators may try; victory completes the quest and grants its rewards.",
 			Requirement: "Defeat the Ashen Guardian with FightGuardian (Qi Gathering+, 30 spirit + 1 Spirit Herb per attempt, 15-block cooldown; power = stage*20 + equipped power + equipped defense/2 + technique levels*10 + equipped spirit bonus/5; win chance 10-90% vs guardian power 120).",
-			RewardXP: 150, RewardSpirit: 0, RewardMaterial: "spirit_stone", RewardMaterialAmt: 1,
+			RewardXP:    150, RewardSpirit: 0, RewardMaterial: "spirit_stone", RewardMaterialAmt: 1,
 			RewardReputation: 10,
 		},
 		{
 			ID: "craftsmans-proof", Name: "Craftsman's Proof",
 			Desc:        "Forge any artifact with your own hands and show it to the world.",
 			Requirement: "Own an artifact you crafted yourself.",
-			RewardXP: 200, RewardSpirit: 50, RewardMaterial: "", RewardMaterialAmt: 0,
+			RewardXP:    200, RewardSpirit: 50, RewardMaterial: "", RewardMaterialAmt: 0,
 			RewardReputation: 15,
 		},
 		{
 			ID: "sect-oath", Name: "Sect Oath",
 			Desc:        "Swear yourself to a sect. The sect remembers its oathsworn.",
 			Requirement: "Be a member of any sect.",
-			RewardXP: 80, RewardSpirit: 10, RewardMaterial: "", RewardMaterialAmt: 0,
+			RewardXP:    80, RewardSpirit: 10, RewardMaterial: "", RewardMaterialAmt: 0,
 			RewardReputation: 5,
 		},
 	}

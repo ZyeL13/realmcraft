@@ -60,18 +60,18 @@ func (s Stage) Name() string {
 // learned techniques, artifacts, sect membership details and quest progress
 // live in their owning realms. Getters return this struct by value.
 type Player struct {
-	Addr               address
-	Name               string
-	Stage              Stage
-	XP                 int64
-	HP                 int64
-	MaxHP              int64
-	Spirit             int64
-	MaxSpirit          int64
-	Reputation         int64
-	SectID             int64 // 0 = no sect
-	CreatedHeight      int64
-	Breakthroughs      int64
+	Addr                address
+	Name                string
+	Stage               Stage
+	XP                  int64
+	HP                  int64
+	MaxHP               int64
+	Spirit              int64
+	MaxSpirit           int64
+	Reputation          int64
+	SectID              int64 // 0 = no sect
+	CreatedHeight       int64
+	Breakthroughs       int64
 	FailedBreakthroughs int64
 }
 
@@ -81,7 +81,7 @@ type Artifact struct {
 	ID             int64
 	Owner          address
 	Name           string
-	Rarity         int // 0 Common, 1 Rare, 2 Epic, 3 Legendary, 4 Mythic
+	Rarity         int    // 0 Common, 1 Rare, 2 Epic, 3 Legendary, 4 Mythic
 	Category       string // Weapon | Armor | Ring | Talisman | Treasure | Relic
 	Power          int64
 	Defense        int64
@@ -126,7 +126,7 @@ type Technique struct {
 	SectID      int64  // LEGACY, unused for binding since Phase 2: sect
 	// binding lives in the techniques realm's per-sect registry
 	// (see docs/CONTRACTS.md §7). Always 0 in the static table.
-	MaxLevel    int
+	MaxLevel int
 }
 
 // Sect is a player organization. Achievements + Reputation are the Sect
@@ -210,10 +210,10 @@ type QuestDef struct {
 // fought). BestPower is the highest combat power the player has brought
 // to a fight.
 type GuardianRecord struct {
-	Attempts         int64
-	Victories        int64
-	Defeats          int64
+	Attempts          int64
+	Victories         int64
+	Defeats           int64
 	LastAttemptHeight int64
-	LastOutcome      string
-	BestPower        int64
+	LastOutcome       string
+	BestPower         int64
 }

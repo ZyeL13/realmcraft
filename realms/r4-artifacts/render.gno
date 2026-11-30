@@ -106,4 +106,3 @@ func Render(path string) string {
 	}
 	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `artifacts/<id>`, or `player/<address>`.\n"
 }
-
