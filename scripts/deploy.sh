@@ -14,7 +14,13 @@
 #      (this script checks the balance and refuses on a confirmed zero;
 #      if the balance query itself cannot reach the RPC it warns and
 #      continues — the first addpkg simulation will fail fast instead)
-#   3. You know the key's password (gnokey will prompt; never put it in a file).
+#   3. The key has an EMPTY password (created with Enter at both
+#      passphrase prompts). maketx is invoked with
+#      -insecure-password-stdin and an empty line piped on stdin, so
+#      the deploy runs non-interactively. A password-protected key
+#      CANNOT deploy through this script (maketx would prompt on a
+#      TTY that does not exist); use an interactive terminal instead.
+#      Never put a password in a file.
 #
 # ENVIRONMENT NOTE: gnokey's RPC client dials the remote directly and
 # ignores proxy env vars (verified in gno v1.8.0 source:
@@ -29,17 +35,23 @@
 # order follows the dependency graph (pure packages first, then base
 # realms, then dependents) — see docs/DEPLOYMENT.md.
 #
-# Usage: KEY=realmcraft ./scripts/deploy.sh
+# Usage: KEY=realmcraft7 ./scripts/deploy.sh
 #   Dry run (simulate all 10 packages, broadcast none — needs a key,
-#   because signing precedes simulation): DRY_RUN=1 KEY=realmcraft ./scripts/deploy.sh
+#   because signing precedes simulation): DRY_RUN=1 KEY=realmcraft7 ./scripts/deploy.sh
 #   Optional overrides: RPC, CHAINID, GAS_FEE, GAS_WANTED, MAX_DEPOSIT, SIMULATE
 set -euo pipefail
 
 KEY="${KEY:-}"
 RPC="${RPC:-https://rpc.onyx.testnets.gno.land:443}"
 CHAINID="${CHAINID:-onyx-1}"
-GAS_FEE="${GAS_FEE:-5000ugnot}"
-GAS_WANTED="${GAS_WANTED:-5000000}"
+GAS_FEE="${GAS_FEE:-100000ugnot}"
+GAS_WANTED="${GAS_WANTED:-80000000}"
+# Gas defaults measured on Onyx 30 Nov 2026 (DRY_RUN, 10/10 OK):
+# max gas used was sects 60,355,930; wanted = max x 1.25 rounded up.
+# Fee at the observed price (1ugnot/1000gas) is ~60,356ugnot for the
+# largest package; 100,000ugnot covers 80M gas with margin. The old
+# defaults (5,000ugnot / 5,000,000) failed: players alone used
+# 37,970,282 gas ("out of gas" in simulation).
 # Storage deposit ceiling per package. Start here; if the chain rejects a
 # package for insufficient deposit, raise MAX_DEPOSIT and re-run (addpkg is
 # idempotent per path only for NEW paths — a failed deploy leaves the path free).
@@ -71,7 +83,7 @@ if [ -z "$KEY" ]; then
   echo "BLOCKED: set KEY=<gnokey key name>. No key was auto-created." >&2
   exit 1
 fi
-if ! "$GNOKEY" list 2>/dev/null | grep -q .; then
+if [ -z "$("$GNOKEY" list 2>/dev/null)" ]; then
   echo "BLOCKED: no gnokey keys on this machine (gnokey list is empty)." >&2
   echo "Create one with: gnokey add $KEY   (then fund it at https://faucet.gno.land)" >&2
   exit 1
@@ -114,11 +126,12 @@ fi
 deploy() {
   local pkgpath="$1" pkgdir="$2"
   echo "=== addpkg $pkgpath  (from $pkgdir)  [simulate=$SIMULATE]"
-  "$GNOKEY" maketx addpkg \
+  # Empty line on stdin = the key's empty password (see header note 3).
+  printf '\n' | "$GNOKEY" maketx addpkg \
     -pkgpath "$pkgpath" -pkgdir "$pkgdir" \
     -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
     -max-deposit "$MAX_DEPOSIT" \
-    -simulate "$SIMULATE" \
+    -simulate "$SIMULATE" -insecure-password-stdin \
     -chainid "$CHAINID" -remote "$RPC" "$KEY"
 }
 
