@@ -1,17 +1,23 @@
 # RealmCraft — The First Ascendant: Final Engineering Report
 
-**Date:** 30 Nov 2026 (Phase 2 same day) · **Bounty:** Gnome Tavern (Gno.land) · **Coordinator:** yè (subagent build lead)
+**Date:** 30 Nov 2026 (Phases 1–3 same day) · **Bounty:** Gnome Tavern (Gno.land) · **Coordinator:** yè (subagent build lead)
 **Toolchain:** gno v1.8.0 (gnolang/gno tag v1.8.0, commit
 `fc79041f4cd1a7b3ed4b316dc5ac14162eb78730`, built with Go 1.25.9) —
 binaries in `~/workspace/realmcraft/.toolchain/` (now also `gnodev`)
 **Work dir:** `~/workspace/realmcraft/` (5,357 lines of `.gno` in Phase 1;
-Phase 2 added combat, registry, pagination, audit fixes — see § Phase 2)
+Phase 2 added combat, registry, pagination, audit fixes — see § Phase 2;
+Phase 3 froze the tree in git, synced the frontend, reconciled the docs,
+and prepared the VPS deploy path — see § Phase 3)
+**Git:** repo initialized in Phase 3. Frozen verified HEAD
+`6ad363ce0599d73e7fc5c38baf67ab7201ac84ce` (99/99 tests);
+Phase 3 code HEAD `f8400bb82da80f6005958fb04f97fbb861b1ef7f` (99/99 tests,
+smoke re-run on this HEAD — see TEST_LOG.md).
 
 ## Verdict
 
 A small but genuinely playable world is built and fully green locally:
-8 realms + 2 pure packages, 99 tests passing, `gno fmt` / `gno lint` /
-`gno test ./...` all clean. Five real interrealm integrations are proven
+8 realms + 2 pure packages, 99 tests passing, `gno fmt -diff` / `gno lint` /
+`gno test ./...` all clean on the recorded commit. Five real interrealm integrations are proven
 by tests, including end-to-end journeys that play the whole loop on-chain
 logic: harvest → quest → breakthrough → craft → quest, a breakthrough
 failure followed by success, and sect founding → sect technique grant →
@@ -19,10 +25,19 @@ sect oath with a legacy achievement. Phase 2 adds a real Ashen Guardian
 combat encounter, a per-sect technique registry, transfer auto-unequip,
 pagination, and a 96-check green `gnodev` local-chain smoke run of the
 full journey against real deployed realms (run 7, 30 Nov 2026).
+Phase 3 re-ran that smoke test on the frozen verified HEAD (run 8:
+96/0/0) and again on the final Phase 3 HEAD (run 9, 08:57:57–09:02:57
+WIB: 96/0/0, exit 0 — including the new `leaderboard/<offset>` route),
+synced the frontend to the landed realm functions (FightGuardian,
+paged leaderboard, registry), reconciled every doc against the code,
+and caught a real bug in the process: every live `maketx call` command
+used the nonexistent `--chain-id` flag plus a bare `--send`.
 
 **Testnet deployment is NOT done and is NOT claimed.** It is BLOCKED on a
-missing gnokey key + faucet funds (see § Deployment). Everything below
-distinguishes implemented / tested / deployed honestly.
+missing gnokey key + faucet funds, and on a NEW Phase-3 finding: the
+VPS deploy path is unverified because SSH auth from this VM to the VPS
+fails (see § Deployment). Everything below distinguishes implemented /
+tested / deployed honestly.
 
 ## What was built
 
@@ -38,9 +53,10 @@ distinguishes implemented / tested / deployed honestly.
 | Sects (create/join/ranks/contribute/grants/legacy) | `realms/r6-sects/` | Done, 21 tests |
 | Crafting (recipes → artifacts) | `realms/r7-crafting/` | Done, 9 tests |
 | Quests (4 quests, rewards, no double-claim, guardian combat) | `realms/r8-quests/` | Done, 13 tests |
-| Frontend demo (static, no fake state) | `frontend/` | Done (see § Frontend) |
-| Docs | `docs/` (6 files) | Done |
-| Deploy script (refuses to run without a funded key) | `scripts/deploy.sh` | Done |
+| Frontend demo (static, no fake state) | `frontend/` | Done, synced to Phase-2/3 realm functions (see § Frontend) |
+| Docs | `docs/` (10 files) | Done, reconciled in Phase 3 |
+| Deploy script (refuses to run without a funded key) | `scripts/deploy.sh` | Done, + gnokey-binary check in Phase 3 |
+| VPS deploy runbook | `docs/DEPLOYMENT_VPS_RUNBOOK.md` | Done (VPS checks unverified — SSH auth fails, see § Deployment) |
 
 ## Fully implemented (and tested)
 
@@ -146,6 +162,14 @@ for the exact per-package output; Phase-1 timings above are the original
 baseline). Phase-2 suite: all 9 packages `ok`, `gno fmt` / `gno lint`
 clean.
 
+**Phase-3 correction to the Phase-2 fmt claim:** `gno fmt -diff` FAILED
+on the frozen Phase-2 tree (exit 1) — plain `gno fmt` prints formatted
+source to stdout and never rewrites, so the Phase-2 "clean" check never
+applied the alignment. Fixed with `gno fmt -w` (3 files, whitespace
+only) and re-verified on commit `6ad363c`: `fmt -diff` clean, `lint`
+clean, 99/99 PASS. The final Phase-3 HEAD `f8400bb` re-verified the
+same way: `fmt -diff` clean, `lint` clean, 99/99 PASS (see TEST_LOG.md).
+
 Key toolchain facts verified by probe (see `docs/VERIFIED_APIS.md`): the
 v1.8.0 `realm`/`cross()` model, `cur.Previous()` auth (never
 `unsafe.OriginCaller()`), `revive` abort assertions, `ChainHeight` /
@@ -167,6 +191,28 @@ relative changes).
   env vars and this VM has no direct egress — `gnokey query` fails with a
   TLS handshake error while curl works. Deploy from a host with direct
   egress (e.g. the VPS).
+- **Phase-3 finding: the VPS path is itself UNVERIFIED — SSH auth fails.**
+  `ssh -o ProxyCommand="python3 ~/workspace/ssh_proxy.py %h %p" root@43.156.211.27`
+  → `Permission denied (publickey,password)` (30 Nov ~15:51 WIB). The
+  proxy tunnel works (handshake answered); this VM's key
+  (`~/.ssh/id_ed25519`, "hatch") is simply not authorized on the VPS,
+  and no other key exists here. So Onyx RPC reachability FROM the VPS,
+  OS/disk/RAM, Go/gno presence, and `~/.gnokey` existence there are all
+  UNKNOWN. `docs/DEPLOYMENT_VPS_RUNBOOK.md` covers both unblock paths:
+  authorize this VM's public key (printed in the runbook) or run the
+  steps on the VPS directly. Two more Phase-3 traps recorded in the
+  runbook: `gno-src/go.mod` requires **Go 1.25.9** (the local 1.24.6
+  tarball only worked via `GOTOOLCHAIN=auto` downloading 1.25.9), and
+  `deploy.sh` defaults `GNOKEY` to `.toolchain/gnokey`, which will not
+  exist on the VPS copy — set `GNOKEY=/path/to/gnokey` or copy the
+  binaries. `deploy.sh` now fails fast with a clear message when the
+  gnokey binary itself is missing (verified live).
+- **Verify URL demoted to unverified (Phase 3).** `deploy.sh` prints
+  `https://latest.testnets.gno.land/r/realmcraft/world` as its verify
+  URL, but that web host does NOT appear on the re-checked networks
+  page (only the RPC alias does). It needs a live check before anyone
+  relies on it; the RPC endpoint itself (`rpc.onyx.testnets.gno.land:443`,
+  chain `onyx-1`, height 1,520,522 at the Phase-3 check) is verified live.
 - Target (verified from docs.gno.land + `gnokey --help` + live `/status`):
   Onyx testnet, chain-id `onyx-1`, RPC `https://rpc.onyx.testnets.gno.land:443`,
   web `https://latest.testnets.gno.land` (live height 1,518,096 at the
@@ -193,6 +239,31 @@ live at height 1,517,761 during the check). The realm path correctly returns
 under a NOT YET DEPLOYED banner. CORS caveat documented in
 `frontend/README.md`.
 
+**Phase 3 — synced to the landed realm functions.** The Guardian panel
+now calls the real `FightGuardian` (no args) and displays the real
+guardian record (attempts/victories/defeats, last outcome + height,
+best power, current power/win chance, cooldown from live height);
+the leaderboard pages for real via the new world Render route
+`leaderboard/<offset>` (10/page, `TopPlayers(offset, 10)` + total,
+Next/Prev enabled exactly when more pages exist); the Techniques panel
+describes the per-sect registry (`RegisterSectTechnique` /
+`RevokeSectTechnique`, leader-only, learned levels kept on leaving).
+Two real bugs found during the sync: the `parseTechniques` regex
+expected `sect-bound (sect #N)` while Render emits
+`sect-bound (registered per sect)` (sect-bound arts could never show),
+and `qrender` had to read `ResponseBase.Data` (local gnodev) as well
+as `Value` (Onyx) — without that the page showed "empty-response"
+against its own default endpoint. Verified live against the Phase-3
+smoke chain (Wren's real guardian record: 2 attempts, 1 victory,
+1 defeat, best power 126, win chance 36%; leaderboard page 1 real;
+techniques library live, 6 arts / 2 sect-bound) + Node parser tests
++ `node --check`. NOT verified: no real browser (no Chromium/Playwright
+in this VM); real multi-page leaderboard paging was not exercised live
+(the smoke chain held exactly 1 character — page 2 needs 11+
+characters on a chain running the Phase-3 build); per-sect
+registration status is not exposed by Render, so the UI honestly says
+it cannot tell whether a sect registered a given art.
+
 ## Partially implemented / known limitations
 
 - **No GNOT payments.** All gameplay actions are free apart from gas; no
@@ -207,24 +278,29 @@ under a NOT YET DEPLOYED banner. CORS caveat documented in
   the dark-fantasy theme is expressed through text hierarchy, not CSS
   (inline-style HTML in Render was not verified as supported, so it was not
   used).
-- **Frontend panels lag the realm code.** The Phase-2 frontend was built
-  before combat, pagination and the registry landed: the Guardian panel
-  still shows the `CompleteQuest` command instead of `FightGuardian`, the
-  leaderboard Next button stays disabled (no paged Render route yet), and
-  the Techniques panel text still describes a fixed SectID-1 binding.
-  The realm functions all exist; only the UI wiring is pending. Details in
-  `frontend/README.md` ("Known limitations", updated at integration).
+- **Frontend: synced, with honest verification limits (Phase 3).** No
+  more Phase-1 panels: Guardian → `FightGuardian`, leaderboard →
+  paged `leaderboard/<offset>` route, Techniques text → registry model.
+  Still unverified: no real browser check (no Chromium/Playwright in
+  this VM); live multi-page paging needs 11+ characters on a Phase-3
+  chain; per-sect registration status is not exposed by Render.
 - **HP has no regeneration path.** Defeat damage (20 HP, floored at 1)
   is only restored by a guardian victory (full restore). Cultivate does
   not restore HP. A repeatedly-defeated player sits at low HP until they
   win; they are never soft-locked (floor is 1), but there is no slow
   recovery. Follow-up: HP regen on Cultivate or a healing consumable.
+  Phase-3 verdict: DEFER from release 1; first release-2 candidate as
+  "regen on Cultivate" (see § Phase 3).
 - **Combat power has no weapon-skill term.** Guardian power counts stage,
   equipped stats and technique levels, but not which techniques (a sword
   art counts the same as meditation at the same level). Fine for v1.
+  Phase-3 verdict: DEFER — no technique-type field exists on
+  `types.Technique`, so this needs a schema change (see § Phase 3).
 - **No `gnodev` local-chain demo** was run; tests run against the mocked
   GnoVM (`gno test`), which is the documented local workflow. A `gnodev`
   smoke run is a recommended pre-deploy step.
+  (Superseded in Phase 2/3: the gnodev smoke test now exists and is
+  green — runs 7, 8 and 9. The line above is kept as the Phase-1 record.)
 
 ## Phase 2 (30 Nov 2026) — what changed
 
@@ -299,6 +375,105 @@ Test counts after Phase 2: **99 test functions, all passing**
 sanitizer 1, sect leadership/contribution/leave/paged 4).
 `gno fmt` / `gno lint` / `gno test ./...` all clean — see `TEST_LOG.md`.
 
+## Phase 3 (30 Nov 2026) — what changed
+
+**Task 1 — Final integration verification: DONE, with a real find.**
+The tree is now a git repo (`.gitignore` excludes only `.toolchain/`).
+Frozen commit `2307e28` (Phase-2 tree) failed `gno fmt -diff` (exit 1):
+plain `gno fmt` prints to stdout and never rewrites, so Phase 2's
+"clean" fmt check never applied the alignment. Fixed with
+`gno fmt -w` (3 files, whitespace only) → verified HEAD `6ad363c`
+(`fmt -diff` clean, `lint` clean, 99/99 PASS). The gnodev smoke test
+was re-run on that frozen HEAD (run 8, 08:50:35–08:55:22 WIB:
+**96 passed / 0 failed / 0 skipped**, exit 0) and again on the final
+Phase-3 HEAD `f8400bb` (run 9, 08:57:57–09:02:57 WIB: **96/0/0**,
+exit 0 — including the new `leaderboard/<offset>` route). The final HEAD
+re-verified the same way before the re-run: `fmt -diff` clean, `lint`
+clean, 99/99 PASS.
+
+**Task 2 — Frontend synchronization: DONE.** Guardian panel →
+`FightGuardian` + real guardian record; leaderboard → real paging
+via the new world Render route `leaderboard/<offset>` (minimal new
+realm code: `renderLeaderboardPage`, 4 new test assertions);
+Techniques panel → registry model; `parseTechniques` sect-bound
+regex bug fixed; `qrender` reads `ResponseBase.Data` (gnodev) as well
+as `Value` (Onyx). Verified live against the Phase-3 smoke chain +
+Node parser tests + `node --check`. NOT verified: no real browser;
+live multi-page paging needs 11+ characters (see § Frontend).
+
+**Coordinator catch — `--chain-id` / bare `--send` (real bug).**
+Every live `maketx call` command in the repo used `--chain-id`
+(proven nonexistent: `flag provided but not defined: -chain-id`) plus
+a bare `--send` (value-taking flag, would swallow the next token).
+42 occurrences fixed to `--chainid` with bare `--send` removed
+(frontend 15, DEMO.md 27); the fixed form matches the smoke script's
+proven call form and was parse-verified (`Key wanderer not found`,
+not a flag error). The frontend worker's "gnokey accepts both" claim
+was unverified and wrong — this is why the coordinator re-checks.
+
+**Task 3 — Documentation reconciliation: DONE.** Method: every `.gno`
+source read in full, import blocks dumped for the dependency graph,
+toolchain claims re-checked against `~/workspace/gno-src/` v1.8.0
+sources and `--help` output, networks re-crawled 30 Nov 08:52 UTC.
+CONTRACTS.md: 10 corrections (wrong `init(cur realm)` form, stale
+locations deliberation draft + wrong MinStages, missing helpers,
+`ListPlayers` ordering, `total` vs `totalPlayers`, players unknown-path
+text, `ConsumeMaterialFor` IsMaterial check, `GetSectReputation`
+panic, craft-history format, cultivation's players calls, four test
+addresses off by one zero). ARCHITECTURE.md: quests also reads learned
+techniques (`GuardianPower`); quests→techniques edge confirmed present.
+VERIFIED_APIS.md: everything re-verified, nothing dropped; banker traps
+added; `revive` noted test-only; `latest.testnets.gno.land` web host
+demoted to unverified; new §9 (`gnodev local` flags incl. required
+`-empty-blocks`) and §10 (`gnokey maketx`/`query` flags). DEMO.md:
+spirit values corrected (60/60 after breakthrough renewal, 50/60 on
+learn), quest count 3, new steps 8–11 (gear-up + power 126/36%,
+FightGuardian, registry flow, pagination). Full method + correction
+list was drafted in `docs/PHASE3_SECTION_DRAFT.md` and merged here;
+the draft file was deleted after merging.
+
+**Task 4 — Testnet deployment preparation: DONE as preparation;
+deployment itself still BLOCKED.** `docs/DEPLOYMENT_VPS_RUNBOOK.md`
+(preflight, tree copy excluding `.toolchain/`, Go 1.25.9 + gno v1.8.0
+build, user-only `gnokey add`, faucet, balance check, dry-run then
+real deploy, per-realm verification). Deploy args re-verified against
+v1.8.0 `--help` (`-chainid`, `-send` semantics, `-simulate`,
+`-max-deposit`, deploy order with zero topological violations;
+cultivation↔techniques cross-import exists only in `*_test.gno` files,
+which deployment skips). `DRY_RUN=1` re-run here: still refuses
+without KEY (exit 1); `deploy.sh` gained a gnokey-binary-exists check
+(verified live with a bogus path). **Blocker update:** VPS SSH auth
+fails from this VM (key not authorized) — the VPS half of the runbook
+is unverified. User steps still needed: (1) fix VPS access (authorize
+this VM's key — printed in the runbook — or run the steps directly),
+(2) VPS preflight, (3) copy tree + build toolchain, (4) `gnokey add`
+interactively (mnemonic offline, never in chat), (5) faucet, (6) say
+the word for the deploy. No key created, nothing broadcast, no
+faucet claims, no tx hashes invented.
+
+**Task 5 — Gameplay polish assessment: assessed, none shipped.**
+Release-1 recommendation: **ship none of the three.**
+- (a) **HP regeneration — DEFER, first release-2 candidate as "regen
+  on Cultivate".** HP is not the binding constraint (attempts are
+  gated by 30 spirit + 1 herb + 15-block cooldown), so regen cannot
+  trivialize the guardian — but it needs a trust-boundary decision on
+  `RestoreHP`'s quests-only allow-list, so it is not a
+  zero-architecture-change addition. Per-block regen has the worst
+  state-consistency cost; rest-at-location and healing consumable are
+  larger surfaces.
+- (b) **Technique-type combat power — DEFER.** No category field
+  exists on `types.Technique`; this needs a schema change plus
+  updates to the smoke-asserted 126/36% numbers, CONTRACTS and DEMO.
+  Flat `levels*10` is fine for release 1.
+- (c) **Minimal GNOT economy — DEFER, design only.** Sinks only:
+  CreateSect 100,000 ugnot, RegisterSectTechnique 50,000 ugnot; core
+  loop and guardian stay free. Holder: sects realm via
+  `BankerTypeRealmSend`; withdraw is the open decision (pure sink vs
+  deploy-time treasury address) — no fee may be charged before the
+  withdraw path exists. Anti-trap rules: no deposits/escrow/promised
+  returns, charge only after validation passes, amounts as `rules.gno`
+  constants, never `BankerTypeRealmIssue`, Onyx-first.
+
 ## Simulated (not real)
 
 - **Nothing in game logic is simulated.** The only simulations are inside
@@ -311,20 +486,27 @@ sanitizer 1, sect leadership/contribution/leave/paged 4).
 
 ## Recommended next steps
 
-1. Create + fund a gnokey key (user/parent action above) and run
-   `scripts/deploy.sh` **from a host with direct egress (e.g. the VPS)** —
-   `gnokey` cannot reach the Onyx RPC from this VM (proxy-ignoring RPC
-   client; see `docs/DEPLOYMENT_VERIFICATION.md`); verify each realm at
-   `https://latest.testnets.gno.land/r/realmcraft/world`. Use
-   `DRY_RUN=1` (`-simulate only`) first to measure real deposit/gas.
+1. Unblock deployment (user/parent action, in order): (a) fix VPS
+   access — add this VM's public key (in
+   `docs/DEPLOYMENT_VPS_RUNBOOK.md` §0) to
+   `root@43.156.211.27:~/.ssh/authorized_keys`, or run the runbook
+   directly on the VPS; (b) create + fund a gnokey key on the VPS
+   (`gnokey add realmcraft`, faucet at https://faucet.gno.land —
+   mnemonic stays offline, never in chat); (c) say the word for the
+   deploy: `DRY_RUN=1 KEY=realmcraft ./scripts/deploy.sh` from the VPS
+   to measure real deposit/gas, then the real deploy — `gnokey` cannot
+   reach the Onyx RPC from this VM (proxy-ignoring RPC client; see
+   `docs/DEPLOYMENT_VERIFICATION.md`). Verify each realm at the
+   web host once its URL is live-checked (currently unverified).
 2. Playtest the full demo on testnet with two real accounts (sect flow
    needs two players) and record gas/deposit figures in `docs/DEPLOYMENT.md`.
-3. Wire the frontend panels to the landed realm functions (Guardian →
-   `FightGuardian`, leaderboard → paged Render route, Techniques panel
-   text → registry model) and verify the page against the running gnodev
-   chain.
+3. Verify the frontend in a real browser against the testnet deployment
+   (and exercise live multi-page leaderboard paging with 11+ characters).
 4. Decide the open design questions above (paid lane, grant stage check,
-   HP regeneration) before growing the world.
+   HP regeneration) before growing the world. Release-2 order per
+   Phase 3: HP regen on Cultivate, then technique-type power with a
+   technique-content pass, then the GNOT economy only after the
+   treasury/withdraw decision.
 5. Consider a marketplace realm (buy/sell artifacts for GNOT via the
    verified banker API) as the next composability demo.
 
@@ -332,11 +514,14 @@ sanitizer 1, sect leadership/contribution/leave/paged 4).
 
 - Source: `p/game_types/`, `p/game_rules/`, `realms/r1-world/` … `realms/r8-quests/`
   (27 `.gno` files + 10 `_test.gno` files, 5,357 lines in Phase 1 + Phase-2 additions)
+- Git repo (initialized Phase 3): frozen HEAD `6ad363c`, Phase-3 code HEAD
+  `f8400bb`, docs HEAD recorded below (see `git log`)
 - `gnowork.toml`, `README.md`, `Makefile`, `TEST_LOG.md`, `FINAL_REPORT.md`
 - `docs/ARCHITECTURE.md`, `docs/CONTRACTS.md`, `docs/DEMO.md`,
   `docs/DEPLOYMENT.md`, `docs/DEPLOYMENT_VERIFICATION.md`,
+  `docs/DEPLOYMENT_VPS_RUNBOOK.md` (Phase 3),
   `docs/DEVELOPER_GUIDE.md`, `docs/VERIFIED_APIS.md`,
   `docs/AUDIT_PHASE2.md`, `docs/SMOKE_TEST.md`
 - `frontend/index.html`, `frontend/app.js`, `frontend/README.md`
 - `scripts/deploy.sh`, `scripts/smoke-gnodev.sh`, `scripts/smoke-driver/gnoq.py`,
-  `.toolchain/{gno,gnokey,gnodev}` (v1.8.0)
+  `.smoke-runs/` (runs 7, 8, 9 evidence), `.toolchain/{gno,gnokey,gnodev}` (v1.8.0)

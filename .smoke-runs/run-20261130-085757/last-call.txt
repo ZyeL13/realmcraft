@@ -1,0 +1,14 @@
+Enter password.
+("Quest complete: Sect Oath! Rewards: +80 XP, +10 spirit, +5 reputation." string)
+
+
+OK!
+GAS WANTED: 20000000
+GAS USED:   7715670
+HEIGHT:     364
+STORAGE DELTA:  492 bytes
+STORAGE FEE:    49200ugnot
+TOTAL TX COST:  149200ugnot
+EVENTS:     [{"bytes_delta":111,"fee_delta":{"denom":"ugnot","amount":11100},"pkg_path":"gno.land/r/realmcraft/quests"},{"bytes_delta":381,"fee_delta":{"denom":"ugnot","amount":38100},"pkg_path":"gno.land/r/realmcraft/sects"}]
+INFO:       
+TX HASH:    BoJdYZHf2AEoAwQk3wjAB15UxsPkOMCQHWx2qQC7TE4=

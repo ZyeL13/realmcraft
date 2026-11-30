@@ -401,3 +401,153 @@ coverage. Console + run dir persisted under
 Docs updated: `docs/SMOKE_TEST.md` (§5 slip note + adaptive-demo note,
 §6b run-7 results, §7 run history, §9 wall time ~18 min on the adaptive
 path) and `FINAL_REPORT.md` (smoke bullet + header now cite run 7).
+
+---
+
+## Phase 3 (30 Nov 2026) — frozen verification, frontend sync, docs, deploy prep
+
+### Task 1 — git freeze + `gno fmt -diff` gate (coordinator, 30 Nov 2026)
+
+No git repo existed. Initialized one (`git init`, local identity
+`realmcraft <realmcraft@local>`), `.gitignore` excludes only
+`.toolchain/` (142 MB rebuildable binaries); `.smoke-runs/` evidence
+is tracked. Frozen commit:
+
+```
+2307e28f9ebf8d4aa06d1fc26e13bee396700aed  Phase 2 final: 99/99 tests, gnodev smoke run 7 green (96/0/0)
+```
+
+Verification on that exact commit (`git status --porcelain` clean
+before running):
+
+```
+$ gno fmt -diff ./...   # FAILED, exit 1
+```
+
+Root cause (real finding, not a code bug): plain `gno fmt` prints the
+formatted source to stdout and does NOT rewrite files, so Phase 2's
+`gno fmt ./... # clean` check never applied the alignment. `gno fmt
+-diff` reported alignment diffs in 3 files (`p/game_rules/rules.gno`,
+`p/game_types/types.gno`, `realms/r4-artifacts/render.gno` — const/struct
+field alignment + one trailing blank line). Fix: `gno fmt -w ./...`
+(whitespace only, 33 insertions / 34 deletions). Committed as a second
+commit, and the FULL gate re-run on the new HEAD:
+
+```
+6ad363ce0599d73e7fc5c38baf67ab7201ac84ce  Fix gno fmt -diff: alignment whitespace ...
+
+$ gno fmt -diff ./...   # clean, exit 0 (empty output)
+$ gno lint ./...        # clean, exit 0
+$ gno test ./...
+?       ./p/game_types     [no test files]
+ok      ./p/game_rules     10.67s
+ok      ./realms/r2-players   10.69s
+ok      ./realms/r4-artifacts  1.63s
+ok      ./realms/r3-cultivation 12.56s
+ok      ./realms/r5-techniques  1.89s
+ok      ./realms/r7-crafting    0.32s
+ok      ./realms/r1-world      13.07s
+ok      ./realms/r8-quests      0.71s
+ok      ./realms/r6-sects       1.43s
+```
+
+Verbose count on that HEAD: **99 test functions, 99 PASS, 0 FAIL**.
+
+### Smoke re-run on frozen HEAD 6ad363c (run 8, 30 Nov 2026)
+
+```
+$ ./scripts/smoke-gnodev.sh   (08:50:35–08:55:22 WIB, ~5 min)
+SMOKE SUMMARY: 96 passed, 0 failed, 0 skipped — exit 0
+```
+
+Full journey live on the local chain (Wren: Qi Gathering → Foundation
+Establishment; guardian defeat then victory; sect grant; pagination;
+leaderboard/Render). Evidence: `.smoke-runs/run-phase3.log` (console)
++ `.smoke-runs/run-20261130-085035/` (transcript + gnodev.log, copied
+from /tmp so a restart cannot wipe it). Note: this run deployed the
+frozen-HEAD code — the `leaderboard/<offset>` Render route landed
+after it, so the route itself is covered by unit tests only in this
+run (see the re-run below on the final HEAD).
+
+### Coordinator fix — `--chain-id` / bare `--send` in every live command
+
+While integrating the frontend work, the coordinator re-checked the
+`maketx call` templates against the real binary:
+
+```
+$ gnokey maketx call --help
+  -chainid dev   chainid to sign for (only useful with --broadcast)
+$ gnokey maketx call --chain-id dev --help
+flag provided but not defined: -chain-id
+```
+
+Every live `maketx call` command in the repo used `--chain-id`
+(a flag that does not exist) plus a bare `--send` (a value-taking
+flag with no value — it would swallow the next token). The
+frontend worker's claim that "gnokey accepts both" was unverified
+and is WRONG. Fixed 42 occurrences (`--chain-id` → `--chainid`,
+bare `--send` removed) in `frontend/app.js` (8), `frontend/index.html`
+(7), `docs/DEMO.md` (27). The fixed form matches the smoke script's
+proven call form (`--pkgpath/--func/--gas-fee/--gas-wanted/--chainid`,
+no `--send`) and was parse-verified:
+
+```
+$ gnokey maketx call --pkgpath gno.land/r/realmcraft/quests --func FightGuardian \
+    --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev \
+    --remote http://127.0.0.1:26657 wanderer
+Key wanderer not found
+```
+
+("Key not found" = flags parsed fine; no key exists on this VM.
+Historical mentions of `--chain-id` as the documented trap remain in
+`docs/DEPLOYMENT.md`, `docs/DEPLOYMENT_VERIFICATION.md`,
+`scripts/deploy.sh` (comment) and `FINAL_REPORT.md` — those are
+correct as history.)
+
+### Final-tree verification (HEAD f8400bb, before the smoke re-run)
+
+```
+f8400bb82da80f6005958fb04f97fbb861b1ef7f  Phase 3: frontend sync, docs reconciliation, VPS deploy runbook, leaderboard route
+
+$ gno fmt -diff ./...   # clean, exit 0
+$ gno lint ./...        # clean, exit 0
+$ gno test -v ./...
+?       ./p/game_types     [no test files]
+ok      ./p/game_rules     13.22s
+ok      ./realms/r2-players   13.44s
+ok      ./realms/r4-artifacts  2.11s
+ok      ./realms/r3-cultivation 15.65s
+ok      ./realms/r1-world      16.41s
+ok      ./realms/r5-techniques  3.04s
+ok      ./realms/r7-crafting    1.13s
+ok      ./realms/r8-quests      0.85s
+ok      ./realms/r6-sects       2.42s
+```
+
+Verbose count: **99 PASS, 0 FAIL** (same 99 functions — the 4 new
+world-test entries are assertions inside existing test functions,
+not new functions). `node --check frontend/app.js` OK.
+`./scripts/deploy.sh` (no KEY) → `BLOCKED: set KEY=...`, exit 1;
+`DRY_RUN=1 ./scripts/deploy.sh` (no KEY) → same, exit 1;
+`GNOKEY=/nonexistent/gnokey ./scripts/deploy.sh` → new message
+`BLOCKED: gnokey not found at /nonexistent/gnokey ...`, exit 1
+(the deploy.sh gnokey-binary check works).
+
+### Smoke re-run on final HEAD f8400bb (run 9)
+
+```
+$ ./scripts/smoke-gnodev.sh   (08:57:57–09:02:57 WIB, ~5 min)
+SMOKE SUMMARY: 96 passed, 0 failed, 0 skipped — exit 0
+```
+
+Same 16-step journey on the final tree, including the new
+`leaderboard/<offset>` Render route (step 16 renders the leaderboard
+via the paged route). Failure demo landed cleanly at round 1 this
+time (height 243, roll >= 90; spirit 80 -> 0, +5 XP insight, material
+kept); success demo advanced Wren to Foundation Establishment
+(XP 541 -> 141, Spirit renewed). Final Wren: Foundation Establishment,
+XP 121, Reputation 32. Evidence: `.smoke-runs/run-phase3-final.log`
+(console) + `.smoke-runs/run-20261130-085757/` (transcript +
+gnodev.log, copied from /tmp). This run deployed the final HEAD
+f8400bb, so it covers the leaderboard route — unlike run 8, which
+deployed the frozen HEAD before the route existed.

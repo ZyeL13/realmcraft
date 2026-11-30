@@ -289,6 +289,19 @@ azure-dragon L1. Last tx height observed: 1235.
   `~/workspace/realmcraft/.smoke-runs/` (run dir
   `run-20261130-0745`, console `rerun-20261130-0745.log`) so a restart
   cannot wipe the evidence again.
+- **Run 8** (Phase 3, 30 Nov 2026 08:50:35–08:55:22 WIB): **96 passed / 0
+  failed / 0 skipped, exit 0.** Re-run on the frozen verified HEAD
+  `6ad363c`. Failure demo landed at round 1 (Qi Gathering, target
+  height 254, roll >= 90). Evidence: `.smoke-runs/run-phase3.log` +
+  `run-20261130-085035/`.
+- **Run 9** (Phase 3, 30 Nov 2026 08:57:57–09:02:57 WIB): **96 passed / 0
+  failed / 0 skipped, exit 0.** Re-run on the final Phase-3 HEAD
+  `f8400bb`, covering the new `leaderboard/<offset>` Render route
+  (step 16). Failure demo landed at round 1 (target height 243, roll
+  >= 90; spirit 80 -> 0, +5 XP insight, material kept); success demo
+  advanced Wren to Foundation Establishment (XP 541 -> 141). Final
+  Wren: Foundation Establishment, XP 121, Reputation 32. Evidence:
+  `.smoke-runs/run-phase3-final.log` + `run-20261130-085757/`.
 
 ## 8. Notes for the coordinator (no blockers)
 
