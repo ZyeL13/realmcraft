@@ -110,7 +110,7 @@ func renderHome() string {
 func renderDashboard(addr address) string {
 	p := players.GetPlayer(addr)
 	var b strings.Builder
-	b.WriteString("# " + p.Name + "\n\n")
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + "\n\n")
 	b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
 	b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
 	b.WriteString("- HP: " + strconv.FormatInt(p.HP, 10) + "/" + strconv.FormatInt(p.MaxHP, 10) + "\n")
@@ -118,7 +118,7 @@ func renderDashboard(addr address) string {
 	b.WriteString("- Reputation: " + strconv.FormatInt(p.Reputation, 10) + "\n")
 	if p.SectID != 0 {
 		if s, ok := sects.GetSect(p.SectID); ok {
-			b.WriteString("- Sect: **" + s.Name + "** (#" + strconv.FormatInt(p.SectID, 10) + ")\n")
+			b.WriteString("- Sect: **" + rules.SanitizeRender(s.Name) + "** (#" + strconv.FormatInt(p.SectID, 10) + ")\n")
 		} else {
 			b.WriteString("- Sect: #" + strconv.FormatInt(p.SectID, 10) + "\n")
 		}
@@ -166,7 +166,7 @@ func renderDashboard(addr address) string {
 func renderInventory(addr address) string {
 	p := players.GetPlayer(addr)
 	var b strings.Builder
-	b.WriteString("# " + p.Name + " — Inventory\n\n")
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Inventory\n\n")
 	b.WriteString("## Materials\n\n")
 	hasAny := false
 	for _, id := range materialIDs {
@@ -203,7 +203,7 @@ func renderTechniques(addr address) string {
 	p := players.GetPlayer(addr)
 	learned := techniques.LearnedList(addr)
 	var b strings.Builder
-	b.WriteString("# " + p.Name + " — Techniques\n\n")
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Techniques\n\n")
 	b.WriteString("## Learned\n\n")
 	hasAny := false
 	for _, t := range techniques.ListTechniques() {
@@ -234,7 +234,7 @@ func renderTechniques(addr address) string {
 func renderCultivation(addr address) string {
 	p := players.GetPlayer(addr)
 	var b strings.Builder
-	b.WriteString("# " + p.Name + " — Cultivation\n\n")
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Cultivation\n\n")
 	b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
 	b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
 	b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
@@ -327,8 +327,8 @@ func renderSects() string {
 		return b.String()
 	}
 	for _, s := range list {
-		b.WriteString("## " + s.Name + " (#" + strconv.FormatInt(s.ID, 10) + ")\n\n")
-		b.WriteString("\"" + s.Motto + "\"\n\n")
+		b.WriteString("## " + rules.SanitizeRender(s.Name) + " (#" + strconv.FormatInt(s.ID, 10) + ")\n\n")
+		b.WriteString("\"" + rules.SanitizeRender(s.Motto) + "\"\n\n")
 		b.WriteString("- Members: " + strconv.FormatInt(s.MemberCount, 10) +
 			" — Reputation: " + strconv.FormatInt(s.Reputation, 10) +
 			" — Achievements: " + strconv.FormatInt(s.AchievementCount, 10) + "\n")
@@ -360,7 +360,7 @@ func renderLeaderboardPage(offset int64) string {
 		return b.String()
 	}
 	for i, p := range top {
-		b.WriteString(strconv.Itoa(int(offset)+i+1) + ". **" + p.Name + "** — " +
+		b.WriteString(strconv.Itoa(int(offset)+i+1) + ". **" + rules.SanitizeRender(p.Name) + "** — " +
 			p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
 	}
 	if offset > 0 {

@@ -360,3 +360,129 @@ func TestTopPlayersPagination(cur realm, t *testing.T) {
 		}
 	}
 }
+
+// rankBefore mirrors the leaderboard order (XP desc, CreatedHeight asc,
+// address asc) for the differential check below; it is test-only code.
+func rankBefore(a, b types.Player) bool {
+	if a.XP != b.XP {
+		return a.XP > b.XP
+	}
+	if a.CreatedHeight != b.CreatedHeight {
+		return a.CreatedHeight < b.CreatedHeight
+	}
+	return a.Addr.String() < b.Addr.String()
+}
+
+// TestTopPlayersPartialSelection (SOL-01): the partial selection sort
+// must return exactly the pages a full sort would — including ties
+// straddling a page boundary. The expected order is computed in-test
+// by sorting every player (insertion sort on the same rank rule).
+func TestTopPlayersPartialSelection(cur realm, t *testing.T) {
+	addrs := []address{
+		address("g1sptiea0000000000000000000000000000000000"),
+		address("g1sptieb0000000000000000000000000000000000"),
+		address("g1sptiec0000000000000000000000000000000000"),
+		address("g1sptied0000000000000000000000000000000000"),
+		address("g1sptiee0000000000000000000000000000000000"),
+		address("g1sptief0000000000000000000000000000000000"),
+	}
+	names := []string{"SpTieA", "SpTieB", "SpTieC", "SpTieD", "SpTieE", "SpTieF"}
+	// A, B, C tie at 50 XP (CreatedHeight asc breaks the tie); D, E tie
+	// at 30 XP; F has 10 XP. The A/B/C tie straddles the (0,2) boundary.
+	xps := []int64{50, 50, 50, 30, 30, 10}
+	for i, addr := range addrs {
+		testing.SetOriginCaller(addr)
+		testing.SetHeight(5000 + int64(i))
+		CreateCharacter(cross(cur), names[i])
+	}
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCultivation))
+	for i, addr := range addrs {
+		grantXPAsCultivation(cur, addr, xps[i])
+	}
+	// Expected full order, sorted in-test. Collect every player first
+	// (the package state holds players from earlier tests too, and
+	// ListPlayers caps a page at 50).
+	var all []types.Player
+	var total int64
+	for off := int64(0); ; off += 50 {
+		page, tot := ListPlayers(off, 50)
+		total = tot
+		all = append(all, page...)
+		if int64(len(all)) >= tot {
+			break
+		}
+	}
+	if int64(len(all)) != total {
+		t.Fatalf("setup: expected %d players, collected %d", total, len(all))
+	}
+	for i := 1; i < len(all); i++ {
+		for j := i; j > 0 && rankBefore(all[j], all[j-1]); j-- {
+			all[j], all[j-1] = all[j-1], all[j]
+		}
+	}
+	// Pin the exact interleaving with the earlier tests' XP holders:
+	// PgHenry (50 XP, height 4002) first, then the A/B/C tie (50 XP,
+	// heights 5000-5002), PgJudy (40), PgFrank (30, height 4000),
+	// then the D/E tie (30, heights 5003-5004), PgIvan (20), PgGrace
+	// (10, height 4001), SpTieF (10). The A/B/C tie straddles the
+	// (0,2)/(1,2) page boundary.
+	pgHenry := address("g1pghenry000000000000000000000000000000000")
+	pgJudy := address("g1pgjudy0000000000000000000000000000000000")
+	pgFrank := address("g1pgfrank000000000000000000000000000000000")
+	pgIvan := address("g1pgivan0000000000000000000000000000000000")
+	pgGrace := address("g1pggrace000000000000000000000000000000000")
+	wantTop := []address{pgHenry, addrs[0], addrs[1], addrs[2], pgJudy, pgFrank, addrs[3], addrs[4], pgIvan, pgGrace, addrs[5]}
+	for i, w := range wantTop {
+		if all[i].Addr != w {
+			t.Fatalf("setup: expected rank %d to be %q, got %q (full order %+v)", i+1, w.String(), all[i].Addr.String(), all)
+		}
+	}
+	// Every page must match the corresponding window of the full order.
+	for _, tc := range [][2]int64{{0, 1}, {0, 2}, {1, 2}, {2, 2}, {3, 3}, {0, 5}, {0, 50}, {5, 50}} {
+		page, tot := TopPlayers(tc[0], tc[1])
+		if tot != int64(len(all)) {
+			t.Errorf("TopPlayers(%d,%d): expected total %d, got %d", tc[0], tc[1], len(all), tot)
+		}
+		end := tc[0] + tc[1]
+		if end > int64(len(all)) {
+			end = int64(len(all))
+		}
+		wantPage := all[tc[0]:end]
+		if len(page) != len(wantPage) {
+			t.Errorf("TopPlayers(%d,%d): expected %d entries, got %d", tc[0], tc[1], len(wantPage), len(page))
+			continue
+		}
+		for i := range wantPage {
+			if page[i].Addr != wantPage[i].Addr {
+				t.Errorf("TopPlayers(%d,%d): entry %d expected %q, got %q", tc[0], tc[1], i, wantPage[i].Addr.String(), page[i].Addr.String())
+			}
+		}
+	}
+}
+
+// TestRenderSanitizesUserNames (SOL-04): a display name `__Alice__`
+// must render literally in the profile heading and the leaderboard,
+// not as bold "Alice". The character is granted XP so it lands on the
+// leaderboard's first page.
+func TestRenderSanitizesUserNames(cur realm, t *testing.T) {
+	uscore := address("g1usuname000000000000000000000000000000000")
+	testing.SetOriginCaller(uscore)
+	testing.SetHeight(6000)
+	CreateCharacter(cross(cur), "__Alice__")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCultivation))
+	grantXPAsCultivation(cur, uscore, 1000)
+	prof := Render("player/" + uscore.String())
+	if strings.Contains(prof, "__Alice__") {
+		t.Errorf("profile heading left the raw name in place: %q", prof)
+	}
+	if !strings.Contains(prof, "''Alice''") {
+		t.Errorf("profile heading missing sanitized name: %q", prof)
+	}
+	lb := Render("leaderboard")
+	if strings.Contains(lb, "__Alice__") {
+		t.Errorf("leaderboard left the raw name in place: %q", lb)
+	}
+	if !strings.Contains(lb, "''Alice''") {
+		t.Errorf("leaderboard missing sanitized name: %q", lb)
+	}
+}

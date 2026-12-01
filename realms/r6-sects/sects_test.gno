@@ -1,6 +1,7 @@
 package sects
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -741,5 +742,86 @@ func TestListSectsPaged(cur realm, t *testing.T) {
 	all, _ := ListSectsPaged(0, 100)
 	if len(all) != int(total) {
 		t.Errorf("expected limit 100 to return all %d sects, got %d", total, len(all))
+	}
+}
+
+// TestListSectsSkipsDeletedIDs (SOL-02): deleting a sect must remove
+// it from the directory without leaving a hole that ListSects keeps
+// scanning — the live list holds only live sects, in ID order, and a
+// later sect still gets a fresh ID.
+func TestListSectsSkipsDeletedIDs(cur realm, t *testing.T) {
+	_, totalBefore := ListSectsPaged(0, 50)
+	leadA := address("g1s2sa000000000000000000000000000000000000")
+	leadB := address("g1s2sb000000000000000000000000000000000000")
+	leadC := address("g1s2sc000000000000000000000000000000000000")
+	sectA := secFounder(cur, leadA, "S2sa", "Alpha Sect", 910000)
+	sectB := secFounder(cur, leadB, "S2sb", "Beta Sect", 910100)
+	sectC := secFounder(cur, leadC, "S2sc", "Gamma Sect", 910200)
+	// The middle founder leaves as sole member: sect B is deleted.
+	testing.SetOriginCaller(leadB)
+	LeaveSect(cross(cur))
+	if _, found := GetSect(sectB); found {
+		t.Fatalf("setup: expected sect %d deleted after last member left", sectB)
+	}
+	// Live list: A and C only, in ID order; total drops by one.
+	live := ListSects()
+	var ids []int64
+	for _, s := range live {
+		ids = append(ids, s.ID)
+	}
+	foundA, foundC, foundB := false, false, false
+	for _, id := range ids {
+		if id == sectA {
+			foundA = true
+		}
+		if id == sectB {
+			foundB = true
+		}
+		if id == sectC {
+			foundC = true
+		}
+	}
+	if !foundA || !foundC || foundB {
+		t.Errorf("expected live sects to be A=%d and C=%d (no B=%d), got IDs %v", sectA, sectC, sectB, ids)
+	}
+	for i := 1; i < len(ids); i++ {
+		if ids[i] < ids[i-1] {
+			t.Errorf("expected live sect IDs in ascending order, got %v", ids)
+			break
+		}
+	}
+	page, total := ListSectsPaged(0, 50)
+	if total != totalBefore+2 || len(page) != int(total) {
+		t.Errorf("expected total %d with a full first page, got total %d page %d", totalBefore+2, total, len(page))
+	}
+	// A new sect after the deletion gets a fresh ID, never B's.
+	secCultN(cur, leadB, 13, 910300)
+	testing.SetOriginCaller(leadB)
+	sectD := CreateSect(cross(cur), "Delta Sect", "Rise again")
+	if sectD == sectB {
+		t.Errorf("expected a fresh sect ID, got reused %d", sectB)
+	}
+	if _, found := GetSect(sectD); !found {
+		t.Errorf("expected new sect %d to exist", sectD)
+	}
+}
+
+// TestRenderSanitizesSectNameAndMotto (SOL-04 sibling): a sect name
+// or motto with markdown emphasis must render literally in the sect
+// list and detail pages, not as bold/italic.
+func TestRenderSanitizesSectNameAndMotto(cur realm, t *testing.T) {
+	lead := address("g1s2sm000000000000000000000000000000000000")
+	testing.SetOriginCaller(lead)
+	players.CreateCharacter(cross(cur), "S2sm")
+	secCultN(cur, lead, 13, 920000)
+	testing.SetOriginCaller(lead)
+	id := CreateSect(cross(cur), "__Banner__", "Rise__together")
+	for _, page := range []string{Render(""), Render("sects/" + strconv.FormatInt(id, 10))} {
+		if strings.Contains(page, "__Banner__") || strings.Contains(page, "Rise__together") {
+			t.Errorf("sect render left raw emphasis in place: %q", page)
+		}
+		if !strings.Contains(page, "''Banner''") || !strings.Contains(page, "Rise''together") {
+			t.Errorf("sect render missing sanitized name/motto: %q", page)
+		}
 	}
 }

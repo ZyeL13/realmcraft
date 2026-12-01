@@ -32,7 +32,7 @@ func Render(path string) string {
 		for _, a := range page {
 			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
 				types.RarityName(a.Rarity) + " " + a.Category +
-				" — owner `" + a.Owner.String() + "`")
+				" — owner `" + rules.SanitizeRender(a.Owner.String()) + "`")
 			if a.Equipped {
 				b.WriteString(" (equipped)")
 			}
@@ -58,7 +58,7 @@ func Render(path string) string {
 		b.WriteString("- Power: " + strconv.FormatInt(a.Power, 10) + "\n")
 		b.WriteString("- Defense: " + strconv.FormatInt(a.Defense, 10) + "\n")
 		b.WriteString("- Spirit Bonus: " + strconv.FormatInt(a.SpiritBonus, 10) + "\n")
-		b.WriteString("- Owner: `" + a.Owner.String() + "`\n")
+		b.WriteString("- Owner: `" + rules.SanitizeRender(a.Owner.String()) + "`\n")
 		if a.Equipped {
 			b.WriteString("- Status: **equipped**\n")
 		} else {
@@ -67,7 +67,7 @@ func Render(path string) string {
 		b.WriteString("- Forged at height: " + strconv.FormatInt(a.CreatedHeight, 10) + "\n")
 		b.WriteString("\n## Provenance\n\n")
 		b.WriteString("- Origin realm: `" + a.OriginRealm + "`\n")
-		b.WriteString("- Crafted by: `" + a.CraftedBy.String() + "`\n")
+		b.WriteString("- Crafted by: `" + rules.SanitizeRender(a.CraftedBy.String()) + "`\n")
 		b.WriteString("- Material origin: " + a.MaterialOrigin + "\n")
 		b.WriteString("- Craft history: " + a.CraftHistory + "\n")
 		return b.String()

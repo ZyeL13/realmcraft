@@ -46,6 +46,12 @@ func requireUser(cur realm) address {
 // joined with " + ", and <origin> is the recipe's MaterialOrigin.
 // Pure function (no state, no caller checks) so the format is directly
 // unit-testable.
+//
+// The player name is sanitized BEFORE it is embedded (SOL-04): the
+// history is echoed verbatim into Render, and sanitizing the whole
+// stored string at render time would mangle the legitimate material
+// IDs it contains (e.g. iron_ore). Sanitizing only the user-controlled
+// part at build time keeps both safe.
 func BuildCraftHistory(playerName string, r types.Recipe) string {
 	mats := ""
 	for _, m := range r.Mats {
@@ -57,7 +63,7 @@ func BuildCraftHistory(playerName string, r types.Recipe) string {
 		}
 		mats += strconv.FormatInt(m.Amt, 10) + "x " + m.ID
 	}
-	return "Forged by " + playerName + " from " + mats + " at " + r.MaterialOrigin
+	return "Forged by " + rules.SanitizeRender(playerName) + " from " + mats + " at " + r.MaterialOrigin
 }
 
 // Craft forges the artifact of the given recipe for the caller. User

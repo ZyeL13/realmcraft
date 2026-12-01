@@ -459,16 +459,30 @@ func higherRank(a, b types.Player) bool {
 // TopPlayers returns the top players by XP, descending (value copies),
 // paginated, plus the total number of registered characters. The
 // leaderboard order is XP desc, then CreatedHeight asc, then address asc.
+//
+// Only the first offset+limit positions are ordered (partial selection
+// sort): paging can never return entries past that window, so sorting
+// the whole list per page would be O(N^2) work for every read —
+// ~100 Sybil characters pushed a full sort past an 80M-gas budget
+// (SOL-01). An offset past the end returns an empty page early, so a
+// huge offset (e.g. MaxInt64) never reaches the offset+limit sum.
 func TopPlayers(offset, limit int64) ([]types.Player, int64) {
 	limit = validatePage(offset, limit)
+	total := int64(len(players))
+	if offset >= total {
+		return []types.Player{}, total
+	}
 	all := make([]types.Player, 0, len(players))
 	for _, p := range players {
 		all = append(all, p)
 	}
-	// Simple selection sort (player counts are small).
-	for i := 0; i < len(all); i++ {
+	need := offset + limit
+	if need > total {
+		need = total
+	}
+	for i := int64(0); i < need; i++ {
 		best := i
-		for j := i + 1; j < len(all); j++ {
+		for j := i + 1; j < int64(len(all)); j++ {
 			if higherRank(all[j], all[best]) {
 				best = j
 			}

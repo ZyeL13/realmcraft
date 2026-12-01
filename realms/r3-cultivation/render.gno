@@ -47,7 +47,7 @@ func Render(path string) string {
 		}
 		p := players.GetPlayer(addr)
 		var b strings.Builder
-		b.WriteString("# " + p.Name + " — Cultivation\n\n")
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Cultivation\n\n")
 		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
 		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
 		b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")

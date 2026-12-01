@@ -537,3 +537,31 @@ func TestRender(cur realm, t *testing.T) {
 		t.Errorf("expected empty player page, got %q", emptyPlayer)
 	}
 }
+
+// TestRenderSanitizesOwnerAddress (SOL-03): transferring an artifact
+// to a backtick-payload address must NOT inject an active markdown
+// link into Render — the owner is echoed sanitized, so the payload
+// renders as literal text.
+func TestRenderSanitizesOwnerAddress(cur realm, t *testing.T) {
+	owner := address("g1s3owner000000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	id := mintAsCrafting(cur, owner, "Ember Blade", 1, "Weapon", 25, 0, 0, owner, "Forged by Owner from 3x iron_ore at Ashen Ruins", "Ashen Ruins")
+	payload := address("x` [Claim reward](https://attacker.example/claim) `x")
+	testing.SetOriginCaller(owner)
+	Transfer(cross(cur), id, payload)
+	a, _ := GetArtifact(id)
+	if a.Owner != payload {
+		t.Fatalf("setup: expected owner to be the payload address, got %q", a.Owner.String())
+	}
+	for _, page := range []string{Render(""), Render("artifacts/" + strconv.FormatInt(id, 10))} {
+		if strings.Contains(page, "[Claim reward](https://attacker.example/claim)") {
+			t.Errorf("render left an active link in place: %q", page)
+		}
+		if strings.Contains(page, "`x` [Claim reward]") {
+			t.Errorf("render left the raw payload in place: %q", page)
+		}
+		if !strings.Contains(page, "'Claim reward'(https://attacker.example/claim)") {
+			t.Errorf("render missing sanitized owner payload: %q", page)
+		}
+	}
+}

@@ -309,3 +309,22 @@ func TestCraftReadsAndRender(cur realm, t *testing.T) {
 		t.Errorf("expected empty player page to show 0 crafts, got %q", emptyPlayer)
 	}
 }
+
+// TestBuildCraftHistorySanitizesPlayerName (SOL-04): a display name
+// with markdown emphasis must be sanitized where it enters the stored
+// history — while the recipe's material IDs (iron_ore) stay intact,
+// because the whole stored string is echoed verbatim into Render.
+func TestBuildCraftHistorySanitizesPlayerName(cur realm, t *testing.T) {
+	ember, ok := GetRecipe("ember-blade")
+	if !ok {
+		t.Fatalf("expected ember-blade recipe to exist")
+	}
+	got := BuildCraftHistory("__Alice__", ember)
+	want := "Forged by ''Alice'' from 3x iron_ore at Ashen Ruins"
+	if got != want {
+		t.Errorf("expected history %q, got %q", want, got)
+	}
+	if strings.Contains(got, "__Alice__") {
+		t.Errorf("history left the raw player name in place: %q", got)
+	}
+}

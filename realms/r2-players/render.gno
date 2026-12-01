@@ -27,7 +27,7 @@ func Render(path string) string {
 			return b.String()
 		}
 		for i, p := range top {
-			b.WriteString(strconv.Itoa(i+1) + ". **" + p.Name + "** — " +
+			b.WriteString(strconv.Itoa(i+1) + ". **" + rules.SanitizeRender(p.Name) + "** — " +
 				p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
 		}
 		if total > 10 {
@@ -43,7 +43,7 @@ func Render(path string) string {
 		}
 		p := GetPlayer(addr)
 		var b strings.Builder
-		b.WriteString("# " + p.Name + "\n\n")
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + "\n\n")
 		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
 		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
 		b.WriteString("- HP: " + strconv.FormatInt(p.HP, 10) + "/" + strconv.FormatInt(p.MaxHP, 10) + "\n")

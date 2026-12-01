@@ -47,7 +47,7 @@ func Render(path string) string {
 		}
 		p := players.GetPlayer(addr)
 		var b strings.Builder
-		b.WriteString("# " + p.Name + " — Techniques\n\n")
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Techniques\n\n")
 		mine := LearnedList(addr)
 		if len(mine) == 0 {
 			b.WriteString("No techniques learned yet. The library waits.\n")

@@ -22,9 +22,9 @@ func Render(path string) string {
 			return b.String()
 		}
 		for _, s := range list {
-			b.WriteString("- **#" + strconv.FormatInt(s.ID, 10) + " " + s.Name + "**")
+			b.WriteString("- **#" + strconv.FormatInt(s.ID, 10) + " " + rules.SanitizeRender(s.Name) + "**")
 			if s.Motto != "" {
-				b.WriteString(" — *" + s.Motto + "*")
+				b.WriteString(" — *" + rules.SanitizeRender(s.Motto) + "*")
 			}
 			b.WriteString(" — " + strconv.FormatInt(s.MemberCount, 10) + " members, " +
 				strconv.FormatInt(s.Reputation, 10) + " reputation\n")
@@ -42,12 +42,12 @@ func Render(path string) string {
 			return "# Unknown sect\n\nNo sect exists with ID " + strconv.FormatInt(id, 10) + ".\n"
 		}
 		var b strings.Builder
-		b.WriteString("# " + s.Name + "\n\n")
+		b.WriteString("# " + rules.SanitizeRender(s.Name) + "\n\n")
 		if s.Motto != "" {
-			b.WriteString("*" + s.Motto + "*\n\n")
+			b.WriteString("*" + rules.SanitizeRender(s.Motto) + "*\n\n")
 		}
-		b.WriteString("- Leader: `" + s.Leader.String() + "`\n")
-		b.WriteString("- Founder: `" + s.Founder.String() + "`\n")
+		b.WriteString("- Leader: `" + rules.SanitizeRender(s.Leader.String()) + "`\n")
+		b.WriteString("- Founder: `" + rules.SanitizeRender(s.Founder.String()) + "`\n")
 		b.WriteString("- Members: " + strconv.FormatInt(s.MemberCount, 10) + "\n")
 		b.WriteString("- Reputation: " + strconv.FormatInt(s.Reputation, 10) + "\n")
 		b.WriteString("- Achievements: " + strconv.FormatInt(s.AchievementCount, 10) + "\n")
@@ -56,7 +56,7 @@ func Render(path string) string {
 		if mm, ok := members[s.ID]; ok {
 			for _, m := range mm {
 				hasMembers = true
-				b.WriteString("- `" + m.Addr.String() + "` — " + RankName(m.Rank) +
+				b.WriteString("- `" + rules.SanitizeRender(m.Addr.String()) + "` — " + RankName(m.Rank) +
 					" — contributed " + strconv.FormatInt(m.Contribution, 10) + " XP\n")
 			}
 		}

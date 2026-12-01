@@ -49,11 +49,17 @@ func ValidateName(name string) bool {
 
 // SanitizeRender strips markdown-breaking characters from a string
 // before it is interpolated into Render output: backticks (which would
-// break out of a `code span`), newlines and carriage returns (which
-// would break out of a line), and truncates to 80 runes. Render echoes
-// caller-controlled path segments (unknown paths, addresses, IDs);
-// without this, a crafted path could inject markdown (bold, links,
-// headings) into a gnoweb page. (Audit F-09, Phase 2.)
+// break out of a `code span`), emphasis markers `*` and `_` (which
+// would render bold/italic when the string is echoed outside a code
+// span, e.g. in a heading — a display name `__Alice__` must render
+// literally, not as bold "Alice"), link brackets `[` and `]` (which
+// would let a crafted string form `[text](url)` outside a code span),
+// and newlines and carriage returns (which would break out of a line).
+// It truncates to 80 runes. Render echoes caller-controlled path
+// segments (unknown paths, addresses, IDs) and user-controlled names,
+// mottos, and addresses; without this, a crafted value could inject
+// markdown (bold, links, headings) into a gnoweb page.
+// (Audit F-09, Phase 2; SOL-03/SOL-04.)
 func SanitizeRender(s string) string {
 	var b strings.Builder
 	n := 0
@@ -62,7 +68,7 @@ func SanitizeRender(s string) string {
 			break
 		}
 		switch r {
-		case '`':
+		case '`', '*', '_', '[', ']':
 			b.WriteRune('\'')
 		case '\n', '\r':
 			b.WriteRune(' ')

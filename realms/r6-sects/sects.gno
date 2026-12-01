@@ -31,12 +31,18 @@ var (
 	sects      map[int64]types.Sect
 	members    map[int64]map[address]types.Member
 	nextSectID int64
+	// liveIDs lists live sect IDs in ascending order. ListSects pages
+	// this index instead of scanning 1..nextSectID: deleted IDs are
+	// never reused, so a bare range scan made every directory page pay
+	// for every sect ever deleted (SOL-02).
+	liveIDs []int64
 )
 
 func init() {
 	sects = make(map[int64]types.Sect)
 	members = make(map[int64]map[address]types.Member)
 	nextSectID = 1
+	liveIDs = make([]int64, 0)
 }
 
 // requireUser returns the calling user address, panicking unless this is a
@@ -112,6 +118,7 @@ func CreateSect(cur realm, name string, motto string) int64 {
 		CreatedHeight: runtime.ChainHeight(),
 		MemberCount:   1,
 	}
+	liveIDs = append(liveIDs, id)
 	members[id] = map[address]types.Member{
 		me: {
 			SectID:       id,
@@ -167,6 +174,14 @@ func LeaveSect(cur realm) {
 	if s.MemberCount <= 0 {
 		delete(sects, s.ID)
 		delete(members, s.ID)
+		// Remove the ID from the live index (ordered removal;
+		// deletions are rare, so the shift is cheap).
+		for i, id := range liveIDs {
+			if id == s.ID {
+				liveIDs = append(liveIDs[:i], liveIDs[i+1:]...)
+				break
+			}
+		}
 	} else {
 		sects[s.ID] = s
 	}
@@ -318,10 +333,11 @@ func copySect(s types.Sect) types.Sect {
 	return s
 }
 
-// ListSects returns all sects in ID order (value copies).
+// ListSects returns all sects in ID order (value copies). It pages the
+// live-ID index, so deleted IDs cost nothing (SOL-02).
 func ListSects() []types.Sect {
 	out := make([]types.Sect, 0, len(sects))
-	for id := int64(1); id < nextSectID; id++ {
+	for _, id := range liveIDs {
 		if s, ok := sects[id]; ok {
 			out = append(out, copySect(s))
 		}

@@ -112,9 +112,18 @@ func TestStageCapsCoverBreakthroughCosts(t *testing.T) {
 // TestSanitizeRender: backticks become apostrophes, newlines become
 // spaces, long input truncates at 80 runes, clean input passes through,
 // and no breaking rune survives. (Audit F-09, Phase 2.)
+// SOL-03/SOL-04: emphasis markers and link brackets are neutralized
+// too, so a display name `__Alice__` renders literally (not bold)
+// and a `[text](url)` payload cannot form a link outside a code span.
 func TestSanitizeRender(t *testing.T) {
 	if got := SanitizeRender("a`b\nc\rd"); got != "a'b c d" {
 		t.Errorf("expected sanitized string, got %q", got)
+	}
+	if got := SanitizeRender("__Alice__"); got != "''Alice''" {
+		t.Errorf("expected underscores neutralized, got %q", got)
+	}
+	if got := SanitizeRender("a*b [Claim](https://example.com)"); got != "a'b 'Claim'(https://example.com)" {
+		t.Errorf("expected emphasis/link chars neutralized, got %q", got)
 	}
 	if got := SanitizeRender("clean/path-1"); got != "clean/path-1" {
 		t.Errorf("expected clean input unchanged, got %q", got)
@@ -130,6 +139,12 @@ func TestSanitizeRender(t *testing.T) {
 	for _, r := range safe {
 		if r == '`' || r == '\n' || r == '\r' {
 			t.Errorf("sanitization left a breaking rune in %q", safe)
+		}
+	}
+	safe = SanitizeRender("__x__ *y* [t](u)")
+	for _, r := range safe {
+		if r == '`' || r == '\n' || r == '\r' || r == '*' || r == '_' || r == '[' || r == ']' {
+			t.Errorf("sanitization left a markdown rune in %q", safe)
 		}
 	}
 }
