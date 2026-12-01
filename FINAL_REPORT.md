@@ -230,6 +230,18 @@ log; raw log `/root/realmcraft/.deploy-real.log`.
   41,294,843), both `success:true` (verified via `/tx?hash=`). Balance
   98,470,100 → 98,270,100ugnot (spent 200,000). Still 9/9 parked at
   height 1,522,536 (the re-submissions replaced the parked entries).
+- **Re-submission #2 — all 9 parked packages (2 Dec 2026).** After three
+  12h stall notices with gpao enabling nothing, the user approved a
+  full re-submit ("Coba resubmit"). Pre-check at height 1,558,776:
+  still 9/9 parked, nothing live except `types` (not re-submitted).
+  All 9 re-submitted from the VPS (`KEY=realmcraft7`, current HEAD
+  `dc2bd32` — report/docs only, package code identical to `5a8996d`;
+  SOL fixes NOT applied): 9/9 simulations OK, 9/9 broadcasts
+  `success:true`, consecutive heights 1558794–1558802, total gas
+  372,969,485. Balance 98,270,100 → 97,370,100ugnot (spent 900,000).
+  Still 9/9 parked afterwards — the fresh submissions replaced the
+  parked entries; gpao enablement still pending. Full tx table:
+  `docs/DEPLOYMENT.md` § Re-submission #2.
 - **Earlier blockers, all resolved:** SSH auth from this VM to the VPS
   (root cause: ssh looks in `/root/.ssh/`, key at
   `/home/hatch/.ssh/id_ed25519` — pass `-i` + proxy wrapper); the

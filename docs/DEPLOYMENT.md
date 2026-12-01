@@ -28,7 +28,8 @@ Balance before: **100000000ugnot**; balance after deploy: **98470100ugnot**
 deposits/charges; per-package deposit figures were not printed by the
 simulations — only the total is known). **After the RT-01 + RT-02
 re-submission (30 Nov 2026, § Re-submission): 98270100ugnot** (spent a
-further 200,000ugnot).
+further 200,000ugnot). **After the 2 Dec 2026 full re-submission
+(§ Re-submission #2): 97370100ugnot** (spent a further 900,000ugnot).
 
 **But the game is NOT live yet.** Onyx runs `code_submission_policy=inert`
 (active at genesis; proven from `misc/deployments/onyx.gno.land/README.md`
@@ -329,6 +330,50 @@ Both txs `success:true`, verified individually via `/tx?hash=`. Balance
 ≈ 131,976 deposits/charges). Still 9/9 parked at height 1,522,536 —
 the re-submissions replaced the parked entries (same paths, new
 content); gpao enablement still pending.
+
+### Re-submission #2 — full re-submit of all 9 parked packages (2 Dec 2026, commit `dc2bd32`)
+
+After three 12h stall notices (04:32 + 16:32 WIB 1 Dec, 04:32 WIB
+2 Dec) with gpao enabling nothing, the user approved ("Coba resubmit",
+2 Dec 05:43 WIB) re-submitting all still-parked packages. Pre-check
+(height 1,558,776): still 9/9 parked, nothing had gone live;
+`types` was live and was NOT re-submitted. Code re-submitted was the
+current local HEAD `dc2bd32` (Sol red-team report commit — report +
+prompts + gnodev scripts only; the deployable package code is
+identical to `5a8996d`, verified by `git diff 5a8996d dc2bd32 -- '*.gno'`
+showing only `.redteam/runs/` helper files). SOL-01/02/03/04 fixes were
+NOT applied — re-submission only, no code changes. VPS synced via the
+tar-over-SSH method first (VPS HEAD verified `dc2bd32` = local HEAD).
+
+Per-package `maketx addpkg` with the same flags as `deploy.sh`
+(GAS_WANTED=80000000, GAS_FEE=100000ugnot, MAX_DEPOSIT=1000000ugnot),
+`KEY=realmcraft7`, empty password via `-insecure-password-stdin`:
+simulated first (`-simulate only`, 9/9 OK), then broadcast in
+dependency order (rules, players, artifacts, cultivation, techniques,
+sects, crafting, quests, world).
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| rules | `dXGhFl9L0KLibxiCW/usySnkP7NlmbQJBbIXrRInFXQ=` | 1558794 | 26,728,781 | PARKED (inert) |
+| players | `9YGMCdasXxFBB1jdBWEAEogZR2YEajyQkI8cGk7tgQE=` | 1558795 | 41,338,114 | PARKED (inert) |
+| artifacts | `EF0JeRMs/r9bQocC9bawnluCQ5CHzXAdeBgyyrDc7Gs=` | 1558796 | 46,627,750 | PARKED (inert) |
+| cultivation | `SrhnxRofyy6T+jZSR8Ne3P0ZceVu9poCOU75lD13liI=` | 1558797 | 28,042,022 | PARKED (inert) |
+| techniques | `ShDGHZ5Tx31mDf0sR87Kc03DOVnCbpBJIx+VwiJY0N4=` | 1558798 | 36,876,998 | PARKED (inert) |
+| sects | `No/L+8PGxEGBHUPHylLp5ininRPJ4O9CmQpYtvuhWR4=` | 1558799 | 61,270,128 | PARKED (inert) |
+| crafting | `E5rtpveIQgIbEO9Lj9Qev3Rofo0stli9vjITAuQWkZY=` | 1558800 | 26,535,641 | PARKED (inert) |
+| quests | `lplzphVbiFhyFLle+kS83zwo8xkJlIDx0ZerSEpuIIY=` | 1558801 | 52,207,082 | PARKED (inert) |
+| world | `kQeNhuTtA+aufPS7P657vC4++0mJ3K72fe3IbEcZYJk=` | 1558802 | 53,342,969 | PARKED (inert) |
+
+All 9 txs `success:true`, verified individually via `/tx?hash=`
+(height + gas used + `ResponseBase.Log` `msg:0,success:true` + no
+error — all 9 match). Heights consecutive 1558794–1558802. Total gas
+used 372,969,485. Balance 98,270,100 → 97,370,100ugnot (spent
+900,000ugnot ≈ 372,969 fees + ≈ 527,031 deposits/charges). Still 9/9
+parked after the re-submission — the fresh submissions replaced the
+parked entries; gpao enablement still pending. The hourly gpao watch
+keeps running; if gpao stays silent, the next decision is the user's
+(another re-submit would only help if the first submissions exhausted
+their 3 reoffers — not observable from our side).
 
 ### Re-check activation (do this before claiming anything live)
 
