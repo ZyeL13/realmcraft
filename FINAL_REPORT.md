@@ -242,6 +242,28 @@ log; raw log `/root/realmcraft/.deploy-real.log`.
   Still 9/9 parked afterwards — the fresh submissions replaced the
   parked entries; gpao enablement still pending. Full tx table:
   `docs/DEPLOYMENT.md` § Re-submission #2.
+- **Re-submission #3 — SOL fixes (2 Dec 2026, commits `0d08e85` +
+  `1f9b2ee`).** User approved fixing all Sol red-team findings
+  (`docs/REDTEAM_SOL.md`: 0 Critical/High, 1 Medium + 3 Low). SOL-01:
+  `TopPlayers` O(N²) selection sort → partial selection (only the
+  first `offset+limit` positions ordered; early return when
+  `offset >= total`) — `TopPlayers(0,1)` gas 130,385,560 → **18,034,582**
+  @N=150, 7.2x cheaper, within the 80M budget. SOL-03 + SOL-04:
+  `SanitizeRender` extended to neutralize `*`, `_`, `[`, `]` and applied
+  at every user-controlled echo site (display names, Owner/CraftedBy,
+  sect name/motto + member addresses, world headings; player name
+  sanitized at build time in `BuildCraftHistory` so material IDs like
+  `iron_ore` survive). SOL-02: `ListSects` now pages a live-sect index
+  `liveIDs` instead of scanning `1..nextSectID` — gas flat across
+  0 → 2 → 4 deleted IDs (3,861,837 → 3,862,727 → 3,862,727; the +890 is
+  a one-time structural shift, then exactly +0; pre-fix +7,702 for 2).
+  Verified: fmt/lint clean, **107/107 tests** (101 + 6 new), gnodev
+  smoke 96/0/0, gnodev fix verification PASS=5 FAIL=0. Only the 8
+  changed packages re-submitted (quests unchanged, types live): 8/8
+  simulations OK, 8/8 broadcasts `success:true`, consecutive heights
+  1559747–1559754, total gas 337,913,664. Balance 97,370,100 →
+  96,570,100ugnot (spent 800,000). Still 9/9 parked afterwards. Full
+  tx table: `docs/DEPLOYMENT.md` § Re-submission #3.
 - **Earlier blockers, all resolved:** SSH auth from this VM to the VPS
   (root cause: ssh looks in `/root/.ssh/`, key at
   `/home/hatch/.ssh/id_ed25519` — pass `-i` + proxy wrapper); the

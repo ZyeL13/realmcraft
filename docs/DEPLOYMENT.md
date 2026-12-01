@@ -30,6 +30,8 @@ simulations — only the total is known). **After the RT-01 + RT-02
 re-submission (30 Nov 2026, § Re-submission): 98270100ugnot** (spent a
 further 200,000ugnot). **After the 2 Dec 2026 full re-submission
 (§ Re-submission #2): 97370100ugnot** (spent a further 900,000ugnot).
+**After the 2 Dec 2026 SOL-fix re-submission (§ Re-submission #3):
+96570100ugnot** (spent a further 800,000ugnot).
 
 **But the game is NOT live yet.** Onyx runs `code_submission_policy=inert`
 (active at genesis; proven from `misc/deployments/onyx.gno.land/README.md`
@@ -374,6 +376,88 @@ parked entries; gpao enablement still pending. The hourly gpao watch
 keeps running; if gpao stays silent, the next decision is the user's
 (another re-submit would only help if the first submissions exhausted
 their 3 reoffers — not observable from our side).
+
+### Re-submission #3 — SOL-01 + SOL-03/SOL-04 + SOL-02 fixes (2 Dec 2026, commits `0d08e85` + `1f9b2ee`)
+
+User approved fixing all Sol red-team findings ("Gas, benerin SOL-01 +
+SOL-03 + SOL-02", 2 Dec 05:56 WIB; SOL-04 closed by the SOL-03 fix).
+What changed (full detail in `docs/REDTEAM_SOL.md` § 6 "Fixed", code
+commits `0d08e85` + `1f9b2ee`):
+
+- **SOL-01 (Medium, players):** `TopPlayers` was a full O(N²) selection
+  sort — `TopPlayers(0,1)` cost 9,054,298 gas @N=25 → 130,385,560 @N=150,
+  past the 80M budget at ~100 Sybil characters. Now a partial selection:
+  only the first `offset+limit` positions are ordered, plus an early
+  return when `offset >= total` (also closes the MaxInt64 `offset+limit`
+  overflow). Post-fix gas (gnodev, same 150-key scenario):
+  5,625,945 @25 / 8,107,772 @50 / 13,071,119 @100 / **18,034,582 @150**
+  — 7.2x cheaper, still linear. Regression test
+  `TestTopPlayersPartialSelection` (differential vs in-test full sort,
+  ties straddling page boundaries).
+- **SOL-03 (Low, artifacts) + SOL-04 (Low, players):** `SanitizeRender`
+  (`p/game_rules/rules.gno`) now also neutralizes `*`, `_`, `[`, `]`
+  (previously only backtick → `'` and newlines → space), applied at
+  every user-controlled echo site: display names (players profile +
+  leaderboard), Owner/CraftedBy (artifacts list + detail), sect
+  name/motto + Leader/Founder/member addresses (sects), world
+  dashboard/inventory/techniques/cultivation headings + leaderboard +
+  sect name, cultivation/techniques headings, and the player name at
+  build time inside `BuildCraftHistory` (sanitizing the stored string at
+  render time would have mangled legitimate material IDs like
+  `iron_ore`). System-defined strings (quest/technique/recipe/location/
+  stage names — verified to contain no `_`/`*`/backtick) left untouched.
+  Regression tests `TestRenderSanitizesUserNames`,
+  `TestRenderSanitizesOwnerAddress`, `TestBuildCraftHistorySanitizesPlayerName`,
+  `TestRenderSanitizesSectNameAndMotto`.
+- **SOL-02 (Low, sects):** `ListSects` scanned `1..nextSectID`
+  (~3,851 gas per deleted ID). Now a live-sect index `liveIDs []int64`
+  (append on `CreateSect`, ordered removal on the sole-member delete
+  branch of `LeaveSect`); `ListSects` iterates `liveIDs` only.
+  Regression test `TestListSectsSkipsDeletedIDs`. Gas proof (gnodev):
+  `ListSectsPaged(0,1)` 3,861,837 → 3,862,727 → 3,862,727 for 0 → 2 →
+  4 deleted IDs — the +890 after the first deletions is a one-time
+  structural shift (reproduced exactly in two chains; the empty-dir
+  noise floor is exactly 3,630,521 x3), then exactly +0; pre-fix it grew
+  +7,702 for the same 2 deletions.
+
+Verification after the fixes: `gno fmt -diff` clean, lint clean,
+**107/107 tests pass** (101 + 6 new), gnodev smoke 96/0/0
+(`.smoke-runs/run-sol-fix.log`), gnodev fix verification PASS=5 FAIL=0
+(`.redteam/attack-gnodev-sol-fix.sh`, transcript
+`.redteam/runs/run-20261201-233231/transcript.txt`; S1F/S2F/S3F/S4F +
+W1 MaxInt64 guard).
+
+Pre-check (height 1,559,726): still 9/9 parked, nothing live except
+`types` (not re-submitted); balance 97,370,100ugnot. VPS synced via the
+tar-over-SSH method first (VPS HEAD verified `1f9b2ee` = local HEAD).
+Only the 8 packages whose code actually changed were re-submitted
+(`quests` unchanged, `types` live — neither touched), in dependency
+order, with the same flags as `deploy.sh` (`KEY=realmcraft7`, empty
+password via `-insecure-password-stdin`): simulated first
+(`-simulate only`, 8/8 OK), then broadcast. One operator slip: the
+first broadcast attempt ran with `PHASE=broadcast` set only in the
+local shell, which SSH does not forward — it re-ran the simulation
+instead (harmless, nothing broadcast); re-run with
+`PHASE=broadcast` inside the remote command broadcast correctly.
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| rules | `vswnqMJ5ilp33su8oj3W/ROQcnWpZtYTqhpDlrOnSbc=` | 1559747 | 28,190,946 | PARKED (inert) |
+| players | `nj8ncvD6WyoR6h1MD8KbAaVgdtgadsUG9Xblq/7qETw=` | 1559748 | 48,569,819 | PARKED (inert) |
+| artifacts | `XnrQO14yACZY4Mc9Opcgm9j4GXLbM4nUdEOsYmZ4/yk=` | 1559749 | 48,457,691 | PARKED (inert) |
+| cultivation | `WbX91O20GwKd4B8W1WiMfcl4k+DP6ryaKILJGkJDN1s=` | 1559750 | 28,070,116 | PARKED (inert) |
+| techniques | `RZqT+l+hZx8a9mWYUkLCSDU2MS3MMq9oiOuyXO9u6pA=` | 1559751 | 36,905,092 | PARKED (inert) |
+| sects | `NxiD8P+0tCtVqGwJpsLL9FLQSjvQJCTGHkDAw1K8x7o=` | 1559752 | 66,224,888 | PARKED (inert) |
+| crafting | `+/0hgj1NU4lSls5lqwuBycpMmXKEZzOYs8DGFNmyZac=` | 1559753 | 27,927,571 | PARKED (inert) |
+| world | `lNEBl/g4cSMIHdsMWUicacJP6onYNYQb13JN+dFRL/M=` | 1559754 | 53,567,541 | PARKED (inert) |
+
+All 8 txs `success:true`, verified individually via `/tx?hash=`
+(height + `success:true` — all 8 match). Heights consecutive
+1559747–1559754. Total gas used 337,913,664. Balance 97,370,100 →
+96,570,100ugnot (spent 800,000ugnot ≈ 337,914 fees + ≈ 462,086
+deposits/charges). Still 9/9 parked afterwards — the fresh submissions
+replaced the parked entries (quests still holds the #2 submission);
+gpao enablement still pending. The hourly gpao watch keeps running.
 
 ### Re-check activation (do this before claiming anything live)
 

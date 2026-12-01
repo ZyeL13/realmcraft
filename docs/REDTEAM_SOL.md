@@ -167,3 +167,70 @@ quests, world, dd1-economy, dd2-trust, dd3-guardian, dd4-sect-lifecycle
 - **Location:** `realms/r4-artifacts/artifacts.gno:115-130`
   (`Transfer` validates only non-empty and not-self) + 
 ...[truncated 10432 chars]
+---
+
+## 6. Fixed — all four findings closed (2 Dec 2026, commits `0d08e85` + `1f9b2ee`)
+
+User approved fixing SOL-01 + SOL-03 + SOL-02 on 2 Dec 05:56 WIB
+(SOL-04 closed by the SOL-03 fix). NOTE: this report file itself is
+truncated mid-SOL-03 (the SOL-03 detail, SOL-04, and §§3–5 were lost
+from this file when it was written); the full detail survives in the
+raw outputs (`.redteam/sol/artifacts.md`,
+`.redteam/sol/dd5-render-storage-gas.md`) and in the fix summary below.
+
+- **SOL-01 (Medium) — FIXED.** `TopPlayers` (`realms/r2-players/players.gno`)
+  now does a partial selection sort: only the first `offset+limit`
+  positions are ordered, plus an early return when `offset >= total`
+  (also closes the MaxInt64 `offset+limit` overflow). Post-fix gas
+  (gnodev, same 150-key scenario as the red team): 5,625,945 @25 /
+  8,107,772 @50 / 13,071,119 @100 / 18,034,582 @150 (was 9,054,298 /
+  21,089,400 / 63,506,172 / 130,385,560) — 7.2x cheaper at N=150, still
+  linear, comfortably within the 80M budget. Regression test
+  `TestTopPlayersPartialSelection` (differential vs in-test full sort,
+  with ties straddling page boundaries).
+- **SOL-03 (Low) + SOL-04 (Low) — FIXED.** `SanitizeRender`
+  (`p/game_rules/rules.gno`) now also neutralizes `*`, `_`, `[`, `]`
+  → `'` (previously only backtick → `'` and newlines → space), applied
+  at every user-controlled echo site: display names (players profile +
+  leaderboard), Owner/CraftedBy (artifacts list + detail), sect
+  name/motto + Leader/Founder/member addresses (sects), world
+  dashboard/inventory/techniques/cultivation headings + leaderboard +
+  sect name, cultivation/techniques headings. One deliberate deviation:
+  `CraftHistory` embeds the player name, but sanitizing the whole stored
+  string at render time would mangle legitimate material IDs
+  (`iron_ore` → `iron'ore`); the player name is sanitized at build time
+  inside `BuildCraftHistory` instead. System-defined strings
+  (quest/technique/recipe/location/stage names — verified to contain no
+  `_`/`*`/backtick) left untouched. Regression tests
+  `TestRenderSanitizesUserNames`, `TestRenderSanitizesOwnerAddress`,
+  `TestBuildCraftHistorySanitizesPlayerName`,
+  `TestRenderSanitizesSectNameAndMotto`; `TestSanitizeRender` extended
+  with `__Alice__` and link-payload cases.
+- **SOL-02 (Low) — FIXED.** Live-sect index `liveIDs []int64` in
+  `realms/r6-sects/sects.gno` (append on `CreateSect`, ordered removal
+  on the sole-member delete branch of `LeaveSect`); `ListSects`
+  iterates `liveIDs` instead of `1..nextSectID`. Regression test
+  `TestListSectsSkipsDeletedIDs`. Gas proof (gnodev):
+  `ListSectsPaged(0,1)` 3,861,837 → 3,862,727 → 3,862,727 for 0 → 2 →
+  4 deleted IDs — the +890 after the first deletions is a one-time
+  structural shift (reproduced exactly in two chains; the empty-dir
+  noise floor is exactly 3,630,521 x3), then exactly +0; pre-fix it
+  grew +7,702 for the same 2 deletions.
+
+Verification after the fixes: `gno fmt -diff` clean, lint clean,
+**107/107 tests pass** (101 + 6 new), gnodev smoke 96/0/0
+(`.smoke-runs/run-sol-fix.log`), gnodev fix verification PASS=5 FAIL=0
+(`.redteam/attack-gnodev-sol-fix.sh`, transcript
+`.redteam/runs/run-20261201-233231/transcript.txt`; scenarios S1F/S2F/
+S3F/S4F + W1 MaxInt64 guard). The first full fix run scored PASS=4
+FAIL=1 only because its S2F assertion (`GS2 <= GS1`) was too strict for
+the one-time +890 shift; the flatness proof
+(`.redteam/s2f-flat-check.sh`, `.redteam/runs/run-s2flat-20261201-231856/flat.txt`)
+and the corrected re-run (PASS=5 FAIL=0) settled it.
+
+Re-submitted 2 Dec 2026 (only the 8 changed packages; quests
+unchanged, types live): 8/8 simulations OK, 8/8 broadcasts
+`success:true`, consecutive heights 1559747–1559754, total gas
+337,913,664; balance 97,370,100 → 96,570,100ugnot. Still 9/9 parked —
+the fresh submissions replaced the parked entries; gpao enablement
+still pending. Full tx table: `docs/DEPLOYMENT.md` § Re-submission #3.
