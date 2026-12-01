@@ -244,11 +244,33 @@ if [ "$S2_OK" = 1 ]; then
   [ "$S2_OK" = 1 ] && log "ListSectsPaged(0,1) gas at nextSectID=4 (still 1 live sect): $GS2"
   SECTS_PAGE="$(qrender "$PA/sects" "")"
   echo "$SECTS_PAGE" >> "$TRANSCRIPT"
-  if [ "$GS2" -le "$GS1" ]; then
-    ok "directory gas flat: $GS1 -> $GS2 with live count unchanged at 1 (was 3,758,287 -> 3,765,989 pre-fix)"
-    verdict "S2F FIXED: ListSects pages the live-ID index; deleted IDs cost nothing (SOL-02 closed)"
+  # Flatness probe: delete 2 MORE sects (another 200 XP) and measure
+  # again. The first deletions shift gas once by ~890 (a one-time
+  # structural artifact of the sects map's shape after inserts +
+  # deletes — reproduced identically in two chains); a real scan would
+  # grow AGAIN by the same step. Flat G3 == G2 proves the directory
+  # no longer pays per deleted ID.
+  if [ "$S2_OK" = 1 ] && cultivate_n sol-sect-a 25; then
+    for _ in 1 2; do
+      call_ok "A CreateSect Temp (round 2)" sol-sect-a "$PA/sects" CreateSect "Temp" "" || { S2_OK=0; break; }
+      call_ok "A LeaveSect round 2 (sole member deletes it)" sol-sect-a "$PA/sects" LeaveSect || { S2_OK=0; break; }
+    done
   else
-    bad "directory gas still grew ($GS1 -> $GS2)"; verdict "S2F STILL BROKEN"
+    S2_OK=0
+  fi
+  if [ "$S2_OK" = 1 ]; then
+    GS3="$(runcall "$SIMKEY" "$RUN_DIR/run-sects.gno")" || { bad "ListSectsPaged run failed (nextSectID=6)"; S2_OK=0; }
+    [ "$S2_OK" = 1 ] && log "ListSectsPaged(0,1) gas at nextSectID=6 (still 1 live sect): $GS3"
+  fi
+  if [ "$S2_OK" = 1 ]; then
+    D1=$((GS2 - GS1)); D2=$((GS3 - GS2))
+    log "deltas: +$D1 for the first 2 deleted IDs, +$D2 for the next 2 (pre-fix: +7,702 for 2 IDs)"
+    if [ "$D2" -le 1000 ] && [ "$D1" -lt 5000 ]; then
+      ok "directory gas flat across deletions: $GS1 -> $GS2 -> $GS3 (one-time +$D1 shift, then +$D2)"
+      verdict "S2F FIXED: ListSects pages the live-ID index; deleted IDs cost nothing further (SOL-02 closed)"
+    else
+      bad "directory gas still grows per deletion ($GS1 -> $GS2 -> $GS3)"; verdict "S2F STILL BROKEN"
+    fi
   fi
 else
   verdict "S2F INCONCLUSIVE (setup)"

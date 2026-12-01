@@ -1,0 +1,28 @@
+Loader      ┃ I workspace detected root=/home/hatch/workspace/realmcraft
+Accounts    ┃ W default address created name=_default#g1jg8m addr=g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5 mnemonic="source bonus chronic canvas draft south burst lottery vacant surface solve popular case indicate oppose farm nothing bullet exhibit title speed wink action roast"
+Proxy       ┃ I lazy loading is enabled. packages will be loaded only upon a request via a query or transaction. loader=native
+Node        ┃ I packages paths="[gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world]"
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/p/game_types packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/p/game_rules packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r2-players packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r3-cultivation packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r4-artifacts packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r5-techniques packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r6-sects packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r7-crafting packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r8-quests packages=1
+Loader      ┃ I loaded root root=/home/hatch/workspace/realmcraft/realms/r1-world packages=1
+2026/12/01 23:17:01 http: proxy error: dial tcp 127.0.0.1:40955: connect: connection refused
+2026/12/01 23:17:02 http: proxy error: dial tcp 127.0.0.1:40955: connect: connection refused
+2026/12/01 23:17:04 http: proxy error: dial tcp 127.0.0.1:40955: connect: connection refused
+2026/12/01 23:17:05 http: proxy error: dial tcp 127.0.0.1:40955: connect: connection refused
+GnoWeb      ┃ I using default package path=gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types
+Watcher     ┃ I watcher disabled (--no-watch)
+Event       ┃ I sending event to clients clients=0 type=NODE_RESET event={}
+GnoWeb      ┃ I crawl policy noindex=true canonical_origin=""
+GnoWeb      ┃ I gnoweb started lisn=http://127.0.0.1:8889
+            ┃ I node is ready took=6.439127582s
+0 0
+0 0
+0 0
+captured terminated, exiting...

@@ -1,0 +1,9 @@
+G0 empty-dir:
+3630521
+G1 1-live nextSectID=2:
+3859286
+G2 1-live nextSectID=4 (2 deleted):
+3860176
+G3 1-live nextSectID=6 (4 deleted):
+3860176
+DONE

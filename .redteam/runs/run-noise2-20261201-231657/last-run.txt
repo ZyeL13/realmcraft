@@ -1,0 +1,11 @@
+Enter password.
+0 0
+
+OK!
+GAS WANTED: 500000000
+GAS USED:   3630521
+HEIGHT:     0
+EVENTS:     []
+INFO:       estimated gas usage: 3630521 (suggested, with 5% margin: 3812048), gas fee: 3812ugnot, current gas price: 1ugnot/1000gas
+
+TX HASH:    

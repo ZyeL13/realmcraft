@@ -1,0 +1,14 @@
+Enter password.
+
+
+
+OK!
+GAS WANTED: 200000000
+GAS USED:   5724470
+HEIGHT:     387
+STORAGE DELTA:  -2258 bytes
+STORAGE REFUND: 225800ugnot
+TOTAL TX COST:  774200ugnot
+EVENTS:     [{"bytes_delta":-2258,"fee_refund":{"denom":"ugnot","amount":225800},"pkg_path":"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects","refund_withheld":false}]
+INFO:       
+TX HASH:    xO2R1ponUBajGKz6trrDg5D1pvS6YFoHgntYyz9E9qw=
