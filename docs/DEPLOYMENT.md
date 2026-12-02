@@ -33,7 +33,9 @@ further 200,000ugnot). **After the 2 Dec 2026 full re-submission
 **After the 2 Dec 2026 SOL-fix re-submission (§ Re-submission #3):
 96570100ugnot** (spent a further 800,000ugnot). **After the 2 Dec
 2026 UP-01+02+03 re-submission (§ Re-submission #4):
-96170100ugnot** (spent a further 400,000ugnot).
+96170100ugnot** (spent a further 400,000ugnot). **After the 2 Dec
+2026 UP-04+05 re-submission (§ Re-submission #5): 95970100ugnot**
+(spent a further 200,000ugnot).
 
 **But the game is NOT live yet.** Onyx runs `code_submission_policy=inert`
 (active at genesis; proven from `misc/deployments/onyx.gno.land/README.md`
@@ -559,6 +561,100 @@ All 4 txs `success:true`, verified individually via `/tx?hash=`
 deposits/charges). Still 9/9 parked afterwards — the fresh submissions
 replaced the parked entries; gpao enablement still pending. The hourly
 gpao watch keeps running.
+
+### Re-submission #5 — UP-04 + UP-05 fixes (2 Dec 2026, commit `7d9a5d9`)
+
+User approved the next two Sol upgrade-review items ("Lanjut", 2 Dec
+08:41 WIB, after the UP-01+02+03 round; full detail in
+`docs/UPGRADE_SOL.md` § 7 "Fixed"). Only UP-04/UP-05 — UP-06 and all
+other items are out of scope for this round.
+
+- **UP-04 (Medium, quests):** Craftsman's Proof read
+  `artifacts.PlayerHasCrafted(me)` — a full scan of every artifact
+  ever minted. Now reads `crafting.CraftCount(me) > 0`: exactly
+  equivalent (every craft mints exactly one artifact with
+  `CraftedBy == me`, counted in the same transaction as the mint),
+  no new state, no backfill, no import cycle (crafting imports only
+  rules/types/artifacts/players). `PlayerHasCrafted` is NOT deleted:
+  the artifacts Render page still uses it for its "Has crafted"
+  line (it cannot use `CraftCount` — that would be an
+  artifacts → crafting → artifacts import cycle). Regression test
+  `TestCraftsmansProofUsesCraftCount` (count 0 → abort; count 1 after
+  one craft; still 1 after transfer-away; quest completes). The
+  RT-02 test `TestCraftsmansProofAfterTransferAway` still passes
+  unchanged. `docs/CONTRACTS.md` § 10 updated to name the new check
+  (no signature changed).
+- **UP-05 (Medium, artifacts):** `ListByOwnerPaged` / `ListByOwner`
+  scanned every artifact minted by everyone even for an owner with
+  none. Now an owner → ID-sorted slice index (`byOwner`): append on
+  mint (IDs strictly increasing), ordered removal + insertion on
+  transfer (binary search, sects-style slice edit); paged reads slice
+  the IDs first and load only the window. `GuardianPower` untouched
+  (already on the UP-03 equipped index). Regression tests
+  `TestListByOwnerPagedWindowFirst` (differential vs full-scan oracle,
+  offset/limit matrix incl. edges, zero-artifact owner) and
+  `TestOwnerIndexTransferKeepsOrder` (middle insertion, transfer to an
+  empty slice, append at the end, ownership agrees with the index).
+
+Gas before → after (local gnodev, M5 scenario: one crafter mints 15
+ember-blades, IDs 1–2 transferred to a second owner; before
+`.redteam/runs/run-20261202-014328-up05/measure.txt`, after
+`.redteam/runs/run-20261202-015420-up05/measure.txt`; measurement
+script `.redteam/measure-up05.sh`, isolated gnodev binary + ports
+26677/8899 + separate keybase so it cannot clash with parallel
+smoke runs):
+
+| Call | Before | After | Result |
+|---|---|---|---|
+| `ListByOwnerPaged(target,0,10)` @K=15 | 4,132,099 | **3,290,863** | slope ~91k → ~5.1k/artifact (18x); K=15 −20%; extrapolated K=150 ~17M → ~3.6M |
+| `ListByOwner(target)` @K=15 | 3,930,037 | **3,090,764** | same shape; K=15 −21% |
+| `CompleteQuest(craftsmans-proof)` sim @K=5→15 | 6,880,028 → 6,930,648 | **6,710,587 at every K** | exactly flat (O(1)); −170k to −220k |
+| `Craft` (mint, real tx) #15 | 7,658,102 | 8,042,658 | +384,556 (one extra index store; #2: +356,607) |
+| `Transfer` sim @K=15 | 3,199,891 | 4,248,789 | +1,048,898 fixed (see below) |
+
+Honest trade-off (measured, not assumed): the writes pay for the
+index. A focused probe (`.redteam/measure-up05-probe.sh`, 3 identical
+runs) simulated Transfer of the OLDEST crafter artifact (#3, shifts
+12 slice elements) vs the NEWEST (#15, no shifts) at K=15:
+4,248,789 vs 4,249,016 — a 227-gas difference. The slice shifts the
+report predicted are negligible; the ~+1.03M is a FIXED cost of the
+two index stores (remove + insert), and the mint-side store costs
+~+360–385k per craft. Reads dominate the game (every
+inventory/dashboard/profile render lists an owner's artifacts) while
+transfers are rare one-artifact user actions, so the trade is the
+right one — but the per-write surcharge is real and flat, not
+scaling with collection size. Residual base cost: the read calls'
+K=0 base rose ~+204k (the new map loads even when empty), and
+state-load cost remains, so the slopes are ~5.1k gas/artifact, not
+zero. (Control: `Harvest` gas is identical before/after at
+5,361,764 — the two measurement chains are comparable.)
+
+Verification: `gno fmt -diff` clean (repo packages; the
+`.redteam/runs/` noise files are pre-existing untracked scratch),
+lint clean, **115/115 tests** (112 + 3 new), gnodev smoke 96/0/0
+(`.smoke-runs/run-up05-fix.log`). Only the 2 packages whose code
+actually changed were re-submitted (artifacts, quests — in
+dependency order; rules/players/cultivation/techniques/sects/
+crafting/world unchanged, types live — none touched), with the same
+flags as `deploy.sh` (`KEY=realmcraft7`, empty password via
+`-insecure-password-stdin`): simulated first (`-simulate only`, 2/2
+OK — artifacts est. 68,858,357 gas, quests est. 55,146,610), then
+broadcast (`-simulate test`). Synced to VPS via the tar-over-SSH
+method first (VPS HEAD verified `7d9a5d9` = local HEAD).
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| artifacts | `tm3Z72Vu21ob+txiAxoBYAr6S3Dfwr4J0/HYP6rAmg0=` | 1562075 | 68,858,347 | PARKED (inert) |
+| quests | `ceP0YBhygzAR9onO7Fqj0P5iiBGO1mytsKxBoLozqtg=` | 1562077 | 55,146,600 | PARKED (inert) |
+
+Both txs `success:true`, verified individually via `/tx?hash=`
+(height + `success:true` — both match). Heights 1562075 and 1562077
+(not consecutive — height 1562076 is another submitter's tx). Total
+gas used 124,004,947. Balance 96,170,100 → 95,970,100ugnot (spent
+200,000ugnot ≈ 124,005 fees + ≈ 75,995 deposits/charges). Still 9/9
+parked afterwards — the fresh submissions replaced the parked
+entries; gpao enablement still pending. The hourly gpao watch keeps
+running.
 
 ### Re-check activation (do this before claiming anything live)
 

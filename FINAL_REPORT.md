@@ -181,6 +181,14 @@ now **112/112 PASS** (107 + 5 new regression tests:
 gnodev smoke 96/0/0 (`.smoke-runs/run-up-fix2.log`). Gas before/after
 on local gnodev: see `docs/DEPLOYMENT.md` § Re-submission #4.
 
+**UP-04+05 fix round (2 Dec 2026, commit `7d9a5d9`):** the suite is
+now **115/115 PASS** (112 + 3 new regression tests:
+`TestCraftsmansProofUsesCraftCount`,
+`TestListByOwnerPagedWindowFirst`, `TestOwnerIndexTransferKeepsOrder`),
+`fmt -diff` clean, `lint` clean, gnodev smoke 96/0/0
+(`.smoke-runs/run-up05-fix.log`). Gas before/after on local gnodev:
+see `docs/DEPLOYMENT.md` § Re-submission #5.
+
 Key toolchain facts verified by probe (see `docs/VERIFIED_APIS.md`): the
 v1.8.0 `realm`/`cross()` model, `cur.Previous()` auth (never
 `unsafe.OriginCaller()`), `revive` abort assertions, `ChainHeight` /
@@ -291,6 +299,26 @@ log; raw log `/root/realmcraft/.deploy-real.log`.
   Balance 96,570,100 → 96,170,100ugnot (spent 400,000). Still 9/9
   parked afterwards. Full tx table: `docs/DEPLOYMENT.md`
   § Re-submission #4.
+- **Re-submission #5 — UP-04+05 fixes (2 Dec 2026, commit
+  `7d9a5d9`).** User approved the next two Sol upgrade-review items
+  (`docs/UPGRADE_SOL.md`). UP-04: Craftsman's Proof now reads
+  `crafting.CraftCount(me) > 0` instead of scanning every artifact —
+  exactly equivalent, no new state; the quest check is exactly flat
+  across artifact counts (6,710,587 at every K). UP-05: ordered
+  owner index (`byOwner`) for `ListByOwnerPaged` / `ListByOwner` —
+  read slope ~91k → ~5.1k gas/artifact (18x);
+  `ListByOwnerPaged(target,0,10)` 4,132,099 → **3,290,863** @K=15.
+  Honest trade-off, measured: writes pay a FIXED surcharge per index
+  store — `Craft` +~360–385k, `Transfer` +~1.03M (a probe proved the
+  slice shifts cost ~227 gas; the surcharge is the stores, not the
+  shifts). Verified: fmt/lint clean, **115/115 tests** (112 + 3 new),
+  gnodev smoke 96/0/0. Only the 2 changed packages re-submitted
+  (artifacts, quests; everything else unchanged, types live): 2/2
+  simulations OK, 2/2 broadcasts `success:true`, heights 1562075 and
+  1562077 (not consecutive — 1562076 is another submitter's tx),
+  total gas 124,004,947. Balance 96,170,100 → 95,970,100ugnot (spent
+  200,000). Still 9/9 parked afterwards. Full tx table:
+  `docs/DEPLOYMENT.md` § Re-submission #5.
 - **Earlier blockers, all resolved:** SSH auth from this VM to the VPS
   (root cause: ssh looks in `/root/.ssh/`, key at
   `/home/hatch/.ssh/id_ed25519` — pass `-i` + proxy wrapper); the

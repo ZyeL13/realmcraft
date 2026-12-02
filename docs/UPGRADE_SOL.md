@@ -11,9 +11,11 @@ GPT-public group, 1x rate)
 no code changes, nothing touches the chain, keys, or wallets. All gas
 measurements ran on a LOCAL gnodev chain only.
 
-**Status (2 Dec 2026, ~07:56–08:20 WIB): UP-01 + UP-02 + UP-03 FIXED
+**Status (2 Dec 2026, ~08:20–09:10 WIB): UP-01 + UP-02 + UP-03 FIXED
 (commit `9dda4b1`, re-submitted to Onyx as re-submission #4) — see
-§ 6 "Fixed". UP-04/UP-05 and all other items remain open.**
+§ 6 "Fixed". UP-04 + UP-05 FIXED (commit `7d9a5d9`, re-submitted to
+Onyx as re-submission #5) — see § 7 "Fixed". UP-06 and all other
+items remain open.**
 
 ## Verdict
 
@@ -629,3 +631,73 @@ clean, lint clean, **112/112 tests** (107 + 5 new), gnodev smoke
 4/4 `success:true`, heights 1561623–1561626, balance 96,570,100 →
 96,170,100ugnot; still 9/9 parked. Full table:
 `docs/DEPLOYMENT.md` § Re-submission #4.
+
+## 7. Fixed — UP-04 + UP-05 (2 Dec 2026)
+
+User approved the next two items ("Lanjut", 2 Dec 08:41 WIB, after the
+UP-01+02+03 round). Code commit `7d9a5d9` ("Implement UP-04 CraftCount
+for Craftsman's Proof, UP-05 ordered owner index"); 5 files changed
+(artifacts, quests + their tests, `docs/CONTRACTS.md` § 10 — one
+clause naming the new quest check, no signature changed). Only
+UP-04/UP-05 — UP-06 and all other items untouched.
+
+- **UP-04:** Craftsman's Proof now reads `crafting.CraftCount(me) > 0`
+  instead of `artifacts.PlayerHasCrafted(me)`. Equivalence verified by
+  code read: `Craft` increments the counter in the same transaction as
+  the mint, and every craft mints exactly one artifact with
+  `CraftedBy == me`. No new state, no backfill, no import cycle
+  (crafting imports only rules/types/artifacts/players).
+  `PlayerHasCrafted` is NOT deleted: the artifacts Render page still
+  uses it for its "Has crafted" line — it cannot use `CraftCount`
+  (that would be an artifacts → crafting → artifacts import cycle).
+  Test: `TestCraftsmansProofUsesCraftCount` (count 0 → abort; count 1
+  after one craft; still 1 after transfer-away; quest completes);
+  the RT-02 test `TestCraftsmansProofAfterTransferAway` still passes
+  unchanged.
+- **UP-05:** ordered owner index `byOwner map[address][]int64` in
+  artifacts (owner → ascending artifact IDs). Writers: `MintArtifact`
+  (append — IDs strictly increasing, so the slice stays sorted) and
+  `Transfer` (binary-search ordered removal from the sender, ordered
+  insertion into the recipient). Readers: `ListByOwnerPaged` pages the
+  ID slice first and loads only the window; `ListByOwner` loads only
+  the owner's IDs. `GuardianPower` untouched (already on the UP-03
+  equipped index). Tests: `TestListByOwnerPagedWindowFirst`
+  (differential vs full-scan oracle, offset/limit matrix incl. edges,
+  zero-artifact owner) and `TestOwnerIndexTransferKeepsOrder` (middle
+  insertion, transfer to an empty slice, append at the end, ownership
+  agrees with the index).
+
+Gas before → after (gnodev, M5 scenario: one crafter mints 15
+ember-blades, IDs 1–2 transferred to a second owner; before
+`.redteam/runs/run-20261202-014328-up05/measure.txt`, after
+`.redteam/runs/run-20261202-015420-up05/measure.txt`; measurement
+script `.redteam/measure-up05.sh`, isolated gnodev binary + ports
+26677/8899 + separate keybase):
+
+| Call | Before | After | Improvement |
+|---|---|---|---|
+| `ListByOwnerPaged(target,0,10)` @K=15 | 4,132,099 | 3,290,863 | slope ~91k → ~5.1k/artifact (18x); K=15 −20% |
+| `ListByOwner(target)` @K=15 | 3,930,037 | 3,090,764 | same shape; K=15 −21% |
+| `CompleteQuest(craftsmans-proof)` sim @K=5→15 | 6,880,028 → 6,930,648 | 6,710,587 at every K | exactly flat (O(1)) |
+| `Craft` (mint, real tx) #15 | 7,658,102 | 8,042,658 | +384,556 (one extra index store) |
+| `Transfer` sim @K=15 | 3,199,891 | 4,248,789 | +1,048,898 fixed (see below) |
+
+Correction to this report's own prediction: the trade-off is NOT the
+O(U) slice shifts. A focused probe
+(`.redteam/measure-up05-probe.sh`, 3 identical runs) simulated
+Transfer of the OLDEST crafter artifact (#3, shifts 12 slice
+elements) vs the NEWEST (#15, no shifts) at K=15: 4,248,789 vs
+4,249,016 — a 227-gas difference. The ~+1.03M Transfer surcharge and
+the ~+360–385k Craft surcharge are FIXED costs of the index stores
+(two stores per transfer, one per mint), not of the shifts. Reads
+dominate the game while transfers are rare, so the trade stands — but
+the write surcharge is real and flat. Residual: the read calls' K=0
+base rose ~+204k (the new map loads even when empty); slopes are
+~5.1k gas/artifact, not zero.
+
+Verification: `gno fmt -diff` clean, lint clean, **115/115 tests**
+(112 + 3 new), gnodev smoke 96/0/0. Re-submission #5 (artifacts,
+quests only): 2/2 `success:true`, heights 1562075 and 1562077 (not
+consecutive — 1562076 is another submitter's tx), balance 96,170,100
+→ 95,970,100ugnot; still 9/9 parked. Full table:
+`docs/DEPLOYMENT.md` § Re-submission #5.
