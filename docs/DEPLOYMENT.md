@@ -656,6 +656,103 @@ parked afterwards — the fresh submissions replaced the parked
 entries; gpao enablement still pending. The hourly gpao watch keeps
 running.
 
+### Re-submission #6 — UP-06–UP-10 Render/UX batch (2 Dec 2026, commit `da7d7af`)
+
+User approved the next five Sol upgrade-review items
+(`docs/UPGRADE_SOL.md` §5 step 3). UP-06: the world dashboard's
+"More:" line now builds the shared `/player/<addr>/` prefix and uses
+it for inventory / techniques / cultivation (bare `/techniques` and
+`/cultivation` used to land on the unknown-path page). UP-07: the
+quest list now directs ashen-guardian to `FightGuardian()` (victory
+auto-completes it) and the other three quests to
+`CompleteQuest("<id>")` — `CompleteQuest("ashen-guardian")` can only
+panic. UP-08: the quest status page computes `GuardianPower` once
+per render and derives the chance from it (the report's "two full
+ListByOwner scans" benefit was stale — UP-03/UP-05 had already
+indexed those paths; the double-compute itself was still real);
+`FightGuardian` drops the preliminary guardian-record write and keeps
+only the per-outcome write (a panic reverts the tx anyway).
+UP-09: cooldown readiness everywhere — the cultivation player page
+shows "ready now" or remaining blocks + ready-at height from
+`lastCultivate` (new read-only getter `LastCultivateHeight`), the
+quest status page shows guardian readiness from `LastAttemptHeight`,
+and the world dashboard aggregates both, each against one
+`ChainHeight` read per render. UP-10: pagination is reachable
+through Render — offset routes + Previous/Next links for the players
+leaderboard, artifact catalog + owner lists, both sect directories,
+sect member lists (new per-sect join-order index `memberOrder`,
+maintained on join/leave), the world inventory (10/page) and sect
+directory, and the crafting profile; an out-of-range offset is an
+empty page with an out-of-range note, never the empty-collection
+text; the world leaderboard's out-of-range page no longer says "No
+cultivators yet" when the total is positive. New getter
+`CountOwnedCraftedBy` (artifacts) keeps the crafting profile's
+crafted-still-owned count exact while its list pages.
+
+Verification: `gno fmt -diff` clean, lint clean, **129/129 tests**
+(115 + 14 new regression tests, each new test individually PASS),
+gnodev smoke 96/0/0, plus a dedicated qrender verification on an
+isolated local chain (renamed `gnodev-qr` binary, ports 26679/8897,
+separate keybase): **85/0** — dashboard links + readiness, quest
+instructions, status power/chance matching the live getters
+(GuardianPower 126, WinChance 36%), cultivate readiness at known
+heights (first cultivate at height 24: "ready in 3 blocks (height
+29)" at 26, "ready now" at 29), guardian readiness after a timed
+defeat (landed height 98: "Ready to fight again in 10 blocks
+(height 113)" at 103, "Ready to fight again now" at 113), and every
+paged route at page 1 / page 2 / out-of-range (12 characters, 11
+artifacts, 1 sect with 2 members). Two script defects found and
+fixed during that run (missing azure-river harvest for the
+first-steps herb requirement; one harvest per blade instead of the
+two needed for 3 iron_ore) — both in the verification script, not
+the game code. `docs/CONTRACTS.md` updated for the new routes and
+getters; `docs/TUTORIAL.md` §11 now lists the full subpage routes
+and the new paged Render routes.
+
+Only the 7 packages whose code actually changed were re-submitted
+(players, artifacts, cultivation, sects, crafting, quests, world —
+in dependency order; rules/techniques unchanged, types live — none
+touched), with the same flags as `deploy.sh` (`KEY=realmcraft7`,
+empty password via `-insecure-password-stdin`): simulated first
+(`-simulate only`, 7/7 OK), then broadcast (`-simulate test`).
+Synced to VPS via the tar-over-SSH method first (VPS HEAD verified
+`da7d7af` = local HEAD). Two broadcast-script defects found and
+fixed during the run: `-simulate false` is not a valid gnokey
+option (broadcast is `-simulate test`, which simulates then
+broadcasts — the players broadcast had already gone through on the
+corrected retry and was verified, never re-sent); and the
+`success:true` check must read `/tx?hash=` (maketx prints `OK!`,
+not `success:true`).
+
+**Gas-wanted lesson:** sects simulation used 80,628,494 gas — past
+the old 80M `GAS_WANTED` cap in `deploy.sh` (the member-order index
++ new render routes pushed it over; re-submission #4 sects used
+68,787,530). The re-submission ran the remaining packages at
+`GAS_WANTED=100000000` (a cap, not a charge). Artifacts broadcast
+at 79,083,535 — also near the old cap. `scripts/deploy.sh` default
+raised to 100M in this round so a future full deploy does not fail
+the same way.
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| players | `NKcNkyYab4d2/SfY9HUEx6B4I/muJMN8APptSLntS7s=` | 1562585 | 61,698,668 | PARKED (inert) |
+| artifacts | `oqiTM05SCJ8AnL0kUKiIS05hHXHLUHPL7ctzUS2zeeE=` | 1562593 | 79,083,535 | PARKED (inert) |
+| cultivation | `xC2bEQ/C4rDmQkfgZ7CJQTDzxsysjf+glZNQcet9xr0=` | 1562595 | 31,454,606 | PARKED (inert) |
+| sects | `H4nka91AgIW83K1BvQDO2Cwgu2dPCz3WPg3liAF9jCk=` | 1562601 | 80,628,484 | PARKED (inert) |
+| crafting | `js02ttJ3yQdoYIC6gKef4Btb+lQVCmtS/lVKhUsE/Wg=` | 1562602 | 32,564,449 | PARKED (inert) |
+| quests | `2Ofza1S0gNrQ8yEQpI19pMAW+9swyQcRMM+g9AvhX3A=` | 1562604 | 61,234,021 | PARKED (inert) |
+| world | `BblNEaM9NDsZpVv4MS2I0z7lScZBLzuMqCMx8Di6a44=` | 1562606 | 63,990,158 | PARKED (inert) |
+
+All 7 txs `success:true`, verified individually via `/tx?hash=`
+(height + `success:true` — all match). Heights 1562585–1562606
+(not consecutive — 1562586–1562592, 1562594, 1562596–1562600,
+1562603, 1562605 are other submitters' txs). Total gas used
+410,653,921. Balance 95,970,100 → 95,270,100ugnot (spent
+700,000ugnot ≈ 410,654 fees + ≈ 289,346 deposits/charges). Still
+9/9 parked afterwards — the fresh submissions replaced the parked
+entries; gpao enablement still pending. The hourly gpao watch keeps
+running.
+
 ### Re-check activation (do this before claiming anything live)
 
 ```bash

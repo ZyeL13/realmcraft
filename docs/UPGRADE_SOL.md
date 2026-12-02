@@ -701,3 +701,94 @@ quests only): 2/2 `success:true`, heights 1562075 and 1562077 (not
 consecutive — 1562076 is another submitter's tx), balance 96,170,100
 → 95,970,100ugnot; still 9/9 parked. Full table:
 `docs/DEPLOYMENT.md` § Re-submission #5.
+
+## 5. Fixed — UP-06–UP-10 Render/UX batch (2 Dec 2026, commit `da7d7af`)
+
+User approved §5 step 3 ("Gas", 2 Dec 09:13 WIB). All five items
+implemented, verified, and re-submitted as re-submission #6 (7/7
+`success:true`, heights 1562585–1562606; full table:
+`docs/DEPLOYMENT.md` § Re-submission #6).
+
+- **UP-06 — Fixed.** `realms/r1-world/render.gno`: the dashboard
+  "More:" line builds the shared `/player/<addr>/` prefix and uses
+  it for inventory, techniques, and cultivation. Verified on local
+  gnodev: the dashboard shows
+  `` `/player/<addr>/inventory` ``, `` `/player/<addr>/techniques` ``,
+  `` `/player/<addr>/cultivation` `` and no bare `/techniques` or
+  `/cultivation`. Regression test:
+  `TestRenderDashboardLinksAndReadiness`.
+- **UP-07 — Fixed.** `realms/r8-quests/render.gno`: the quest list
+  is quest-specific — ashen-guardian shows "Complete with:
+  `FightGuardian()`" (victory auto-completes it) and the other
+  three show "Complete with: `CompleteQuest(\"<id>\")`". The page
+  never prints `CompleteQuest("ashen-guardian")` anymore. Verified
+  by rendering the quest list on local gnodev. Regression test:
+  `TestRenderGuardianInstructions`.
+- **UP-08 — Fixed.** `realms/r8-quests/render.gno` +
+  `quests.gno`: the status page computes `power :=
+  GuardianPower(addr)` once and derives `chance :=
+  rules.GuardianChance(power)`, reusing both in the display
+  branches; `FightGuardian` drops the preliminary `guardian[me] =
+  rec` write (per-outcome writes kept — a panic reverts the tx
+  anyway). Note, correcting this report: the benefit text's "two
+  full ListByOwner scans" was stale — UP-03 moved GuardianPower to
+  the equipped index and UP-05 indexed owner lists, so the saving
+  is smaller now; the double-compute itself was still real. The
+  outcome is identical: status page shows "Combat power 126 — win
+  chance 36%", matching the live getters, and the existing
+  `TestFightGuardianDefeatAndCooldown` (which pins the post-defeat
+  record exactly) still passes. Regression test:
+  `TestRenderGuardianPowerChanceConsistent`.
+- **UP-09 — Fixed.** `realms/r3-cultivation/cultivation.gno` +
+  `render.gno`, `realms/r8-quests/render.gno`,
+  `realms/r1-world/render.gno`: new read-only getter
+  `LastCultivateHeight(addr) (int64, bool)`; the cultivation player
+  page, the quest status page, and the world dashboard show "ready
+  now" or remaining blocks + ready-at height, each against one
+  `runtime.ChainHeight()` read per render. Verified on local gnodev
+  at known heights: first cultivate at height 24 → "ready in 3
+  blocks (height 29)" at 26, "ready now" at 29; guardian defeat at
+  height 98 → "Ready to fight again in 10 blocks (height 113)" at
+  103, "Ready to fight again now" at 113 (dashboard shows the same
+  readiness). Regression tests:
+  `TestRenderCultivateReadiness`, `TestRenderGuardianReadiness`.
+- **UP-10 — Fixed.** `realms/r2-players/render.gno`,
+  `realms/r4-artifacts/render.gno` + `artifacts.gno`,
+  `realms/r6-sects/render.gno` + `sects.gno`,
+  `realms/r1-world/render.gno`, `realms/r7-crafting/render.gno`:
+  offset routes + Previous/Next links for the players leaderboard
+  (`leaderboard/<offset>`, 10/page), artifact catalog
+  (`catalog/<offset>`, 50/page) + owner lists
+  (`player/<addr>/<offset>`, 50/page), both sect directories
+  (`sects/page/<offset>`, `sects/<offset>`, 50/page), sect member
+  lists (`sects/<id>/members/<offset>`, 50/page, join order via the
+  new per-sect `memberOrder` index maintained on join/leave), the
+  world inventory (`player/<addr>/inventory/<offset>`, 10/page), and
+  the crafting profile (`player/<addr>/<offset>`, 50/page). An
+  out-of-range offset is an empty page with an out-of-range note
+  and a recovery link — never the empty-collection text; the world
+  leaderboard's out-of-range page no longer says "No cultivators
+  yet" when the total is positive. New getter
+  `CountOwnedCraftedBy(addr)` (artifacts) keeps the crafting
+  profile's crafted-still-owned count exact while its list pages.
+  Verified on local gnodev at page 1 / page 2 / out-of-range with
+  12 characters, 11 artifacts, and a 2-member sect. Regression
+  tests: `TestLeaderboardPaged`, `TestCatalogPaged`,
+  `TestOwnerPaged`, `TestCountOwnedCraftedBy`,
+  `TestListMembersPaged`, `TestRenderSectMembersPaged`,
+  `TestRenderInventoryPaged`, `TestRenderSectsPaged`,
+  `TestRenderPlayerPaged`.
+
+Verification: `gno fmt -diff` clean, lint clean, **129/129 tests**
+(115 + 14 new), gnodev smoke 96/0/0, qrender verification 85/0 on
+an isolated local chain (renamed `gnodev-qr` binary, ports
+26679/8897, separate keybase). `docs/CONTRACTS.md` updated for the
+new routes and getters; `docs/TUTORIAL.md` §11 lists the full
+subpage routes and the new paged Render routes. Re-submission #6
+(players, artifacts, cultivation, sects, crafting, quests, world):
+7/7 `success:true`, heights 1562585–1562606, total gas
+410,653,921; balance 95,970,100 → 95,270,100ugnot; still 9/9
+parked. Gas-wanted lesson: sects used 80,628,494 gas — past the old
+80M `deploy.sh` cap — so the default is now 100M.
+
+Remaining open from this review: UP-11 onwards.

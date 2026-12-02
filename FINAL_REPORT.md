@@ -189,6 +189,23 @@ now **115/115 PASS** (112 + 3 new regression tests:
 (`.smoke-runs/run-up05-fix.log`). Gas before/after on local gnodev:
 see `docs/DEPLOYMENT.md` § Re-submission #5.
 
+**UP-06–UP-10 fix round (2 Dec 2026, commit `da7d7af`):** the suite
+is now **129/129 PASS** (115 + 14 new regression tests:
+`TestLeaderboardPaged`, `TestCatalogPaged`, `TestOwnerPaged`,
+`TestCountOwnedCraftedBy`, `TestListMembersPaged`,
+`TestRenderSectMembersPaged`, `TestRenderCultivateReadiness`,
+`TestRenderGuardianInstructions`,
+`TestRenderGuardianPowerChanceConsistent`,
+`TestRenderGuardianReadiness`,
+`TestRenderDashboardLinksAndReadiness`, `TestRenderInventoryPaged`,
+`TestRenderSectsPaged`, `TestRenderPlayerPaged`), `fmt -diff` clean,
+`lint` clean, gnodev smoke 96/0/0, plus a dedicated qrender
+verification on an isolated local chain (85/0 — every fixed page
+rendered and checked at page 1 / page 2 / out-of-range, readiness
+at known heights, status power/chance against the live getters).
+Render-verification evidence and the full fix list: see
+`docs/DEPLOYMENT.md` § Re-submission #6.
+
 Key toolchain facts verified by probe (see `docs/VERIFIED_APIS.md`): the
 v1.8.0 `realm`/`cross()` model, `cur.Previous()` auth (never
 `unsafe.OriginCaller()`), `revive` abort assertions, `ChainHeight` /
@@ -319,6 +336,32 @@ log; raw log `/root/realmcraft/.deploy-real.log`.
   total gas 124,004,947. Balance 96,170,100 → 95,970,100ugnot (spent
   200,000). Still 9/9 parked afterwards. Full tx table:
   `docs/DEPLOYMENT.md` § Re-submission #5.
+- **Re-submission #6 — UP-06–UP-10 fixes (2 Dec 2026, commit
+  `da7d7af`).** User approved the next five Sol upgrade-review items
+  (`docs/UPGRADE_SOL.md` §5 step 3): dashboard subpage routes fixed
+  to the shared `/player/<addr>/` prefix; the guardian quest now
+  directs to `FightGuardian()` (the other three keep
+  `CompleteQuest`); guardian power is computed once per render and
+  the preliminary record write is dropped; cooldown readiness ("ready
+  now" or remaining blocks + ready-at height) is shown on the
+  cultivation page, the quest status page, and the world dashboard;
+  pagination is reachable through Render (offset routes + Previous/
+  Next links, out-of-range offsets distinguished from empty
+  collections) for the players leaderboard, artifact catalog + owner
+  lists, both sect directories, sect member lists (new join-order
+  index), the world inventory and sect directory, and the crafting
+  profile. Verified: fmt/lint clean, **129/129 tests** (115 + 14
+  new), gnodev smoke 96/0/0, qrender verification 85/0 on an
+  isolated local chain. Only the 7 changed packages re-submitted
+  (players, artifacts, cultivation, sects, crafting, quests, world;
+  rules/techniques unchanged, types live): 7/7 simulations OK, 7/7
+  broadcasts `success:true`, heights 1562585–1562606 (not
+  consecutive — the gaps are other submitters' txs), total gas
+  410,653,921. Balance 95,970,100 → 95,270,100ugnot (spent
+  700,000). Still 9/9 parked afterwards. Full tx table:
+  `docs/DEPLOYMENT.md` § Re-submission #6. Gas-wanted lesson:
+  sects used 80,628,494 gas — past the old 80M `deploy.sh` cap, so
+  the default is now 100M.
 - **Earlier blockers, all resolved:** SSH auth from this VM to the VPS
   (root cause: ssh looks in `/root/.ssh/`, key at
   `/home/hatch/.ssh/id_ed25519` — pass `-i` + proxy wrapper); the

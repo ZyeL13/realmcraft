@@ -45,13 +45,13 @@ KEY="${KEY:-}"
 RPC="${RPC:-https://rpc.onyx.testnets.gno.land:443}"
 CHAINID="${CHAINID:-onyx-1}"
 GAS_FEE="${GAS_FEE:-100000ugnot}"
-GAS_WANTED="${GAS_WANTED:-80000000}"
-# Gas defaults measured on Onyx 30 Nov 2026 (DRY_RUN, 10/10 OK):
-# max gas used was sects 60,355,930; wanted = max x 1.25 rounded up.
-# Fee at the observed price (1ugnot/1000gas) is ~60,356ugnot for the
-# largest package; 100,000ugnot covers 80M gas with margin. The old
-# defaults (5,000ugnot / 5,000,000) failed: players alone used
-# 37,970,282 gas ("out of gas" in simulation).
+GAS_WANTED="${GAS_WANTED:-100000000}"
+# Gas defaults measured on Onyx 30 Nov 2026 (DRY_RUN, 10/10 OK), raised
+# 2 Dec 2026 (re-submission #6): sects simulation used 80,628,494 gas —
+# past the old 80M cap — and artifacts broadcast at 79,083,535. Wanted is
+# a cap, not a charge: the fee stays ~gas-used/1000 (1ugnot/1000gas), so
+# 100M costs nothing extra. The old defaults (5,000ugnot / 5,000,000)
+# failed: players alone used 37,970,282 gas ("out of gas" in simulation).
 # Storage deposit ceiling per package. Start here; if the chain rejects a
 # package for insufficient deposit, raise MAX_DEPOSIT and re-run (addpkg is
 # idempotent per path only for NEW paths — a failed deploy leaves the path free).
