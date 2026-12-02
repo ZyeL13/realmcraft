@@ -544,8 +544,11 @@ gnodev.*
   command. **Known page bug (2 Dec 2026):** the panel's in-browser query
   currently fails with `Request failed in this browser: Cannot set
   properties of null (setting 'textContent')`, both on load and on the
-  "Query Render" button — the page's `updateBanner()` writes to a
-  `banner-text` element that does not exist in `index.html`. The curl
+  "Query Render" button — the page's `updateBanner()` (`frontend/app.js:505`)
+  replaces `#deploy-banner`'s `innerHTML`, which destroys the `#banner-text`
+  span living inside it, so the next banner update finds no such element and
+  the write throws (the first update already writes to a detached node, so
+  the banner text never visibly updates either). The curl
   command the panel prints is the working fallback until that is fixed.
   This is why there is no screenshot of this panel in the tutorial.
 
