@@ -825,3 +825,44 @@ func TestRenderSanitizesSectNameAndMotto(cur realm, t *testing.T) {
 		}
 	}
 }
+
+// TestListSectsPagedWindowFirst (UP-01): pages must match the live-ID
+// index window, verified against raw liveIDs (same package) for a
+// matrix of offsets/limits, including edges.
+func TestListSectsPagedWindowFirst(cur realm, t *testing.T) {
+	_, totalBefore := ListSectsPaged(0, 50)
+	secFounder(cur, address("g1wfsa0000000000000000000000000000000000000"), "Wfsa", "Window Sect A", 920000)
+	secFounder(cur, address("g1wfsb0000000000000000000000000000000000000"), "Wfsb", "Window Sect B", 920100)
+	secFounder(cur, address("g1wfsc0000000000000000000000000000000000000"), "Wfsc", "Window Sect C", 920200)
+	total := totalBefore + 3
+	for _, tc := range [][2]int64{{0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 10}, {3, 10}, {0, 50}} {
+		off := totalBefore + tc[0]
+		lim := tc[1]
+		page, tot := ListSectsPaged(off, lim)
+		if tot != total {
+			t.Errorf("ListSectsPaged(%d,%d): expected total %d, got %d", off, lim, total, tot)
+		}
+		end := off + lim
+		if end > total {
+			end = total
+		}
+		var want []int64
+		if off < total {
+			want = liveIDs[off:end]
+		}
+		if len(page) != len(want) {
+			t.Errorf("ListSectsPaged(%d,%d): expected %d entries, got %d", off, lim, len(want), len(page))
+			continue
+		}
+		for i, w := range want {
+			if page[i].ID != w {
+				t.Errorf("ListSectsPaged(%d,%d): entry %d expected sect #%d, got #%d", off, lim, i, w, page[i].ID)
+			}
+		}
+	}
+	// Offset exactly at the end: empty page + total, not an error.
+	empty, tot := ListSectsPaged(total, 10)
+	if len(empty) != 0 || tot != total {
+		t.Errorf("ListSectsPaged(total,10): expected empty + total %d, got %d entries total %d", total, len(empty), tot)
+	}
+}

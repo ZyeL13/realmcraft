@@ -23,6 +23,13 @@ var (
 	// order records addresses in creation order, so ListPlayers can
 	// return players deterministically (map iteration order is not).
 	order []address
+	// names indexes occupied display names by their folded form, so
+	// CreateCharacter checks uniqueness in O(1) instead of scanning
+	// every player and folding every name (~143k gas per existing
+	// player; registration crossed the 20M default gas-wanted at
+	// N≈103 — UP-02). The only writer is CreateCharacter, and names
+	// are never renamed or freed, so no backfill or sync is needed.
+	names map[string]bool
 )
 
 func init() {
@@ -31,6 +38,7 @@ func init() {
 	lastHarvest = make(map[address]map[string]int64)
 	total = 0
 	order = make([]address, 0)
+	names = make(map[string]bool)
 }
 
 // requireUser returns the calling user address, panicking unless this is a
@@ -92,11 +100,11 @@ func CreateCharacter(cur realm, name string) {
 		panic("players: invalid name (2-24 chars, letters/digits/space/_/-)")
 	}
 	// Display names must be unique (case-insensitive) so the leaderboard
-	// cannot show two indistinguishable entries. (RT-01.)
-	for _, addr := range order {
-		if foldName(players[addr].Name) == foldName(name) {
-			panic("players: name already taken")
-		}
+	// cannot show two indistinguishable entries. (RT-01.) The folded
+	// name is looked up in the names index (UP-02) instead of scanning
+	// every player.
+	if names[foldName(name)] {
+		panic("players: name already taken")
 	}
 	players[me] = types.Player{
 		Addr:          me,
@@ -119,6 +127,7 @@ func CreateCharacter(cur realm, name string) {
 	lastHarvest[me] = make(map[string]int64)
 	total++
 	order = append(order, me)
+	names[foldName(name)] = true
 }
 
 // --- interrealm mutators (caller-path checked) ---
@@ -429,18 +438,33 @@ func pagePlayers(all []types.Player, offset, limit int64) ([]types.Player, int64
 	return all[offset:end], total
 }
 
-// ListPlayers returns all players in creation order (CreatedHeight, then
+// ListPlayers returns players in creation order (CreatedHeight, then
 // address as tiebreak — the order slice records insertion order),
 // paginated, plus the total number of registered characters.
+//
+// Window-first (UP-01): only the requested window is copied — the old
+// implementation materialized every player record before slicing, so a
+// 10-entry page cost ~94k gas per registered player (~17M gas at N=150
+// and past an 80M budget at ~810 players). An offset past the end
+// returns an empty page early, so a huge offset never reaches the
+// offset+limit sum.
 func ListPlayers(offset, limit int64) ([]types.Player, int64) {
 	limit = validatePage(offset, limit)
-	all := make([]types.Player, 0, len(order))
-	for _, addr := range order {
+	total := int64(len(order))
+	if offset >= total {
+		return make([]types.Player, 0), total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	out := make([]types.Player, 0, end-offset)
+	for _, addr := range order[offset:end] {
 		if p, ok := players[addr]; ok {
-			all = append(all, p)
+			out = append(out, p)
 		}
 	}
-	return pagePlayers(all, offset, limit)
+	return out, total
 }
 
 // higherRank reports whether a outranks b in the leaderboard order: XP

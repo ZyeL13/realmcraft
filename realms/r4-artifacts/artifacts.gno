@@ -20,11 +20,41 @@ import (
 var (
 	artifacts map[int64]types.Artifact
 	nextID    int64
+	// equipped indexes owner -> category -> equipped artifact ID, so
+	// equip, unequip, count and combat-power reads never scan the whole
+	// artifact map (UP-03). At most one artifact per category is
+	// equipped at a time, so the index holds at most one ID per
+	// category per owner. Writers: Equip, Unequip, Transfer
+	// (auto-unequips). MintArtifact creates artifacts unequipped.
+	// Invariant: a.Equipped == (equipped[a.Owner][a.Category] == a.ID).
+	equipped map[address]map[string]int64
 )
 
 func init() {
 	artifacts = make(map[int64]types.Artifact)
 	nextID = 1
+	equipped = make(map[address]map[string]int64)
+}
+
+// setEquipped records id as owner's equipped artifact for category.
+func setEquipped(owner address, category string, id int64) {
+	m := equipped[owner]
+	if m == nil {
+		m = make(map[string]int64)
+		equipped[owner] = m
+	}
+	m[category] = id
+}
+
+// clearEquipped drops owner's equipped entry for category, but only if
+// it currently points at id (defensive: never clear another artifact's
+// slot).
+func clearEquipped(owner address, category string, id int64) {
+	if m, ok := equipped[owner]; ok {
+		if cur, ok := m[category]; ok && cur == id {
+			delete(m, category)
+		}
+	}
 }
 
 // requireUser returns the calling user address, panicking unless this is a
@@ -124,6 +154,9 @@ func Transfer(cur realm, id int64, to address) {
 	if to == me {
 		panic("artifacts: cannot transfer to yourself")
 	}
+	if a.Equipped {
+		clearEquipped(me, a.Category, id)
+	}
 	a.Owner = to
 	a.Equipped = false
 	artifacts[id] = a
@@ -132,18 +165,21 @@ func Transfer(cur realm, id int64, to address) {
 // Equip equips an artifact. User only; the caller must own it. Equipping
 // unequips any other equipped artifact of the same category owned by the
 // caller, so at most one artifact per category is equipped at a time.
+// The equipped index (UP-03) finds that artifact in O(1) instead of
+// scanning the whole map.
 func Equip(cur realm, id int64) {
 	me := requireUser(cur)
 	a := mustExist(id)
 	if a.Owner != me {
 		panic("artifacts: only the owner can equip this artifact")
 	}
-	for oid, o := range artifacts {
-		if oid != id && o.Owner == me && o.Equipped && o.Category == a.Category {
+	if cur, ok := equipped[me][a.Category]; ok && cur != id {
+		if o, ok := artifacts[cur]; ok {
 			o.Equipped = false
-			artifacts[oid] = o
+			artifacts[cur] = o
 		}
 	}
+	setEquipped(me, a.Category, id)
 	a.Equipped = true
 	artifacts[id] = a
 }
@@ -155,6 +191,9 @@ func Unequip(cur realm, id int64) {
 	a := mustExist(id)
 	if a.Owner != me {
 		panic("artifacts: only the owner can unequip this artifact")
+	}
+	if a.Equipped {
+		clearEquipped(me, a.Category, id)
 	}
 	a.Equipped = false
 	artifacts[id] = a
@@ -204,15 +243,28 @@ func pageArtifacts(all []types.Artifact, offset, limit int64) ([]types.Artifact,
 
 // ListArtifacts returns artifacts in ID order, paginated, plus the total
 // number of artifacts ever minted.
+//
+// Window-first (UP-01): only the requested ID window is fetched —
+// artifact IDs are contiguous (1..nextID-1, never deleted), so the
+// offset-th artifact is ID offset+1. The old implementation walked
+// the whole ID range and copied every record before slicing.
 func ListArtifacts(offset, limit int64) ([]types.Artifact, int64) {
 	limit = validatePage(offset, limit)
-	all := make([]types.Artifact, 0, len(artifacts))
-	for id := int64(1); id < nextID; id++ {
+	total := int64(len(artifacts))
+	if offset >= total {
+		return make([]types.Artifact, 0), total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	out := make([]types.Artifact, 0, end-offset)
+	for id := offset + 1; id <= end; id++ {
 		if a, ok := artifacts[id]; ok {
-			all = append(all, a)
+			out = append(out, a)
 		}
 	}
-	return pageArtifacts(all, offset, limit)
+	return out, total
 }
 
 // ListByOwnerPaged returns artifacts owned by addr in ID order,
@@ -255,13 +307,24 @@ func PlayerHasCrafted(addr address) bool {
 	return false
 }
 
-// CountEquipped returns how many artifacts addr currently has equipped.
-func CountEquipped(addr address) int {
-	n := 0
-	for _, a := range artifacts {
-		if a.Owner == addr && a.Equipped {
-			n++
+// EquippedList returns the artifacts addr currently has equipped, one
+// per category, from the equipped index (UP-03) — bounded by the
+// category count, never a scan of all artifacts. The order is
+// category-map order; callers must not rely on it (GuardianPower only
+// sums stats).
+func EquippedList(addr address) []types.Artifact {
+	out := make([]types.Artifact, 0, len(equipped[addr]))
+	for _, id := range equipped[addr] {
+		if a, ok := artifacts[id]; ok {
+			out = append(out, a)
 		}
 	}
-	return n
+	return out
+}
+
+// CountEquipped returns how many artifacts addr currently has equipped.
+// The equipped index holds exactly one entry per equipped artifact
+// (at most one per category), so this is the index size (UP-03).
+func CountEquipped(addr address) int {
+	return len(equipped[addr])
 }

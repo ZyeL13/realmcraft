@@ -565,3 +565,113 @@ func TestRenderSanitizesOwnerAddress(cur realm, t *testing.T) {
 		}
 	}
 }
+
+// TestListArtifactsWindowFirst (UP-01): ListArtifacts must return exactly
+// the requested ID window, verified against the raw artifact map and
+// nextID (same package) for a matrix of offsets/limits, including edges.
+func TestListArtifactsWindowFirst(cur realm, t *testing.T) {
+	owner := address("g1wfaowner0000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	before := TotalArtifacts()
+	for i := 0; i < 5; i++ {
+		mintAsCrafting(cur, owner, "Ember Blade", 1, "Weapon", 25, 0, 0, owner, "history", "Ashen Ruins")
+	}
+	total := before + 5
+	for _, tc := range [][2]int64{{0, 2}, {1, 2}, {2, 3}, {4, 1}, {4, 10}, {5, 10}, {0, 50}} {
+		off := before + tc[0]
+		lim := tc[1]
+		page, tot := ListArtifacts(off, lim)
+		if tot != total {
+			t.Errorf("ListArtifacts(%d,%d): expected total %d, got %d", off, lim, total, tot)
+		}
+		end := off + lim
+		if end > total {
+			end = total
+		}
+		var want []int64
+		if off < total {
+			for id := off + 1; id <= end; id++ {
+				want = append(want, id)
+			}
+		}
+		if len(page) != len(want) {
+			t.Errorf("ListArtifacts(%d,%d): expected %d entries, got %d", off, lim, len(want), len(page))
+			continue
+		}
+		for i, w := range want {
+			if page[i].ID != w {
+				t.Errorf("ListArtifacts(%d,%d): entry %d expected #%d, got #%d", off, lim, i, w, page[i].ID)
+			}
+		}
+	}
+	// Offset exactly at the end: empty page + total, not an error.
+	empty, tot := ListArtifacts(total, 10)
+	if len(empty) != 0 || tot != total {
+		t.Errorf("ListArtifacts(total,10): expected empty + total %d, got %d entries total %d", total, len(empty), tot)
+	}
+}
+
+// assertEquippedList checks EquippedList(owner) holds exactly the given
+// IDs (order-independent: the index iterates a category map) and that
+// CountEquipped agrees.
+func assertEquippedList(t *testing.T, owner address, want []int64) {
+	got := EquippedList(owner)
+	if len(got) != len(want) {
+		t.Errorf("expected EquippedList(%q) to hold %d artifacts %v, got %+v", owner.String(), len(want), want, got)
+		return
+	}
+	seen := make(map[int64]bool)
+	for _, a := range got {
+		seen[a.ID] = true
+	}
+	for _, w := range want {
+		if !seen[w] {
+			t.Errorf("expected EquippedList(%q) to include #%d, got %+v", owner.String(), w, got)
+		}
+	}
+	if CountEquipped(owner) != len(want) {
+		t.Errorf("expected CountEquipped(%q) = %d, got %d", owner.String(), len(want), CountEquipped(owner))
+	}
+}
+
+// TestEquippedList (UP-03): the equipped index must track equip,
+// same-category swap, unequip and transfer-auto-unequip exactly, and
+// EquippedList must return exactly the equipped artifacts.
+func TestEquippedList(cur realm, t *testing.T) {
+	owner := address("g1eqowner000000000000000000000000000000000")
+	other := address("g1eqother000000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	blade1 := mintAsCrafting(cur, owner, "Ember Blade", 1, "Weapon", 25, 0, 0, owner, "history", "Ashen Ruins")
+	blade2 := mintAsCrafting(cur, owner, "Ember Blade", 1, "Weapon", 25, 0, 0, owner, "history", "Ashen Ruins")
+	ring := mintAsCrafting(cur, owner, "Ring of Flowing Qi", 2, "Ring", 0, 0, 30, owner, "history", "Azure River Valley")
+	plate := mintAsCrafting(cur, owner, "Mountain Heart Plate", 2, "Armor", 0, 30, 0, owner, "history", "Spirit Beast Forest")
+
+	testing.SetOriginCaller(owner)
+	// Nothing equipped yet.
+	assertEquippedList(t, owner, []int64{})
+	// Equip one weapon.
+	Equip(cross(cur), blade1)
+	assertEquippedList(t, owner, []int64{blade1})
+	// Same-category swap: blade1 out, blade2 in; count stays 1.
+	Equip(cross(cur), blade2)
+	assertEquippedList(t, owner, []int64{blade2})
+	if a, _ := GetArtifact(blade1); a.Equipped {
+		t.Errorf("expected blade1 unequipped after same-category swap")
+	}
+	// Two more categories alongside.
+	Equip(cross(cur), ring)
+	Equip(cross(cur), plate)
+	assertEquippedList(t, owner, []int64{blade2, ring, plate})
+	// Unequip one category.
+	Unequip(cross(cur), ring)
+	assertEquippedList(t, owner, []int64{blade2, plate})
+	// Transfer of an equipped artifact drops it from the sender's index.
+	Transfer(cross(cur), plate, other)
+	assertEquippedList(t, owner, []int64{blade2})
+	assertEquippedList(t, other, []int64{})
+	// The new owner can equip it; the sender's index is unaffected.
+	testing.SetOriginCaller(other)
+	Equip(cross(cur), plate)
+	assertEquippedList(t, other, []int64{plate})
+	assertEquippedList(t, owner, []int64{blade2})
+}

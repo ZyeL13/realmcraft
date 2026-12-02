@@ -242,17 +242,17 @@ func GetGuardianRecord(addr address) (types.GuardianRecord, bool) {
 // GuardianPower computes a player's combat power from live state:
 // stage*20 + equipped artifact power + equipped defense/2 + total
 // technique levels*10 + equipped spirit bonus/5. Returns 0 for an
-// address with no character.
+// address with no character. Equipped artifacts come from the
+// artifacts realm's equipped index (UP-03), not a scan of every
+// artifact the player owns.
 func GuardianPower(addr address) int64 {
 	if !players.HasPlayer(addr) {
 		return 0
 	}
 	p := players.GetPlayer(addr)
 	power := int64(p.Stage) * 20
-	for _, a := range artifacts.ListByOwner(addr) {
-		if a.Equipped {
-			power += a.Power + a.Defense/2 + a.SpiritBonus/5
-		}
+	for _, a := range artifacts.EquippedList(addr) {
+		power += a.Power + a.Defense/2 + a.SpiritBonus/5
 	}
 	for _, lvl := range techniques.LearnedList(addr) {
 		power += int64(lvl) * 10

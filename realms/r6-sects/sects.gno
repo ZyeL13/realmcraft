@@ -363,10 +363,13 @@ func validatePage(offset, limit int64) int64 {
 // ListSectsPaged returns one page of sects in ID order plus the total
 // sect count, so callers can page (offset beyond the end returns an
 // empty page, not an error). Deleted sect IDs are skipped, never reused.
+//
+// Window-first (UP-01): only the requested window of the live-ID index
+// is copied (copySect deep-copies achievements) — the old implementation
+// copied every live sect before slicing.
 func ListSectsPaged(offset, limit int64) ([]types.Sect, int64) {
 	limit = validatePage(offset, limit)
-	all := ListSects()
-	total := int64(len(all))
+	total := int64(len(liveIDs))
 	if offset >= total {
 		return []types.Sect{}, total
 	}
@@ -374,7 +377,13 @@ func ListSectsPaged(offset, limit int64) ([]types.Sect, int64) {
 	if end > total {
 		end = total
 	}
-	return all[offset:end], total
+	out := make([]types.Sect, 0, end-offset)
+	for _, id := range liveIDs[offset:end] {
+		if s, ok := sects[id]; ok {
+			out = append(out, copySect(s))
+		}
+	}
+	return out, total
 }
 
 // GetMember returns a copy of a membership record.

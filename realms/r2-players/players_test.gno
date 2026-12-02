@@ -1,6 +1,7 @@
 package players
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -484,5 +485,104 @@ func TestRenderSanitizesUserNames(cur realm, t *testing.T) {
 	}
 	if !strings.Contains(lb, "''Alice''") {
 		t.Errorf("leaderboard missing sanitized name: %q", lb)
+	}
+}
+
+// TestListPlayersWindowFirst (UP-01): ListPlayers must return exactly
+// the requested window of creation order, verified against the raw
+// order slice (same package) for a matrix of offsets/limits, including
+// edges: limit past the end, offset at the end, offset beyond the end.
+func TestListPlayersWindowFirst(cur realm, t *testing.T) {
+	addrs := []address{
+		address("g1wfone00000000000000000000000000000000000"),
+		address("g1wftwo00000000000000000000000000000000000"),
+		address("g1wfthree000000000000000000000000000000000"),
+		address("g1wffour0000000000000000000000000000000000"),
+		address("g1wffive0000000000000000000000000000000000"),
+		address("g1wfsix00000000000000000000000000000000000"),
+	}
+	names := []string{"WfOne", "WfTwo", "WfThree", "WfFour", "WfFive", "WfSix"}
+	before := TotalPlayers()
+	for i, addr := range addrs {
+		testing.SetOriginCaller(addr)
+		testing.SetHeight(7000 + int64(i))
+		CreateCharacter(cross(cur), names[i])
+	}
+	total := before + 6
+	for _, tc := range [][2]int64{{0, 2}, {1, 2}, {2, 3}, {4, 2}, {5, 1}, {5, 10}, {6, 10}, {0, 50}} {
+		off := before + tc[0]
+		lim := tc[1]
+		page, tot := ListPlayers(off, lim)
+		if tot != total {
+			t.Errorf("ListPlayers(%d,%d): expected total %d, got %d", off, lim, total, tot)
+		}
+		end := off + lim
+		if end > total {
+			end = total
+		}
+		var want []address
+		if off < total {
+			want = order[off:end]
+		}
+		if len(page) != len(want) {
+			t.Errorf("ListPlayers(%d,%d): expected %d entries, got %d", off, lim, len(want), len(page))
+			continue
+		}
+		for i, w := range want {
+			if page[i].Addr != w {
+				t.Errorf("ListPlayers(%d,%d): entry %d expected %q, got %q", off, lim, i, w.String(), page[i].Addr.String())
+			}
+		}
+	}
+	// Offset exactly at the end: empty page + total, not an error.
+	empty, tot := ListPlayers(total, 10)
+	if len(empty) != 0 || tot != total {
+		t.Errorf("ListPlayers(total,10): expected empty + total %d, got %d entries total %d", total, len(empty), tot)
+	}
+}
+
+// TestNameIndexRetainsEarlyNames (UP-02): the folded-name index must
+// reject duplicates of names registered long before, not just recent
+// ones — the index is the only uniqueness check now that the full
+// scan is gone.
+func TestNameIndexRetainsEarlyNames(cur realm, t *testing.T) {
+	first := address("g1nifirst00000000000000000000000000000000")
+	testing.SetOriginCaller(first)
+	CreateCharacter(cross(cur), "NiFirst")
+	// Fill the index with 11 more distinct names.
+	for i := 0; i < 11; i++ {
+		addr := address("g1nifill" + strconv.Itoa(i) + "00000000000000000000000000000000")
+		testing.SetOriginCaller(addr)
+		CreateCharacter(cross(cur), "NiFill"+strconv.Itoa(i))
+	}
+	before := TotalPlayers()
+	// Duplicate of the FIRST name (12 registrations ago) still rejected.
+	dup := address("g1nidup00000000000000000000000000000000000")
+	testing.SetOriginCaller(dup)
+	aborted := revive(func() {
+		CreateCharacter(cross(cur), "NiFirst")
+	})
+	msg, ok := aborted.(string)
+	if !ok || !strings.Contains(msg, "name already taken") {
+		t.Errorf("expected early-name duplicate rejection, got %#v", aborted)
+	}
+	// Case variant of an early filler name also rejected.
+	testing.SetOriginCaller(dup)
+	aborted = revive(func() {
+		CreateCharacter(cross(cur), "nifill3")
+	})
+	msg, ok = aborted.(string)
+	if !ok || !strings.Contains(msg, "name already taken") {
+		t.Errorf("expected case-variant duplicate rejection, got %#v", aborted)
+	}
+	// A distinct name still succeeds.
+	fresh := address("g1nifresh00000000000000000000000000000000")
+	testing.SetOriginCaller(fresh)
+	CreateCharacter(cross(cur), "NiFresh")
+	if TotalPlayers() != before+1 {
+		t.Errorf("expected exactly 1 new player, total %d (was %d)", TotalPlayers(), before)
+	}
+	if HasPlayer(dup) {
+		t.Errorf("expected no character for rejected duplicate names")
 	}
 }
