@@ -753,6 +753,101 @@ All 7 txs `success:true`, verified individually via `/tx?hash=`
 entries; gpao enablement still pending. The hourly gpao watch keeps
 running.
 
+### Re-submission #7 — UP-11–UP-23 cleanup + polish batches (2 Dec 2026, commits `04ed3da` + `c54c609`)
+
+User approved queuing the last two §5 batches to completion with one
+re-submission of only the packages that actually changed
+(`docs/UPGRADE_SOL.md` §5 steps 4–5). Batch A (cleanup): UP-11
+batched player mutations (`ApplyCultivate` /
+`ApplyBreakthroughFailure` / `ApplyBreakthroughSuccess`, one write
+per action; `Cultivate` existence-only `HasPlayer` check); UP-12
+Craft preflight deleted, `ConsumeMaterials` failure message now
+names material + required + held; UP-13 count-only getters
+(`CountOwned`, `LearnedCount`, `CompletedCount`, `TotalQuests`)
+used by the world dashboard; UP-14 catalog ID dispatch; UP-22
+shared pagination primitives (`ValidatePage` / `PageWindow`,
+`MaxPageSize = 50`), non-panicking `LookupPlayer`, quests
+`markCompleted` + `grantRewards` shared by `CompleteQuest` and
+guardian victory, shared recipe-material formatting, tuning text
+derived from constants (`BreakthroughInsightXP = 5`,
+`GuardianHerbID = "spirit_herb"`); UP-23 cached inventory map,
+skip-unchanged resource writes, single profile lookup, direct
+learned-map sums (`TotalLevels`). Batch A also completed UP-17
+(`GrantSpirit` returns spirit actually gained; `Cultivate` replies
+`"+8 XP, +<gained> spirit"`), UP-18 (`CreateSect`/`JoinSect` reuse
+`mustHaveCharacter`'s result), and UP-19 (catalogue fetched once
+per render) — inseparable from the UP-11/UP-22 work. Batch B
+(polish): UP-15 verified already covered by UP-10 (sect member
+pages `sects/<id>/members/<offset>`, 50/page — rendered and
+confirmed on a local chain, no code change); UP-16 single material
+registry `MaterialLookup`; UP-20 recipe results show stats
+`(Power N, Defense N, Spirit Bonus N)`; UP-21 actionable technique
+pages (learned ID + energy cost + `LearnTechnique("<id>")` command
+below max level, on both the techniques realm and world pages) and
+a crafting-profile per-recipe material checklist with harvest
+locations. Nothing from the rejected list (§4) was implemented.
+
+Verification: `gno fmt -diff` clean, lint clean, **141/141 tests**
+(129 + 12 new regression tests across both batches), gnodev smoke
+96/0/0 after each batch (Batch A run
+`.redteam/runs/run-20261202-up11-23-smoke/`, Batch B run
+`.redteam/runs/run-20261202-up11-23-smoke2/`, both isolated ports +
+separate keybases), plus a dedicated qrender verification on an
+isolated local chain (renamed `gnodev-qr` binary, ports 26679/8897,
+separate keybase): **16/0** — UP-17 `+8 XP, +0 spirit` at full
+spirit and `+8 XP, +5 spirit` after spending; UP-15 member pages
+("Showing 2 of 2 members", out-of-range note at offset 50); UP-20
+stats on all three recipes; UP-21b checklist shortages with harvest
+locations; UP-21a learned lines with ID/cost/command on both
+technique pages; UP-13 dashboard counts; UP-22 cultivation home
+gains text + guardian cost text. Two script defects found and fixed
+during that run (keys created after the chain started are never
+pre-funded — `UnknownAddressError` — so keys must exist before
+`gnodev local` starts; and the gains-text check pointed at the
+cultivation player page instead of the home page) — both in the
+verification script, not the game code. `docs/CONTRACTS.md`
+updated for the new signatures/getters/renders; `docs/TUTORIAL.md`
+unchanged (it already documents "Power 25" for Ember Blade; no
+Batch B fix changes a player-facing instruction, message, or route
+it documents).
+
+All 9 packages whose code actually changed were re-submitted
+(rules, players, artifacts, cultivation, techniques, sects,
+crafting, quests, world — in dependency order; types unchanged and
+live — not touched), with the same flags as `deploy.sh`
+(`KEY=realmcraft7`, empty password via `-insecure-password-stdin`,
+`GAS_WANTED=100000000`): simulated first (`-simulate only`, 9/9
+OK), then broadcast (`-simulate test`). Synced to VPS via the
+tar-over-SSH method first (VPS HEAD verified `c54c609` = local
+HEAD); parked status checked FIRST via `vm/qinertpaths` (9/9
+parked, types live — no changed package was live). One defect
+found during the run: the broadcast script was written to /tmp,
+which was 100% full (512M tmpfs) — the script never reached the
+VPS and nothing broadcast; it was rewritten under
+`.redteam/runs/` and re-run cleanly.
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| rules | `sc6vK5N1XDP9av/YxetEnluwD8Am1EJ1U0YZTYr+dFE=` | 1563614 | 40,081,061 | PARKED (inert) |
+| players | `jQD90S4JHuGCE5c81PzlQWLBBPoR6TVd/pJ7tgMOBOg=` | 1563615 | 68,819,483 | PARKED (inert) |
+| artifacts | `bYAFD9XW6rfy9X+KpLDAcZM/fH0ykGETOAFlbaHfsII=` | 1563616 | 81,027,338 | PARKED (inert) |
+| cultivation | `o9Mh6hfy2UHBRA2miXWN6hUKxYUT/FlHJX+gGNZHrjg=` | 1563617 | 34,975,938 | PARKED (inert) |
+| techniques | `RQ32Arhgh62SF68tbbdMjdOFUoKosy/OlHV5N3RBtfw=` | 1563618 | 42,021,248 | PARKED (inert) |
+| sects | `oxz1iMDjMtPTEgJLjscMKm/mRDaF4mpJdl+KZGCZl+c=` | 1563619 | 80,909,099 | PARKED (inert) |
+| crafting | `m8bSk4J1FYr4zjCYivIvYk9UqdxkyZmxOn+uO9ylLSQ=` | 1563620 | 39,630,912 | PARKED (inert) |
+| quests | `2gqUAqyUispQ4mecRBfi2iXxXu07VdhjPwXs/rEr4pk=` | 1563621 | 65,690,913 | PARKED (inert) |
+| world | `stjDD621SLUrWdocpo7DZm8uZDHUChm97kWsLhnje74=` | 1563622 | 65,537,646 | PARKED (inert) |
+
+All 9 txs `success:true`, verified individually via `/tx?hash=`
+(height + `success:true` in the `Log` field + `GasUsed` — all
+match). Heights 1563614–1563622, consecutive (no other submitters'
+txs in between). Total gas used 518,693,638. Balance 95,270,100 →
+94,370,100ugnot (spent 900,000ugnot = 9 × 100,000 fee). Still 9/9
+parked afterwards — the fresh submissions replaced the parked
+entries; gpao enablement still pending. The hourly gpao watch
+keeps running. This completes UP-01 through UP-23: every item in
+the Sol upgrade review is now fixed or verified covered.
+
 ### Re-check activation (do this before claiming anything live)
 
 ```bash

@@ -881,8 +881,19 @@ Verification: `gno fmt -diff` clean, lint clean, **137/137 tests**
 smoke confirmed the UP-11 failure path live: "failure kept the
 material (spirit_stone x2) and the stage", "dashboard records
 FailedBreakthroughs 1"). `docs/CONTRACTS.md` updated for the new
-signatures/getters. Re-submission: see re-submission #7 (combined
-with Batch B — one re-submission of only the changed packages).
+signatures/getters. Re-submission #7 (combined with Batch B — one
+re-submission of only the changed packages): rules
+`sc6vK5N1XDP9av/YxetEnluwD8Am1EJ1U0YZTYr+dFE=` h1563614, players
+`jQD90S4JHuGCE5c81PzlQWLBBPoR6TVd/pJ7tgMOBOg=` h1563615, artifacts
+`bYAFD9XW6rfy9X+KpLDAcZM/fH0ykGETOAFlbaHfsII=` h1563616, cultivation
+`o9Mh6hfy2UHBRA2miXWN6hUKxYUT/FlHJX+gGNZHrjg=` h1563617, techniques
+`RQ32Arhgh62SF68tbbdMjdOFUoKosy/OlHV5N3RBtfw=` h1563618, sects
+`oxz1iMDjMtPTEgJLjscMKm/mRDaF4mpJdl+KZGCZl+c=` h1563619, crafting
+`m8bSk4J1FYr4zjCYivIvYk9UqdxkyZmxOn+uO9ylLSQ=` h1563620, quests
+`2gqUAqyUispQ4mecRBfi2iXxXu07VdhjPwXs/rEr4pk=` h1563621, world
+`stjDD621SLUrWdocpo7DZm8uZDHUChm97kWsLhnje74=` h1563622; all 9
+`success:true`, total gas 518,693,638; balance 95,270,100 →
+94,370,100ugnot; still 9/9 parked.
 
 ## 9. Fixed — UP-15–UP-21 polish batch (2 Dec 2026, commit TBD)
 
@@ -942,9 +953,11 @@ UP-22 cultivation home gains text + guardian cost text.
 checklist renders, actionable technique lines, UP-15 covered note).
 `docs/TUTORIAL.md` unchanged — it already documents "Power 25" for
 Ember Blade and no Batch B fix changes a player-facing instruction,
-message, or route it documents. Re-submission: see re-submission #7
-(combined with Batch A — one re-submission of only the changed
-packages).
+message, or route it documents. Re-submission #7 (combined with
+Batch A — one re-submission of only the changed packages): same 9
+txs as Batch A above (heights 1563614–1563622, all `success:true`,
+total gas 518,693,638; balance 95,270,100 → 94,370,100ugnot; still
+9/9 parked).
 
 Remaining open from this review: none — UP-01 through UP-23 are all
 fixed or verified covered.
