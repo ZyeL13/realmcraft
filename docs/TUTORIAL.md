@@ -541,16 +541,16 @@ gnodev.*
 - **Live Chain Data.** Queries the selected RPC directly (`abci_query`,
   `vm/qrender`) and shows exactly what the chain returns — markdown on
   success, the chain's error on failure — plus the equivalent curl
-  command. **Known page bug (2 Dec 2026):** the panel's in-browser query
-  currently fails with `Request failed in this browser: Cannot set
-  properties of null (setting 'textContent')`, both on load and on the
-  "Query Render" button — the page's `updateBanner()` (`frontend/app.js:505`)
-  replaces `#deploy-banner`'s `innerHTML`, which destroys the `#banner-text`
-  span living inside it, so the next banner update finds no such element and
-  the write throws (the first update already writes to a detached node, so
-  the banner text never visibly updates either). The curl
-  command the panel prints is the working fallback until that is fixed.
-  This is why there is no screenshot of this panel in the tutorial.
+  command. **Fixed 2 Dec 2026:** the panel's in-browser query used to fail
+  with `Request failed in this browser: Cannot set properties of null
+  (setting 'textContent')` — `updateBanner()` (`frontend/app.js:505`)
+  replaced `#deploy-banner`'s `innerHTML`, destroying the `#banner-text`
+  span living inside it, so the next banner update found no such element
+  and the write threw. The banner heading and body are now separate
+  elements updated via `textContent`; verified in a real browser (the old
+  code reproduces the error, the fixed code shows the banner and the
+  intended CORS/unreachable message). No screenshot of this panel was
+  captured in this tutorial run.
 
 ![The techniques panel: learned techniques and the sect-bound library, read from live Render.](images/tutorial/05-techniques.png)
 

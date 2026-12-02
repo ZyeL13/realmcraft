@@ -502,16 +502,23 @@
   }
 
   // --- banner: always names the chain + deployment state, from live data ---
+  // NOTE: the heading and the body are separate elements. Do NOT rewrite
+  // #deploy-banner's innerHTML here — doing so destroys the #banner-text
+  // span, so the next updateBanner() call finds null and throws
+  // ("Cannot set properties of null (setting 'textContent')"), which used
+  // to reject the Live Chain Data query promise (bug found 2 Dec 2026).
   function updateBanner() {
     var b = el("deploy-banner");
+    var h = el("banner-head");
     var t = el("banner-text");
+    if (!b || !h || !t) return;
     var chainKind = state.network ? classifyChain(state.network, state.rpc) : null;
     var chainWord = state.network
       ? ("chain " + state.network + (state.height ? (" · height " + state.height) : ""))
       : ("RPC " + state.rpc);
     if (!state.statusOk) {
       b.className = "banner unknown";
-      b.innerHTML = "<strong>RPC UNREACHABLE.</strong> ";
+      h.textContent = "RPC UNREACHABLE.";
       t.textContent = "Could not reach " + state.rpc + " from this browser (CORS or offline). " +
         "The curl command in the Live Chain Data panel queries the same endpoint — use that to check the chain. " +
         "Nothing on this page is live data until the RPC answers.";
@@ -522,7 +529,7 @@
       var kind = chainKind === "onyx" ? "ONYX TESTNET"
         : chainKind === "local" ? "LOCAL DEV CHAIN — nothing here is testnet"
         : "CHAIN " + state.network;
-      b.innerHTML = "<strong>⚠ NOT YET DEPLOYED — " + esc(kind) + ".</strong> ";
+      h.textContent = "⚠ NOT YET DEPLOYED — " + kind + ".";
       t.textContent = "Talking to " + chainWord + " at " + state.rpc + ". The realm path " +
         "returns the chain's own InvalidPkgPathError (" + (state.deployError || "package not found") +
         ") — shown verbatim in the Live panel. The play commands are ready to run after deployment.";
@@ -533,12 +540,12 @@
       var kind2 = chainKind === "onyx" ? "ONYX TESTNET — RealmCraft is LIVE."
         : chainKind === "local" ? "LOCAL DEV CHAIN — RealmCraft is LIVE here (dev chain, not testnet)."
         : "RealmCraft is LIVE on chain " + state.network + ".";
-      b.innerHTML = "<strong>✓ " + esc(kind2) + "</strong> ";
+      h.textContent = "✓ " + kind2;
       t.textContent = "Talking to " + chainWord + " at " + state.rpc + ". Render answered with real realm data.";
       return;
     }
     b.className = "banner unknown";
-    b.innerHTML = "<strong>" + esc(chainKind === "onyx" ? "ONYX TESTNET" : chainKind === "local" ? "LOCAL DEV CHAIN — nothing here is testnet" : "CHAIN " + (state.network || "?")) + " — DEPLOYMENT UNKNOWN.</strong> ";
+    h.textContent = (chainKind === "onyx" ? "ONYX TESTNET" : chainKind === "local" ? "LOCAL DEV CHAIN — nothing here is testnet" : "CHAIN " + (state.network || "?")) + " — DEPLOYMENT UNKNOWN.";
     t.textContent = "Talking to " + chainWord + " at " + state.rpc + ". The home Render query has not answered yet — deployment status will show here once it does.";
   }
 
