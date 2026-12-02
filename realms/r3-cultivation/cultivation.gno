@@ -35,27 +35,37 @@ func requireUser(cur realm) address {
 }
 
 // mustHaveCharacter returns the caller's player record, panicking if they
-// have no character yet.
+// have no character yet. (UP-22: one LookupPlayer call instead of
+// HasPlayer + GetPlayer.)
 func mustHaveCharacter(me address) types.Player {
+	p, ok := players.LookupPlayer(me)
+	if !ok {
+		panic("cultivation: no character for this address; call CreateCharacter first")
+	}
+	return p
+}
+
+// Cultivate meditates for one session: +CultivateXP XP and up to
+// +CultivateSpirit spirit (capped at MaxSpirit), at most once every
+// 5 blocks. The reply reports the spirit actually gained (UP-17): a
+// player at full spirit gains +0, not +5.
+func Cultivate(cur realm) string {
+	me := requireUser(cur)
+	// Existence only — no full-record fetch just to check it (UP-11).
+	// The batched ApplyCultivate below re-validates with mustExist.
 	if !players.HasPlayer(me) {
 		panic("cultivation: no character for this address; call CreateCharacter first")
 	}
-	return players.GetPlayer(me)
-}
-
-// Cultivate meditates for one session: +8 XP and +5 spirit, at most once
-// every 5 blocks.
-func Cultivate(cur realm) string {
-	me := requireUser(cur)
-	mustHaveCharacter(me)
 	now := runtime.ChainHeight()
 	if last, ok := lastCultivate[me]; ok && now-last < rules.CultivateCooldownBlocks {
 		panic("cultivation: still recovering; wait " + strconv.FormatInt(rules.CultivateCooldownBlocks-(now-last), 10) + " more blocks before cultivating again")
 	}
-	players.GrantXP(cross(cur), me, rules.CultivateXP)
-	players.GrantSpirit(cross(cur), me, rules.CultivateSpirit)
+	// UP-11: one player-record write (was GrantXP + GrantSpirit, two
+	// mutations, plus a full-record fetch above that discarded the copy).
+	gained := players.ApplyCultivate(cross(cur), me, rules.CultivateXP, rules.CultivateSpirit)
 	lastCultivate[me] = now
-	return "You breathe in the mountain air and cultivate. +8 XP, +5 spirit."
+	// UP-22: the gains come from the rule constants, not literals.
+	return "You breathe in the mountain air and cultivate. +" + strconv.FormatInt(rules.CultivateXP, 10) + " XP, +" + strconv.FormatInt(gained, 10) + " spirit."
 }
 
 // Breakthrough attempts to ascend to the next stage.
@@ -85,18 +95,19 @@ func Breakthrough(cur realm) (bool, string) {
 	attempts := p.Breakthroughs + p.FailedBreakthroughs
 	roll := rules.BreakthroughRoll(height, me, attempts)
 	if roll >= chance {
-		players.SpendSpirit(cross(cur), me, spiritCost)
-		players.RecordBreakthrough(cross(cur), me, false)
-		players.GrantXP(cross(cur), me, 5)
-		return false, "The breakthrough failed; the heavens were unmoved this time (roll " + strconv.Itoa(roll) + " against " + strconv.Itoa(chance) + "). You keep the insight: +5 XP."
+		// UP-11: one player-record write (was SpendSpirit +
+		// RecordBreakthrough(false) + GrantXP(insight), three).
+		players.ApplyBreakthroughFailure(cross(cur), me, spiritCost)
+		return false, "The breakthrough failed; the heavens were unmoved this time (roll " + strconv.Itoa(roll) + " against " + strconv.Itoa(chance) + "). You keep the insight: +" + strconv.FormatInt(rules.BreakthroughInsightXP, 10) + " XP."
 	}
-	players.SpendXP(cross(cur), me, xpCost)
-	players.SpendSpirit(cross(cur), me, spiritCost)
+	// UP-11: one player-record write for the player state (was SpendXP +
+	// SpendSpirit + SetStage + RecordBreakthrough(true), four); the
+	// material consumption stays a separate call — it mutates the
+	// material inventory, not the player record.
 	if matID != "" {
 		players.ConsumeMaterial(cross(cur), me, matID, matAmt)
 	}
-	players.SetStage(cross(cur), me, p.Stage+1)
-	players.RecordBreakthrough(cross(cur), me, true)
+	players.ApplyBreakthroughSuccess(cross(cur), me, xpCost, spiritCost)
 	return true, "You ascended to " + (p.Stage + 1).Name() + "!"
 }
 

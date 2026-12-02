@@ -713,3 +713,41 @@ func TestRenderGuardianReadiness(cur realm, t *testing.T) {
 		t.Errorf("expected ready-now after the cooldown: %q", status)
 	}
 }
+
+// TestCompletedCountAndTotalQuests (UP-13): the count-only getters must
+// agree with the copied CompletedList, before and after a completion.
+// (UP-22: completing craftsmans-proof here also exercises the shared
+// grantRewards path — the XP/rep assertions pin the consolidated
+// reward grants.)
+func TestCompletedCountAndTotalQuests(cur realm, t *testing.T) {
+	smith := address("g1up13smith000000000000000000000000000000")
+	testing.SetOriginCaller(smith)
+	players.CreateCharacter(cross(cur), "UpThirteen")
+	if CompletedCount(smith) != 0 {
+		t.Errorf("expected 0 completed quests for a fresh character, got %d", CompletedCount(smith))
+	}
+	if TotalQuests() != len(ListQuests()) {
+		t.Errorf("TotalQuests %d disagrees with ListQuests len %d", TotalQuests(), len(ListQuests()))
+	}
+	if TotalQuests() != 4 {
+		t.Errorf("expected 4 quests in the catalog, got %d", TotalQuests())
+	}
+	guardianGrant(cur, smith, "iron_ore", 2)
+	testing.SetOriginCaller(smith)
+	crafting.Craft(cross(cur), "ember-blade")
+	testing.SetOriginCaller(smith)
+	msg := CompleteQuest(cross(cur), "craftsmans-proof")
+	if !IsCompleted(smith, "craftsmans-proof") {
+		t.Errorf("expected craftsmans-proof completed, msg %q", msg)
+	}
+	if CompletedCount(smith) != 1 {
+		t.Errorf("expected 1 completed quest, got %d", CompletedCount(smith))
+	}
+	if len(CompletedList(smith)) != CompletedCount(smith) {
+		t.Errorf("CompletedCount %d disagrees with CompletedList len %d", CompletedCount(smith), len(CompletedList(smith)))
+	}
+	p := players.GetPlayer(smith)
+	if p.XP != 200 || p.Reputation != 15 {
+		t.Errorf("expected XP 200 rep 15 after craftsmans-proof (grantRewards), got %+v", p)
+	}
+}

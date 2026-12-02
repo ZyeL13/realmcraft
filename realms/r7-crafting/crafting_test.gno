@@ -101,9 +101,12 @@ func TestCraftMissingMaterialsAbortsAndConsumesNothing(cur realm, t *testing.T) 
 		recipe string
 		want   string
 	}{
-		{"ember-blade", "missing iron_ore x3"},
-		{"spirit-ring", "missing spirit_stone x1"},
-		{"mountain-plate", "missing iron_ore x2"},
+		// UP-12: the preflight "missing X xN" message is gone — the
+		// failure now comes from ConsumeMaterials and names the
+		// material, the required amount, and the amount held.
+		{"ember-blade", "insufficient material: iron_ore (need 3, have 1)"},
+		{"spirit-ring", "insufficient material: spirit_stone (need 1, have 0)"},
+		{"mountain-plate", "insufficient material: iron_ore (need 2, have 1)"},
 	}
 	for _, c := range cases {
 		aborted := revive(func() {
@@ -248,7 +251,7 @@ func TestDuplicateCraftOnlyWhileMaterialsLast(cur realm, t *testing.T) {
 		Craft(cross(cur), "ember-blade")
 	})
 	msg, ok := aborted.(string)
-	if !ok || !strings.Contains(msg, "missing iron_ore x3") {
+	if !ok || !strings.Contains(msg, "insufficient material: iron_ore (need 3, have 0)") {
 		t.Errorf("expected depleted-materials rejection, got %#v", aborted)
 	}
 	if CraftCount(erin) != 2 || TotalCrafted() != beforeTotal+2 {

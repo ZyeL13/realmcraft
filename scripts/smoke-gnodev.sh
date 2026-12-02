@@ -292,7 +292,9 @@ cultivate_times() {
     fi
     out="$(call "$KEY_A" "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation" "Cultivate")"; rc=$?
     echo "$out" | tee -a "$TRANSCRIPT" >/dev/null
-    if [ $rc -ne 0 ] || ! grep -qF '+8 XP, +5 spirit' <<<"$out"; then
+    # UP-17: the reply reports the spirit actually gained — +0 at full
+    # spirit, +5 after spending — so match the shape, not the +5.
+    if [ $rc -ne 0 ] || ! grep -qE '\+8 XP, \+[0-9]+ spirit' <<<"$out"; then
       echo "cultivate #$i failed: $out" >&2; return 1
     fi
     h="$(call_height)"; [ -n "$h" ] && LAST_CULT_H="$h"

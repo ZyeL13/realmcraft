@@ -155,7 +155,10 @@ type GuardianRecord struct {
 - Ashen Guardian combat constants + `GuardianChance(power int64) int` —
   `GuardianPower int64 = 120` (guardian's fixed power),
   `GuardianCooldownBlocks int64 = 15`, `GuardianSpiritCost int64 = 30`,
-  `GuardianHerbCost int64 = 1`, `GuardianDefeatHP int64 = 20`.
+  `GuardianHerbID string = "spirit_herb"`, `GuardianHerbCost int64 = 1`,
+  `GuardianDefeatHP int64 = 20`. The ashen-guardian quest Requirement
+  string is built by the unexported `guardianRequirement()` from these
+  constants (UP-22), so the quest page can never describe stale tuning.
   Player combat power = `stage*20 + equipped artifact power + equipped
   defense/2 + total technique levels*10 + equipped spirit bonus/5`.
   `GuardianChance` = `clamp(30 + (power - 120), 10, 90)` percent: 30% at
@@ -163,7 +166,15 @@ type GuardianRecord struct {
   roll reuses `BreakthroughRoll(height, addr, attempts)` with the
   guardian attempt count, so retries never replay the same roll.
 - `HarvestCooldownBlocks int64 = 10`
-- `CultivateCooldownBlocks int64 = 5`; `CultivateXP int64 = 8`; `CultivateSpirit int64 = 5`
+- `CultivateCooldownBlocks int64 = 5`; `CultivateXP int64 = 8`; `CultivateSpirit int64 = 5`;
+  `BreakthroughInsightXP int64 = 5` (XP kept after a failed breakthrough, UP-22)
+- `MaxPageSize int64 = 50`; `ValidatePage(offset, limit int64, who string) int64` —
+  panics `"who: offset must be >= 0"` / `"who: limit must be > 0"`, clamps limit to
+  MaxPageSize (UP-22: the shared pagination primitive — every realm's
+  validatePage delegates to it with its own name, so the wording is
+  unchanged); `PageWindow(total, offset, limit int64) (start, end int64)` —
+  the `[offset, offset+limit)` window clamped to total; an offset at or past
+  the end returns the empty window `(total, total)`.
 - `StarterMaterials() [2]MaterialReq` — spirit_herb x2, iron_ore x1.
 - `Locations() []Location` — 6 locations (verified against rules.gno):
   forgotten-mountain (spirit_stone x1, Body Tempering, "A cold, silent
@@ -184,8 +195,10 @@ type GuardianRecord struct {
 - `GetLocation(id string) (types.Location, bool)`,
   `GetRecipe(id string) (types.Recipe, bool)`,
   `GetTechnique(id string) (types.Technique, bool)`,
-  `GetQuest(id string) (types.QuestDef, bool)` — single-entry lookups over
-  the tables above.
+  `GetQuest(id string) (types.QuestDef, bool)` — single-entry lookups that
+  dispatch directly on ID (UP-14: no full-catalog scan — each row is
+  defined once in its switch, and the list APIs assemble the same rows
+  in ID order, so getter and list can never disagree).
 - `IsMaterial(id string) bool` — true for the six material IDs above;
   used by players.AddMaterial / ConsumeMaterialFor to reject unknown IDs.
 - `MaterialName(id string) string` — display names ("Spirit Herb",
@@ -249,8 +262,26 @@ Crossing (interrealm mutators — verify `cur.Previous().PkgPath()` exactly):
   amt > 0 or panic.
 - `SpendXP(cur realm, from address, amt int64)` — callers {cultivation, sects};
   amt > 0, sufficient balance or panic.
-- `GrantSpirit(cur realm, to address, amt int64)` — callers {cultivation, quests};
-  amt > 0; cap at MaxSpirit (excess discarded).
+- `GrantSpirit(cur realm, to address, amt int64) int64` — callers {cultivation, quests};
+  amt > 0; cap at MaxSpirit (excess discarded). RETURNS the amount actually
+  gained after the cap (UP-17 — 0 at full spirit); skips the record
+  write-back when nothing changed (UP-23).
+- `ApplyCultivate(cur realm, to address, xp, spirit int64) int64` — caller
+  {cultivation} ONLY. One player-record write applying a cultivate session
+  (+xp XP, up to +spirit spirit capped at MaxSpirit); returns the spirit
+  actually gained. (UP-11: replaces the GrantXP + GrantSpirit pair in
+  Cultivate.)
+- `ApplyBreakthroughFailure(cur realm, to address, spiritCost int64)` —
+  caller {cultivation} ONLY. One write: spirit cost + FailedBreakthroughs++
+  + BreakthroughInsightXP. (UP-11: replaces SpendSpirit +
+  RecordBreakthrough(false) + GrantXP(insight).)
+- `ApplyBreakthroughSuccess(cur realm, to address, xpCost, spiritCost int64)` —
+  caller {cultivation} ONLY. One write: XP/spirit costs + Stage++ with caps
+  from MaxSpiritForStage/MaxHPForStage + Spirit/HP renewed to the new maxima
+  + Breakthroughs++. (UP-11: replaces SpendXP + SpendSpirit + SetStage +
+  RecordBreakthrough(true).) The older `SetStage` / `RecordBreakthrough`
+  mutators are KEPT as the frozen binding interface — they are no longer
+  called by Breakthrough, but they still exist with the same signatures.
 - `SpendSpirit(cur realm, from address, amt int64)` — callers {cultivation,
   techniques, quests}; amt > 0, sufficient or panic.
 - `SetStage(cur realm, addr address, stage types.Stage)` — caller {cultivation}.
@@ -263,26 +294,35 @@ Crossing (interrealm mutators — verify `cur.Previous().PkgPath()` exactly):
 - `AddMaterial(cur realm, to address, matID string, amt int64)` — callers
   {world, quests}; amt > 0; matID must be a known material or panic.
 - `ConsumeMaterial(cur realm, from address, matID string, amt int64)` —
-  callers {cultivation}; sufficient or panic.
+  callers {cultivation}; sufficient or panic
+  `"players: insufficient material: <id> (need <n>, have <m>)"` (UP-12:
+  the failure names the material, the required amount, and the amount
+  held).
 - `ConsumeMaterials(cur realm, from address, m1, m2, m3 types.MaterialReq)` —
   caller {crafting}; checks ALL three (skip empty IDs) BEFORE deducting any.
   A repeated material ID across the three slots panics (audit F-06, Phase 2).
+  Failure panics with the same detailed message as ConsumeMaterial (UP-12).
 - `RecordHarvest(cur realm, addr address, locID string, height int64)` —
   caller {world}.
 - `RecordBreakthrough(cur realm, addr address, success bool)` — caller
   {cultivation}; increments Breakthroughs or FailedBreakthroughs.
 - `DamageHP(cur realm, addr address, amt int64)` — caller {quests}; reduces
   HP by amt, floored at 0 (never negative). The quests realm caps the
-  defeat damage itself so a fight never drops HP below 1.
+  defeat damage itself so a fight never drops HP below 1. Skips the
+  record write-back when HP didn't change (UP-23).
 - `RestoreHP(cur realm, addr address, amt int64)` — caller {quests};
-  restores HP by amt, capped at MaxHP (victory renewal).
+  restores HP by amt, capped at MaxHP (victory renewal). Skips the record
+  write-back when HP didn't change (UP-23).
 - `ConsumeMaterialFor(cur realm, from address, matID string, amt int64)` —
-  caller {quests}; removes one material, sufficient balance or panic;
+  caller {quests}; removes one material, sufficient balance or panic
+  (same detailed message as ConsumeMaterial, UP-12);
   matID must be a known material (rules.IsMaterial) or panic.
   This is the quests realm's own narrow mutator — `ConsumeMaterial`
   stays cultivation-only and its allow-list is NOT widened.
 Reads (plain functions): `HasPlayer(addr) bool`, `GetPlayer(addr) types.Player`
-(panic "player not found" if missing), `GetMaterial(addr, matID) int64`,
+(panic "player not found" if missing), `LookupPlayer(addr address) (types.Player, bool)` —
+the non-panicking lookup (UP-22: callers that need existence AND the record
+use this instead of HasPlayer + GetPlayer), `GetMaterial(addr, matID) int64`,
 `GetLastHarvest(addr, locID) int64`, `TotalPlayers() int64`,
 `ListPlayers(offset, limit int64) ([]types.Player, int64)` — all players
 in creation (insertion) order via the `order` slice (appended in
@@ -294,6 +334,9 @@ paginated, plus the total count.
 Pagination rules (shared): offset < 0 or limit <= 0 panics with a clear
 message; limit is clamped to 50 (never a panic); offset beyond the end
 returns an empty slice + the total (not an error). Returns are value copies.
+(UP-22: the validation + window arithmetic live in rules.ValidatePage /
+rules.PageWindow; each realm's validatePage delegates with its own name,
+so the panic wording is unchanged.)
 Trust note: interrealm mutators trust the calling realm to pass the true user
 address (it received it via its own `cur.Previous()`); the path check is the
 enforcement point. Document this in the realm file header.
@@ -310,19 +353,26 @@ State: `lastCultivate map[address]int64`.
 Crossing (user-facing):
 - `Cultivate(cur realm) string` — user only, must have character; cooldown
   CultivateCooldownBlocks since lastCultivate (panic "still recovering" if
-  too soon); players.GrantXP(cross(cur), me, 8) + players.GrantSpirit(...5);
-  record height; return message.
+  too soon); one player-record write via players.ApplyCultivate
+  (UP-11: was GrantXP + GrantSpirit, two mutations, plus a full-record
+  fetch just to check existence); record height; return
+  `"+8 XP, +<gained> spirit"` — the spirit figure is the amount actually
+  gained after the cap (UP-17: +0 at full spirit), derived from
+  rules.CultivateXP / rules.CultivateSpirit (UP-22).
 - `Breakthrough(cur realm) (bool, string)` — user only; must have character;
   if Stage == Ascendant panic "already ascendant"; reqs from
   rules.StageReq(stage); checks XP/spirit/material (panic with clear message
   if unmet — NO state change); roll = rules.BreakthroughRoll(height, me,
   player.Breakthroughs+player.FailedBreakthroughs); if roll >= chance:
-  players.SpendSpirit(cost), players.RecordBreakthrough(me, false),
-  players.GrantXP(me, 5) ("insight"); return (false, "failed...").
-  If success: players.SpendXP(cost), SpendSpirit(cost), ConsumeMaterial if
-  matID != "", SetStage(stage+1), RecordBreakthrough(me, true);
-  return (true, "ascended to <name>").
+  players.ApplyBreakthroughFailure(me, cost) — one write: spirit cost +
+  FailedBreakthroughs++ + BreakthroughInsightXP (UP-11, was three
+  mutations); return (false, "failed..."). If success:
+  players.ConsumeMaterial if matID != "", then
+  players.ApplyBreakthroughSuccess(me, xpCost, spiritCost) — one write for
+  the player state (UP-11, was four); return (true, "ascended to <name>").
   NOTE: on failure XP is NOT spent (only spirit), on success both are spent.
+  The failure message's "+5 XP" insight figure comes from
+  rules.BreakthroughInsightXP (UP-22).
 Reads: `Requirements(stage types.Stage) (xp, spirit int64, matID string, matAmt int64, chance int)`,
 `StageName(stage types.Stage) string`,
 `LastCultivateHeight(addr address) (int64, bool)` (UP-09: read-only getter
@@ -358,6 +408,9 @@ paginated, plus total),
 (ID order, paginated, plus total owned by addr),
 `TotalArtifacts() int64`, `PlayerHasCrafted(addr address) bool`,
 `CountEquipped(addr address) int`,
+`CountOwned(addr address) int` (UP-13: owned-artifact count from the
+owner index — the world dashboard used to load the whole owned list
+just to count it),
 `CountOwnedCraftedBy(addr address) int` (UP-10: how many artifacts addr
 both owns AND crafted — scans only the owner's ID slice, so the crafting
 profile can page the owned list while keeping the count exact).
@@ -416,6 +469,10 @@ Crossing:
 Reads: `GetTechnique(id string) (types.Technique, bool)`,
 `ListTechniques() []types.Technique`, `GetLevel(addr address, techID string) int`,
 `LearnedList(addr address) map[string]int` (return a COPY),
+`LearnedCount(addr address) int` (UP-13: count from the learned map —
+the dashboard used to copy the whole map just to count it),
+`TotalLevels(addr address) int` (UP-23: sum of learned levels, summing
+the map directly instead of copying it via LearnedList first),
 `IsRegistered(sectID int64, techID string) bool` (registry lookup).
 Render: `""` library table (sect-bound shown via OriginRealm, not SectID);
 `"player/<addr>"` learned list.
@@ -429,8 +486,10 @@ Crossing (user-facing):
   have character; ValidateName(name) (motto <= 80 chars, may be empty);
   player.SectID must be 0; cost 100 XP via players.SpendXP(cross(cur), me, 100);
   creates sect (Leader = founder), member rank Leader, players.SetSect(me, id).
+  (UP-18: the mustHaveCharacter result is reused for the SectID check —
+  no second GetPlayer fetch.)
 - `JoinSect(cur realm, sectID int64)` — user only; sect exists; player.SectID==0;
-  adds Member, MemberCount++, players.SetSect.
+  adds Member, MemberCount++, players.SetSect. (UP-18: same reuse.)
 - `LeaveSect(cur realm)` — user only; must be in a sect; if Leader and
   MemberCount > 1 panic "transfer leadership first"; remove member,
   MemberCount--, players.SetSect(me, 0). If the last member leaves, the
@@ -466,7 +525,7 @@ Reads: `GetSect(id int64) (types.Sect, bool)`, `ListSects() []types.Sect`,
 `ListSectsPaged(offset, limit int64) ([]types.Sect, int64)` (ID order;
 limit clamped to 50; offset beyond end returns empty + total),
 `GetMember(sectID int64, addr address) (types.Member, bool)`,
-`MemberSect(addr address) int64` (0 if none — read from players.GetPlayer),
+`MemberSect(addr address) int64` (0 if none — read from players.LookupPlayer),
 `GetSectReputation(id int64) int64` (panics "sect not found" if the sect
 does not exist), `ListMembersPaged(sectID, offset, limit int64)
 ([]types.Member, int64)` (UP-10: one page of a sect's members in JOIN
@@ -484,9 +543,13 @@ is an empty page with an out-of-range note, not the empty-collection text.
 State: `craftCounts map[address]int64`, `totalCrafted int64`.
 Crossing:
 - `Craft(cur realm, recipeID string) int64` — user only; must have character;
-  recipe must exist; check ALL materials via players.GetMaterial (panic
-  "missing <mat> x<amt>" if short); players.ConsumeMaterials(cross(cur), me,
-  r.Mats[0], r.Mats[1], r.Mats[2]); id := artifacts.MintArtifact(cross(cur),
+  recipe must exist; materials are checked-and-deducted atomically by
+  players.ConsumeMaterials(cross(cur), me, r.Mats[0], r.Mats[1], r.Mats[2])
+  (UP-12: the preliminary GetMaterial loop is gone — ConsumeMaterials
+  already checks every material before deducting any, and its failure now
+  names the material, the required amount, and the amount held, so the
+  old preflight's "missing <mat> x<amt>" detail is preserved in the new
+  message); id := artifacts.MintArtifact(cross(cur),
   me, r.ResultName, r.ResultRarity, r.ResultCategory, r.ResultPower,
   r.ResultDefense, r.ResultSpirit, types.RealmCrafting, me,
   "Forged by <playerName> from <mats> at <origin>", r.MaterialOrigin);
@@ -525,9 +588,12 @@ Crossing:
   artifacts.PlayerHasCrafted(me) check — every craft mints exactly one
   artifact with CraftedBy == me; PlayerHasCrafted itself is unchanged
   and still used by the artifacts Render page). sect-oath: player.SectID != 0.
-  Mark completed FIRST, then grant rewards: GrantXP, GrantSpirit,
-  AddMaterial if RewardMaterial != "", AddReputation; for sect-oath also
-  sects.RecordAchievement(cross(cur), sectID, "Oathsworn").
+  Mark completed FIRST, then grant rewards via the shared `grantRewards`
+  helper (UP-22: one reward mutator — XP, spirit, material, reputation,
+  each only when positive — replacing the 3–4 cross-realm calls each
+  completion used to make; the completion mark itself is the shared
+  `markCompleted` helper, used by CompleteQuest and the guardian victory);
+  for sect-oath also sects.RecordAchievement(cross(cur), sectID, "Oathsworn").
   Return reward summary string.
 - `FightGuardian(cur realm) (bool, string)` — user only; the Ashen
   Guardian combat encounter. Validation rejections panic BEFORE any
@@ -539,12 +605,14 @@ Crossing:
   persist on defeat; power = `stage*20 + equipped artifact power +
   equipped defense/2 + total technique levels*10 + equipped spirit
   bonus/5` (equipped = artifacts.ListByOwner with Equipped=true;
-  technique levels = techniques.LearnedList sum); chance =
+  technique levels = techniques.TotalLevels sum, UP-23 — the old code
+  copied the learned map via LearnedList just to sum it); chance =
   `rules.GuardianChance(power)`; roll =
   `rules.BreakthroughRoll(height, me, attempts)` (attempt count AFTER
   increment); success iff roll < chance. Victory: Victories++,
-  LastOutcome="victory", BestPower=max, mark completed FIRST, grant
-  rewards (150 XP, spirit_stone x1, rep +10 — the QuestDef rewards),
+  LastOutcome="victory", BestPower=max, mark completed FIRST (shared
+  `markCompleted` helper), grant rewards via the shared `grantRewards`
+  helper (150 XP, spirit_stone x1, rep +10 — the QuestDef rewards),
   RestoreHP to full; return (true, "Victory! ..."). Defeat: Defeats++,
   LastOutcome="defeat", DamageHP 20 floored so HP never drops below 1
   ("left barely standing", no soft-lock); return (false, "Defeat. ...").
@@ -553,6 +621,9 @@ Crossing:
 Reads: `IsCompleted(addr, questID string) bool`, `GetQuest(id string)
   (types.QuestDef, bool)`, `ListQuests() []types.QuestDef`,
   `CompletedList(addr address) []string`,
+  `CompletedCount(addr address) int` (UP-13: count from the completion
+  map — the dashboard used to build the copied list just to count it),
+  `TotalQuests() int` (UP-13: catalog size),
   `GetGuardianRecord(addr address) (types.GuardianRecord, bool)`,
   `GuardianPower(addr address) int64` (0 for an address with no
   character), `WinChance(addr address) int` (10..90, from live power).
@@ -585,12 +656,16 @@ Render (aggregator; call other realms' READ functions only):
 - `"player/<addr>"` — dashboard: profile (players), stage progress
   (cultivation.Requirements), cultivate readiness (from
   cultivation.LastCultivateHeight against one ChainHeight read — UP-09),
-  equipped artifacts count, learned techniques,
-  sect, quest completions, Ashen Guardian record (attempts/victories/
-  defeats, last outcome, current power + win chance, guardian readiness —
-  UP-09), and a "More:" line linking the real subpages with the shared
+  equipped artifacts count, learned techniques, sect, quest completions,
+  Ashen Guardian record (attempts/victories/defeats, last outcome,
+  current power + win chance, guardian readiness — UP-09), and a "More:"
+  line linking the real subpages with the shared
   `/player/<addr>/` prefix (UP-06: bare `/techniques` / `/cultivation`
-  used to land on the unknown-path page).
+  used to land on the unknown-path page). UP-13 note: the dashboard's
+  counts (owned artifacts, learned techniques, completed/total quests)
+  come from the count-only getters (artifacts.CountOwned,
+  techniques.LearnedCount, quests.CompletedCount / quests.TotalQuests),
+  not from loading the collections to count them.
 - `"player/<addr>/inventory"` — materials + first page (10) of artifacts;
   `"player/<addr>/inventory/<offset>"` — one page (10) with Previous/Next
   links (UP-10).

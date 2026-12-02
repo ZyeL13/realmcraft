@@ -115,8 +115,11 @@ func renderHome() string {
 	b.WriteString("1. `CreateCharacter(name)` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players`.\n")
 	b.WriteString("2. `Harvest(\"azure-river\")` here to gather Spirit Herbs.\n")
 	b.WriteString("3. `Cultivate()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation`, then `Breakthrough()`.\n\n")
-	b.WriteString("## Locations (" + strconv.Itoa(len(rules.Locations())) + ")\n\n")
-	for _, l := range rules.Locations() {
+	// UP-19: fetch the location catalog once and reuse it for the count
+	// and the iteration (the old code built the full list twice).
+	locs := rules.Locations()
+	b.WriteString("## Locations (" + strconv.Itoa(len(locs)) + ")\n\n")
+	for _, l := range locs {
 		b.WriteString("- **" + l.Name + "** (`" + l.ID + "`) — " + rules.MaterialName(l.MaterialID) +
 			" x" + strconv.FormatInt(l.MaterialAmt, 10) + " — requires " + l.MinStage.Name() + "\n")
 	}
@@ -175,15 +178,15 @@ func renderDashboard(addr address) string {
 	} else {
 		b.WriteString("- Cultivate: ready now\n")
 	}
-	arts := artifacts.ListByOwner(addr)
+	// UP-13: count-only getters — the dashboard used to load the whole
+	// owned-artifact list, the whole learned map, and the whole completed
+	// list just to print their lengths.
 	equipped := artifacts.CountEquipped(addr)
-	b.WriteString("- Artifacts: " + strconv.Itoa(len(arts)) + " owned (" +
+	b.WriteString("- Artifacts: " + strconv.Itoa(artifacts.CountOwned(addr)) + " owned (" +
 		strconv.Itoa(equipped) + " equipped)\n")
-	learned := techniques.LearnedList(addr)
-	b.WriteString("- Techniques learned: " + strconv.Itoa(len(learned)) + "\n")
-	done := quests.CompletedList(addr)
-	b.WriteString("- Quests completed: " + strconv.Itoa(len(done)) + " of " +
-		strconv.Itoa(len(quests.ListQuests())) + "\n")
+	b.WriteString("- Techniques learned: " + strconv.Itoa(techniques.LearnedCount(addr)) + "\n")
+	b.WriteString("- Quests completed: " + strconv.Itoa(quests.CompletedCount(addr)) + " of " +
+		strconv.Itoa(quests.TotalQuests()) + "\n")
 	rec, fought := quests.GetGuardianRecord(addr)
 	if !fought {
 		b.WriteString("- Ashen Guardian: never fought — combat power " +
@@ -278,7 +281,10 @@ func renderTechniques(addr address) string {
 	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Techniques\n\n")
 	b.WriteString("## Learned\n\n")
 	hasAny := false
-	for _, t := range techniques.ListTechniques() {
+	// UP-19: fetch the technique catalog once and reuse it for the
+	// Learned and Library sections (the old code built it twice).
+	allTechs := techniques.ListTechniques()
+	for _, t := range allTechs {
 		if lvl, ok := learned[t.ID]; ok && lvl > 0 {
 			b.WriteString("- **" + t.Name + "** — level " + strconv.Itoa(lvl) + "/" +
 				strconv.Itoa(t.MaxLevel) + "\n")
@@ -289,7 +295,7 @@ func renderTechniques(addr address) string {
 		b.WriteString("No techniques learned yet.\n")
 	}
 	b.WriteString("\n## Library\n\n")
-	for _, t := range techniques.ListTechniques() {
+	for _, t := range allTechs {
 		b.WriteString("- **" + t.Name + "** (`" + t.ID + "`) — requires " + t.MinStage.Name() +
 			", " + strconv.FormatInt(t.EnergyCost, 10) + " spirit, max level " + strconv.Itoa(t.MaxLevel))
 		if t.Prereq != "" {
@@ -368,14 +374,17 @@ func renderQuests() string {
 		b.WriteString(", reputation +" + strconv.FormatInt(q.RewardReputation, 10) + "\n\n")
 	}
 	b.WriteString("## The Ashen Guardian — combat\n\n")
+	// UP-22: the guardian cost/cooldown/defeat text is derived from the
+	// rule constants, not literals.
 	b.WriteString("Challenge the guardian with `FightGuardian()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests`. " +
-		"Each attempt costs 30 spirit + 1 Spirit Herb and attempts are " +
+		"Each attempt costs " + strconv.FormatInt(rules.GuardianSpiritCost, 10) + " spirit + " +
+		strconv.FormatInt(rules.GuardianHerbCost, 10) + " " + rules.MaterialName(rules.GuardianHerbID) + " and attempts are " +
 		strconv.FormatInt(rules.GuardianCooldownBlocks, 10) + " blocks apart.\n\n")
 	b.WriteString("Combat power = stage x20 + equipped artifact power + equipped defense / 2 + " +
 		"total technique levels x10 + equipped spirit bonus / 5. The guardian's power is " +
 		strconv.FormatInt(rules.GuardianPower, 10) + "; win chance is 30% at even power, " +
 		"+/-1% per power above/below, clamped to 10-90%. The roll is deterministic (block " +
-		"height, your address, attempt count) — choose an auspicious hour. Defeat costs 20 HP " +
+		"height, your address, attempt count) — choose an auspicious hour. Defeat costs " + strconv.FormatInt(rules.GuardianDefeatHP, 10) + " HP " +
 		"(never below 1); victory completes the quest, grants its rewards, and restores HP to full.\n")
 	return b.String()
 }

@@ -32,10 +32,12 @@ func Render(path string) string {
 	}
 	if len(parts) == 2 && parts[0] == "player" {
 		addr := address(parts[1])
-		if !HasPlayer(addr) {
+		// UP-23: one direct map read instead of HasPlayer + GetPlayer
+		// (two lookups).
+		p, ok := players[addr]
+		if !ok {
 			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
 		}
-		p := GetPlayer(addr)
 		var b strings.Builder
 		b.WriteString("# " + rules.SanitizeRender(p.Name) + "\n\n")
 		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")

@@ -64,12 +64,14 @@ func requireUser(cur realm) address {
 }
 
 // mustHaveCharacter returns the caller's player record, panicking if the
-// caller has no character yet.
+// caller has no character yet. (UP-22: one LookupPlayer call instead of
+// HasPlayer + GetPlayer.)
 func mustHaveCharacter(addr address) types.Player {
-	if !players.HasPlayer(addr) {
+	p, ok := players.LookupPlayer(addr)
+	if !ok {
 		panic("sects: no character for this address; call CreateCharacter first")
 	}
-	return players.GetPlayer(addr)
+	return p
 }
 
 // mySect returns the caller's sect and membership record, panicking if the
@@ -103,14 +105,15 @@ func requireLeader(me address) (types.Sect, types.Member) {
 // CreateSect founds a new sect for 100 XP. The founder becomes Leader.
 func CreateSect(cur realm, name string, motto string) int64 {
 	me := requireUser(cur)
-	mustHaveCharacter(me)
+	// UP-18: reuse mustHaveCharacter's result instead of fetching the
+	// player record a second time.
+	p := mustHaveCharacter(me)
 	if !rules.ValidateName(name) {
 		panic("sects: invalid sect name (2-24 chars, letters/digits/space/_/-)")
 	}
 	if !rules.ValidateMotto(motto) {
 		panic("sects: invalid motto (at most 80 chars, letters/digits/space and .,!?'\")")
 	}
-	p := players.GetPlayer(me)
 	if p.SectID != 0 {
 		panic("sects: already in a sect; leave it before founding a new one")
 	}
@@ -143,12 +146,13 @@ func CreateSect(cur realm, name string, motto string) int64 {
 // JoinSect adds the caller to an existing sect as a Member.
 func JoinSect(cur realm, sectID int64) {
 	me := requireUser(cur)
-	mustHaveCharacter(me)
+	// UP-18: reuse mustHaveCharacter's result instead of fetching the
+	// player record a second time.
+	p := mustHaveCharacter(me)
 	s, ok := sects[sectID]
 	if !ok {
 		panic("sects: sect not found")
 	}
-	p := players.GetPlayer(me)
 	if p.SectID != 0 {
 		panic("sects: already in a sect; leave it before joining another")
 	}
@@ -365,18 +369,11 @@ func ListSects() []types.Sect {
 }
 
 // validatePage panics on invalid pagination args (offset < 0 or
-// limit <= 0) and clamps the limit to 50, returning the effective limit.
+// limit <= 0) and clamps the limit to the shared maxPageSize, returning
+// the effective limit. (UP-22: delegates to rules.ValidatePage; the
+// panic wording is unchanged.)
 func validatePage(offset, limit int64) int64 {
-	if offset < 0 {
-		panic("sects: offset must be >= 0")
-	}
-	if limit <= 0 {
-		panic("sects: limit must be > 0")
-	}
-	if limit > 50 {
-		limit = 50
-	}
-	return limit
+	return rules.ValidatePage(offset, limit, "sects")
 }
 
 // ListSectsPaged returns one page of sects in ID order plus the total
@@ -389,15 +386,9 @@ func validatePage(offset, limit int64) int64 {
 func ListSectsPaged(offset, limit int64) ([]types.Sect, int64) {
 	limit = validatePage(offset, limit)
 	total := int64(len(liveIDs))
-	if offset >= total {
-		return []types.Sect{}, total
-	}
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	out := make([]types.Sect, 0, end-offset)
-	for _, id := range liveIDs[offset:end] {
+	start, end := rules.PageWindow(total, offset, limit)
+	out := make([]types.Sect, 0, end-start)
+	for _, id := range liveIDs[start:end] {
 		if s, ok := sects[id]; ok {
 			out = append(out, copySect(s))
 		}
@@ -430,15 +421,9 @@ func ListMembersPaged(sectID, offset, limit int64) ([]types.Member, int64) {
 		return []types.Member{}, 0
 	}
 	total := int64(len(order))
-	if offset >= total {
-		return []types.Member{}, total
-	}
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	out := make([]types.Member, 0, end-offset)
-	for _, addr := range order[offset:end] {
+	start, end := rules.PageWindow(total, offset, limit)
+	out := make([]types.Member, 0, end-start)
+	for _, addr := range order[start:end] {
 		if m, ok := members[sectID][addr]; ok {
 			out = append(out, m)
 		}
@@ -448,10 +433,10 @@ func ListMembersPaged(sectID, offset, limit int64) ([]types.Member, int64) {
 
 // MemberSect returns the sect ID a player belongs to (0 if none).
 func MemberSect(addr address) int64 {
-	if !players.HasPlayer(addr) {
-		return 0
+	if p, ok := players.LookupPlayer(addr); ok {
+		return p.SectID
 	}
-	return players.GetPlayer(addr).SectID
+	return 0
 }
 
 // GetSectReputation returns a sect's reputation (panics if no such sect).

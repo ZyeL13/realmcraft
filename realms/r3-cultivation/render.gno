@@ -18,10 +18,13 @@ func Render(path string) string {
 	if path == "" {
 		var b strings.Builder
 		b.WriteString("# RealmCraft — Cultivation\n\n")
-		b.WriteString("Sit, breathe, ascend. `Cultivate()` once every 5 blocks (+8 XP, +5 spirit). " +
+		b.WriteString("Sit, breathe, ascend. `Cultivate()` once every " +
+			strconv.FormatInt(rules.CultivateCooldownBlocks, 10) + " blocks (+" +
+			strconv.FormatInt(rules.CultivateXP, 10) + " XP, up to +" +
+			strconv.FormatInt(rules.CultivateSpirit, 10) + " spirit — the reply reports what you actually gained). " +
 			"`Breakthrough()` spends XP, spirit and a material to reach the next stage — " +
 			"the roll is deterministic, so choose an auspicious hour. A failed breakthrough " +
-			"costs only spirit and leaves +5 XP of insight.\n\n")
+			"costs only spirit and leaves +" + strconv.FormatInt(rules.BreakthroughInsightXP, 10) + " XP of insight.\n\n")
 		b.WriteString("| Stage | XP | Spirit | Material | Chance |\n")
 		b.WriteString("|---|---:|---:|---|---:|\n")
 		for s := types.StageMortal; s <= types.StageAscendant; s++ {

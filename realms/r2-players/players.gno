@@ -10,6 +10,7 @@ package players
 
 import (
 	"chain/runtime"
+	"strconv"
 
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
@@ -107,14 +108,17 @@ func CreateCharacter(cur realm, name string) {
 		panic("players: name already taken")
 	}
 	players[me] = types.Player{
-		Addr:          me,
-		Name:          name,
-		Stage:         types.StageMortal,
-		XP:            0,
-		HP:            100,
-		MaxHP:         100,
-		Spirit:        50,
-		MaxSpirit:     50,
+		Addr:  me,
+		Name:  name,
+		Stage: types.StageMortal,
+		XP:    0,
+		// UP-22: caps come from the stage table, not four hardcoded
+		// Mortal values — a stage-table change can no longer leave
+		// new characters on stale caps.
+		HP:            rules.MaxHPForStage(types.StageMortal),
+		MaxHP:         rules.MaxHPForStage(types.StageMortal),
+		Spirit:        rules.MaxSpiritForStage(types.StageMortal),
+		MaxSpirit:     rules.MaxSpiritForStage(types.StageMortal),
 		Reputation:    0,
 		SectID:        0,
 		CreatedHeight: runtime.ChainHeight(),
@@ -158,20 +162,104 @@ func SpendXP(cur realm, from address, amt int64) {
 }
 
 // GrantSpirit adds spirit, capped at MaxSpirit. Callers: cultivation, quests.
-func GrantSpirit(cur realm, to address, amt int64) {
+// It returns the spirit actually gained after the cap (UP-17), so callers
+// can report the true gain instead of the requested amount — a player at
+// full spirit gains 0. Callers that do not need the value may ignore it.
+func GrantSpirit(cur realm, to address, amt int64) int64 {
 	requireAnyCaller(cur, types.RealmCultivation, types.RealmQuests)
 	if amt <= 0 {
 		panic("players: GrantSpirit amount must be positive")
 	}
 	p := mustExist(to)
+	gained := amt
 	p.Spirit += amt
 	if p.Spirit > p.MaxSpirit {
+		gained -= p.Spirit - p.MaxSpirit
+		p.Spirit = p.MaxSpirit
+	}
+	// UP-23: no write-back when nothing changed (already at cap).
+	if gained != 0 {
+		players[to] = p
+	}
+	return gained
+}
+
+// ApplyCultivate applies one Cultivate session's gains in a single
+// player-record write: +xp XP and +spirit spirit (capped at MaxSpirit).
+// It returns the spirit actually gained after the cap (UP-17). Caller:
+// cultivation ONLY. This is the batched form of GrantXP + GrantSpirit
+// (UP-11): Cultivate used to perform two mutations plus a full-record
+// fetch just to check existence; it now performs one. The granular
+// mutators stay available for their other callers (quests still grants
+// XP/spirit separately).
+func ApplyCultivate(cur realm, to address, xp, spirit int64) int64 {
+	requireCaller(cur, types.RealmCultivation)
+	if xp <= 0 || spirit <= 0 {
+		panic("players: ApplyCultivate amounts must be positive")
+	}
+	p := mustExist(to)
+	gained := spirit
+	p.XP += xp
+	p.Spirit += spirit
+	if p.Spirit > p.MaxSpirit {
+		gained -= p.Spirit - p.MaxSpirit
 		p.Spirit = p.MaxSpirit
 	}
 	players[to] = p
+	return gained
 }
 
-// SpendSpirit removes spirit. Callers: cultivation, techniques, quests.
+// ApplyBreakthroughFailure applies a failed breakthrough in a single
+// player-record write: spends the spirit cost, records the failure, and
+// grants the insight XP (rules.BreakthroughInsightXP). Caller:
+// cultivation ONLY. This is the batched form of SpendSpirit +
+// RecordBreakthrough(false) + GrantXP(insight) (UP-11).
+func ApplyBreakthroughFailure(cur realm, from address, spiritCost int64) {
+	requireCaller(cur, types.RealmCultivation)
+	if spiritCost <= 0 {
+		panic("players: ApplyBreakthroughFailure spirit cost must be positive")
+	}
+	p := mustExist(from)
+	if p.Spirit < spiritCost {
+		panic("players: insufficient spirit energy")
+	}
+	p.Spirit -= spiritCost
+	p.FailedBreakthroughs++
+	p.XP += rules.BreakthroughInsightXP
+	players[from] = p
+}
+
+// ApplyBreakthroughSuccess applies a successful breakthrough in a single
+// player-record write: spends the XP and spirit costs, advances the stage
+// (raising the caps and renewing spirit/HP to the new maxima, exactly as
+// SetStage does), and records the success. Material consumption, if any,
+// stays a separate ConsumeMaterial call — it mutates the material
+// inventory, not the player record. Caller: cultivation ONLY. This is
+// the batched form of SpendXP + SpendSpirit + SetStage + RecordBreakthrough
+// (UP-11). SetStage and RecordBreakthrough remain public (documented in
+// docs/CONTRACTS.md) for other callers; cultivation no longer uses them.
+func ApplyBreakthroughSuccess(cur realm, from address, xpCost, spiritCost int64) {
+	requireCaller(cur, types.RealmCultivation)
+	if xpCost <= 0 || spiritCost <= 0 {
+		panic("players: ApplyBreakthroughSuccess costs must be positive")
+	}
+	p := mustExist(from)
+	if p.XP < xpCost {
+		panic("players: insufficient XP")
+	}
+	if p.Spirit < spiritCost {
+		panic("players: insufficient spirit energy")
+	}
+	p.XP -= xpCost
+	p.Spirit -= spiritCost
+	p.Stage++
+	p.MaxSpirit = rules.MaxSpiritForStage(p.Stage)
+	p.MaxHP = rules.MaxHPForStage(p.Stage)
+	p.Spirit = p.MaxSpirit
+	p.HP = p.MaxHP
+	p.Breakthroughs++
+	players[from] = p
+}
 func SpendSpirit(cur realm, from address, amt int64) {
 	requireAnyCaller(cur, types.RealmCultivation, types.RealmTechniques, types.RealmQuests)
 	if amt <= 0 {
@@ -254,10 +342,12 @@ func ConsumeMaterial(cur realm, from address, matID string, amt int64) {
 		panic("players: ConsumeMaterial amount must be positive")
 	}
 	mustExist(from)
-	if GetMaterial(from, matID) < amt {
-		panic("players: insufficient material: " + matID)
+	// UP-23: one inventory lookup; a nil map reads as 0, same as GetMaterial.
+	inv := materials[from]
+	if inv[matID] < amt {
+		panic("players: insufficient material: " + matID + " (need " + strconv.FormatInt(amt, 10) + ", have " + strconv.FormatInt(inv[matID], 10) + ")")
 	}
-	materials[from][matID] -= amt
+	inv[matID] -= amt
 }
 
 // ConsumeMaterials atomically consumes up to three materials: it checks
@@ -271,6 +361,9 @@ func ConsumeMaterials(cur realm, from address, m1, m2, m3 types.MaterialReq) {
 	mustExist(from)
 	reqs := [3]types.MaterialReq{m1, m2, m3}
 	seen := make(map[string]bool)
+	// UP-23: one inventory lookup for all three requirements (6 outer
+	// lookups -> 1); a nil map reads as 0, same as GetMaterial.
+	inv := materials[from]
 	for _, r := range reqs {
 		if r.ID == "" {
 			continue
@@ -282,15 +375,18 @@ func ConsumeMaterials(cur realm, from address, m1, m2, m3 types.MaterialReq) {
 		if r.Amt <= 0 {
 			panic("players: ConsumeMaterials amount must be positive")
 		}
-		if GetMaterial(from, r.ID) < r.Amt {
-			panic("players: insufficient material: " + r.ID)
+		// UP-12: the failure names the material, the required amount,
+		// and the amount held — the old preflight in Craft ("missing X
+		// xN") is gone, so this message must carry the same detail.
+		if inv[r.ID] < r.Amt {
+			panic("players: insufficient material: " + r.ID + " (need " + strconv.FormatInt(r.Amt, 10) + ", have " + strconv.FormatInt(inv[r.ID], 10) + ")")
 		}
 	}
 	for _, r := range reqs {
 		if r.ID == "" {
 			continue
 		}
-		materials[from][r.ID] -= r.Amt
+		inv[r.ID] -= r.Amt
 	}
 }
 
@@ -328,11 +424,15 @@ func DamageHP(cur realm, addr address, amt int64) {
 		panic("players: DamageHP amount must not be negative")
 	}
 	p := mustExist(addr)
-	p.HP -= amt
-	if p.HP < 0 {
-		p.HP = 0
+	newHP := p.HP - amt
+	if newHP < 0 {
+		newHP = 0
 	}
-	players[addr] = p
+	// UP-23: no write-back when nothing changed.
+	if newHP != p.HP {
+		p.HP = newHP
+		players[addr] = p
+	}
 }
 
 // RestoreHP restores HP by amt, capped at MaxHP. Caller: quests (Ashen
@@ -343,11 +443,15 @@ func RestoreHP(cur realm, addr address, amt int64) {
 		panic("players: RestoreHP amount must not be negative")
 	}
 	p := mustExist(addr)
-	p.HP += amt
-	if p.HP > p.MaxHP {
-		p.HP = p.MaxHP
+	newHP := p.HP + amt
+	if newHP > p.MaxHP {
+		newHP = p.MaxHP
 	}
-	players[addr] = p
+	// UP-23: no write-back when nothing changed (already at MaxHP).
+	if newHP != p.HP {
+		p.HP = newHP
+		players[addr] = p
+	}
 }
 
 // ConsumeMaterialFor removes one material. Caller: quests (Ashen
@@ -363,10 +467,12 @@ func ConsumeMaterialFor(cur realm, from address, matID string, amt int64) {
 		panic("players: unknown material: " + matID)
 	}
 	mustExist(from)
-	if GetMaterial(from, matID) < amt {
-		panic("players: insufficient material: " + matID)
+	// UP-23: one inventory lookup; a nil map reads as 0, same as GetMaterial.
+	inv := materials[from]
+	if inv[matID] < amt {
+		panic("players: insufficient material: " + matID + " (need " + strconv.FormatInt(amt, 10) + ", have " + strconv.FormatInt(inv[matID], 10) + ")")
 	}
-	materials[from][matID] -= amt
+	inv[matID] -= amt
 }
 
 // --- reads ---
@@ -375,6 +481,16 @@ func ConsumeMaterialFor(cur realm, from address, matID string, amt int64) {
 func HasPlayer(addr address) bool {
 	_, ok := players[addr]
 	return ok
+}
+
+// LookupPlayer returns a copy of the player's record and whether one
+// exists — the non-panicking lookup (UP-22). Callers that need to check
+// existence AND fetch the record use this instead of HasPlayer +
+// GetPlayer (two lookups, and GetPlayer panics). Callers that only need
+// existence still use HasPlayer.
+func LookupPlayer(addr address) (types.Player, bool) {
+	p, ok := players[addr]
+	return p, ok
 }
 
 // GetPlayer returns a copy of the player's record.
@@ -404,23 +520,12 @@ func TotalPlayers() int64 {
 	return total
 }
 
-// maxPageSize caps any paged list at 50 entries.
-const maxPageSize int64 = 50
-
 // validatePage panics on invalid pagination args (offset < 0 or
-// limit <= 0) and clamps limit to maxPageSize. It returns the effective
-// limit to use.
+// limit <= 0) and clamps limit to the shared maxPageSize. It returns the
+// effective limit to use. (UP-22: delegates to rules.ValidatePage; the
+// panic wording is unchanged.)
 func validatePage(offset, limit int64) int64 {
-	if offset < 0 {
-		panic("players: offset must be >= 0")
-	}
-	if limit <= 0 {
-		panic("players: limit must be > 0")
-	}
-	if limit > maxPageSize {
-		limit = maxPageSize
-	}
-	return limit
+	return rules.ValidatePage(offset, limit, "players")
 }
 
 // pagePlayers returns the [offset, offset+limit) window of an already
@@ -428,14 +533,8 @@ func validatePage(offset, limit int64) int64 {
 // empty slice and the total (not an error).
 func pagePlayers(all []types.Player, offset, limit int64) ([]types.Player, int64) {
 	total := int64(len(all))
-	if offset >= total {
-		return make([]types.Player, 0), total
-	}
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	return all[offset:end], total
+	start, end := rules.PageWindow(total, offset, limit)
+	return all[start:end], total
 }
 
 // ListPlayers returns players in creation order (CreatedHeight, then
@@ -451,15 +550,9 @@ func pagePlayers(all []types.Player, offset, limit int64) ([]types.Player, int64
 func ListPlayers(offset, limit int64) ([]types.Player, int64) {
 	limit = validatePage(offset, limit)
 	total := int64(len(order))
-	if offset >= total {
-		return make([]types.Player, 0), total
-	}
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	out := make([]types.Player, 0, end-offset)
-	for _, addr := range order[offset:end] {
+	start, end := rules.PageWindow(total, offset, limit)
+	out := make([]types.Player, 0, end-start)
+	for _, addr := range order[start:end] {
 		if p, ok := players[addr]; ok {
 			out = append(out, p)
 		}

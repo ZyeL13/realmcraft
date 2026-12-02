@@ -40,6 +40,25 @@ func requireUser(cur realm) address {
 	return prev.Address()
 }
 
+// formatRecipeMats renders a recipe's material list as "3x iron_ore" /
+// "2x spirit_herb + 1x spirit_stone". Shared by BuildCraftHistory and
+// the recipe list in render.gno (UP-22: one duplicated loop). The
+// player-name sanitization stays in BuildCraftHistory — it is not part
+// of the material formatting.
+func formatRecipeMats(mats [3]types.MaterialReq) string {
+	out := ""
+	for _, m := range mats {
+		if m.ID == "" {
+			continue
+		}
+		if out != "" {
+			out += " + "
+		}
+		out += strconv.FormatInt(m.Amt, 10) + "x " + m.ID
+	}
+	return out
+}
+
 // BuildCraftHistory builds the provenance history string recorded on a
 // crafted artifact: "Forged by <playerName> from <mats> at <origin>",
 // where <mats> lists each non-empty recipe material as "<amt>x <id>"
@@ -53,17 +72,7 @@ func requireUser(cur realm) address {
 // IDs it contains (e.g. iron_ore). Sanitizing only the user-controlled
 // part at build time keeps both safe.
 func BuildCraftHistory(playerName string, r types.Recipe) string {
-	mats := ""
-	for _, m := range r.Mats {
-		if m.ID == "" {
-			continue
-		}
-		if mats != "" {
-			mats += " + "
-		}
-		mats += strconv.FormatInt(m.Amt, 10) + "x " + m.ID
-	}
-	return "Forged by " + rules.SanitizeRender(playerName) + " from " + mats + " at " + r.MaterialOrigin
+	return "Forged by " + rules.SanitizeRender(playerName) + " from " + formatRecipeMats(r.Mats) + " at " + r.MaterialOrigin
 }
 
 // Craft forges the artifact of the given recipe for the caller. User
@@ -74,23 +83,21 @@ func BuildCraftHistory(playerName string, r types.Recipe) string {
 // artifact ID.
 func Craft(cur realm, recipeID string) int64 {
 	me := requireUser(cur)
-	if !players.HasPlayer(me) {
+	// UP-22: one LookupPlayer call instead of HasPlayer here plus
+	// GetPlayer after consumption.
+	player, ok := players.LookupPlayer(me)
+	if !ok {
 		panic("crafting: no character for this address; call CreateCharacter first")
 	}
 	r, ok := rules.GetRecipe(recipeID)
 	if !ok {
 		panic("crafting: unknown recipe: " + recipeID)
 	}
-	for _, m := range r.Mats {
-		if m.ID == "" {
-			continue
-		}
-		if players.GetMaterial(me, m.ID) < m.Amt {
-			panic("crafting: missing " + m.ID + " x" + strconv.FormatInt(m.Amt, 10))
-		}
-	}
+	// UP-12: no preliminary GetMaterial loop — ConsumeMaterials checks
+	// every material before deducting any, and its failure message now
+	// names the material, the required amount, and the amount held
+	// (the old preflight's "missing X xN" detail, kept).
 	players.ConsumeMaterials(cross(cur), me, r.Mats[0], r.Mats[1], r.Mats[2])
-	player := players.GetPlayer(me)
 	history := BuildCraftHistory(player.Name, r)
 	id := artifacts.MintArtifact(cross(cur), me, r.ResultName, r.ResultRarity, r.ResultCategory, r.ResultPower, r.ResultDefense, r.ResultSpirit, types.RealmCrafting, me, history, r.MaterialOrigin)
 	craftCounts[me]++

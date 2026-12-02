@@ -339,3 +339,32 @@ func TestRenderCultivateReadiness(cur realm, t *testing.T) {
 		t.Errorf("expected no last-cultivate height for a stranger")
 	}
 }
+
+// TestCultivateSpiritMessage (UP-17): Cultivate reports the spirit
+// actually gained, not the nominal +5. At full spirit the reply says
+// +0; after spending 5 spirit it says +5 again. (A partial gain of 1-4
+// is unreachable through current tuning — every spirit amount in the
+// game is a multiple of 5 — so the +0/+5 cases pin the behavior; the
+// cap arithmetic is the same code path either way.)
+func TestCultivateSpiritMessage(cur realm, t *testing.T) {
+	grace := address("g1cultm00000000000000000000000000000000000")
+	mkChar(cur, grace, "Grace")
+	testing.SetOriginCaller(grace)
+	testing.SetHeight(3000)
+	msg := Cultivate(cross(cur))
+	if !strings.Contains(msg, "+8 XP, +0 spirit") {
+		t.Errorf("expected '+8 XP, +0 spirit' at full spirit, got %q", msg)
+	}
+	techniques.LearnTechnique(cross(cur), "silent-mountain")
+	if players.GetPlayer(grace).Spirit != 45 {
+		t.Fatalf("setup: expected spirit 45 after learning, got %d", players.GetPlayer(grace).Spirit)
+	}
+	testing.SetHeight(3005)
+	msg = Cultivate(cross(cur))
+	if !strings.Contains(msg, "+8 XP, +5 spirit") {
+		t.Errorf("expected '+8 XP, +5 spirit' after spending, got %q", msg)
+	}
+	if players.GetPlayer(grace).Spirit != 50 {
+		t.Errorf("expected spirit back to 50, got %d", players.GetPlayer(grace).Spirit)
+	}
+}

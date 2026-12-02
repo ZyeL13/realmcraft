@@ -385,3 +385,33 @@ func TestRender(cur realm, t *testing.T) {
 		t.Errorf("expected unknown-path page, got %q", bad)
 	}
 }
+
+// TestLearnedCountAndTotalLevels (UP-13/UP-23): the count-only getters
+// must agree with the copied LearnedList map.
+func TestLearnedCountAndTotalLevels(cur realm, t *testing.T) {
+	ivan := address("g1techivan0000000000000000000000000000000")
+	mkChar(cur, ivan, "CountIvan")
+	if LearnedCount(ivan) != 0 || TotalLevels(ivan) != 0 {
+		t.Errorf("expected 0 learned / 0 levels for a fresh character, got %d / %d", LearnedCount(ivan), TotalLevels(ivan))
+	}
+	learnOnce(cur, ivan, "silent-mountain")
+	learnOnce(cur, ivan, "silent-mountain")
+	learnOnce(cur, ivan, "ninefold-temper")
+	if LearnedCount(ivan) != 2 {
+		t.Errorf("expected 2 learned techniques, got %d", LearnedCount(ivan))
+	}
+	if TotalLevels(ivan) != 3 {
+		t.Errorf("expected 3 total levels (2+1), got %d", TotalLevels(ivan))
+	}
+	mine := LearnedList(ivan)
+	if len(mine) != LearnedCount(ivan) {
+		t.Errorf("LearnedCount %d disagrees with LearnedList len %d", LearnedCount(ivan), len(mine))
+	}
+	sum := 0
+	for _, lvl := range mine {
+		sum += lvl
+	}
+	if sum != TotalLevels(ivan) {
+		t.Errorf("TotalLevels %d disagrees with LearnedList sum %d", TotalLevels(ivan), sum)
+	}
+}

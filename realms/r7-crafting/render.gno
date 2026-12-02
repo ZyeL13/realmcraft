@@ -95,17 +95,8 @@ func renderPlayerPage(addr address, offset int64) string {
 }
 
 // formatMats renders a recipe's material list as "3x iron_ore" /
-// "2x spirit_herb + 1x spirit_stone".
+// "2x spirit_herb + 1x spirit_stone". (UP-22: delegates to the shared
+// formatRecipeMats in crafting.gno.)
 func formatMats(r types.Recipe) string {
-	mats := ""
-	for _, m := range r.Mats {
-		if m.ID == "" {
-			continue
-		}
-		if mats != "" {
-			mats += " + "
-		}
-		mats += strconv.FormatInt(m.Amt, 10) + "x " + m.ID
-	}
-	return mats
+	return formatRecipeMats(r.Mats)
 }

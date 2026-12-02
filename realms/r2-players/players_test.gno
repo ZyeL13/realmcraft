@@ -669,3 +669,21 @@ func TestLeaderboardPaged(cur realm, t *testing.T) {
 		}
 	}
 }
+
+// TestLookupPlayer (UP-22): the non-panicking lookup returns the record
+// for a character and reports not-found for a stranger, so callers that
+// need existence AND the record make one call instead of HasPlayer +
+// GetPlayer.
+func TestLookupPlayer(cur realm, t *testing.T) {
+	heidi := address("g1pgheidi000000000000000000000000000000000")
+	testing.SetOriginCaller(heidi)
+	CreateCharacter(cross(cur), "Heidi")
+	p, ok := LookupPlayer(heidi)
+	if !ok || p.Name != "Heidi" || p.Addr != heidi {
+		t.Errorf("expected LookupPlayer to return Heidi's record, got %+v, %v", p, ok)
+	}
+	ghost := address("g1pgghost000000000000000000000000000000000")
+	if _, ok := LookupPlayer(ghost); ok {
+		t.Errorf("expected LookupPlayer(ghost) to report not found")
+	}
+}

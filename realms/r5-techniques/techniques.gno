@@ -66,12 +66,14 @@ func requireUser(cur realm) address {
 }
 
 // mustHaveCharacter returns the caller's player record, panicking if they
-// have no character yet.
+// have no character yet. (UP-22: one LookupPlayer call instead of
+// HasPlayer + GetPlayer.)
 func mustHaveCharacter(me address) types.Player {
-	if !players.HasPlayer(me) {
+	p, ok := players.LookupPlayer(me)
+	if !ok {
 		panic("techniques: no character for this address; call CreateCharacter first")
 	}
-	return players.GetPlayer(me)
+	return p
 }
 
 // levelOf returns the level an address has learned a technique at (0 = not
@@ -111,14 +113,17 @@ func LearnTechnique(cur realm, techID string) {
 	if !ok {
 		panic("techniques: unknown technique: " + techID)
 	}
-	lvl := levelOf(me, techID)
+	// UP-23: fetch the player's learned map once and reuse it for the
+	// level, prereq, and mutation reads below (a nil map reads as 0).
+	m := learned[me]
+	lvl := m[techID]
 	if lvl >= tech.MaxLevel {
 		panic("techniques: " + tech.Name + " is already at max level " + strconv.Itoa(tech.MaxLevel))
 	}
 	if p.Stage < tech.MinStage {
 		panic("techniques: " + tech.Name + " requires stage " + tech.MinStage.Name() + " (you are " + p.Stage.Name() + ")")
 	}
-	if tech.Prereq != "" && levelOf(me, tech.Prereq) < 1 {
+	if tech.Prereq != "" && m[tech.Prereq] < 1 {
 		pre, _ := rules.GetTechnique(tech.Prereq)
 		panic("techniques: " + tech.Name + " requires first learning " + pre.Name)
 	}
@@ -126,11 +131,12 @@ func LearnTechnique(cur realm, techID string) {
 		panic("techniques: " + tech.Name + " is bound to sects that have registered it; you are not in a sect where it is registered")
 	}
 	players.SpendSpirit(cross(cur), me, tech.EnergyCost)
-	m := learned[me]
 	if m == nil {
 		m = make(map[string]int)
 		learned[me] = m
 	}
+	// UP-23: the learned map was already fetched above for the level
+	// and prereq checks — reuse it instead of fetching it again.
 	m[techID] = lvl + 1
 }
 
@@ -199,11 +205,13 @@ func GrantTechnique(cur realm, to address, techID string, sectID int64) {
 	if !players.HasPlayer(to) {
 		panic("techniques: no character for this address; call CreateCharacter first")
 	}
-	lvl := levelOf(to, techID)
+	// UP-23: fetch the learned map once and reuse it for the level
+	// check and the mutation (a nil map reads as 0).
+	m := learned[to]
+	lvl := m[techID]
 	if lvl >= tech.MaxLevel {
 		panic("techniques: " + tech.Name + " is already at max level " + strconv.Itoa(tech.MaxLevel))
 	}
-	m := learned[to]
 	if m == nil {
 		m = make(map[string]int)
 		learned[to] = m
@@ -233,6 +241,25 @@ func IsRegistered(sectID int64, techID string) bool {
 // (0 = not learned).
 func GetLevel(addr address, techID string) int {
 	return levelOf(addr, techID)
+}
+
+// LearnedCount returns how many techniques an address has learned, from
+// the learned map directly (UP-13: O(1) — the dashboard used to copy the
+// whole learned map just to count it).
+func LearnedCount(addr address) int {
+	return len(learned[addr])
+}
+
+// TotalLevels returns the sum of the levels an address has learned across
+// all techniques, summing the learned map directly instead of copying it
+// first (UP-23: GuardianPower used to copy the map via LearnedList just
+// to sum it).
+func TotalLevels(addr address) int {
+	total := 0
+	for _, lvl := range learned[addr] {
+		total += lvl
+	}
+	return total
 }
 
 // LearnedList returns a COPY of the techniques an address has learned

@@ -233,10 +233,11 @@ gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0
   --chainid onyx-1 --remote https://rpc.onyx.testnets.gno.land:443 wanderer
 ```
 
-Each session grants **+8 XP and +5 spirit**, with a **5-block cooldown**
+Each session grants **+8 XP and up to +5 spirit**, with a **5-block cooldown**
 between sessions. Spirit is capped at your stage maximum (50 as a
 Mortal), so the +5 spirit is discarded while you are already full — the
-XP is the point. After 7 sessions: **56 XP**, Spirit 50/50.
+XP is the point. The reply reports the spirit actually gained, so a
+session at full spirit answers "+8 XP, +0 spirit". After 7 sessions: **56 XP**, Spirit 50/50.
 
 ### 4 · Break through
 
@@ -687,7 +688,7 @@ under Onyx's `r/sys/names` rules):
 |---|---|---|
 | `CreateCharacter(name)` | players | One per address; unique name |
 | `Harvest(locationID)` | world | 10-block cooldown per location |
-| `Cultivate()` | cultivation | +8 XP, +5 spirit; 5-block cooldown |
+| `Cultivate()` | cultivation | +8 XP, up to +5 spirit (reply reports actual gain); 5-block cooldown |
 | `Breakthrough()` | cultivation | XP + spirit + material; chance by stage |
 | `Craft(recipeID)` | crafting | Returns artifact ID |
 | `Equip(id)` / `Unequip(id)` | artifacts | One equipped per category |
@@ -708,7 +709,7 @@ under Onyx's `r/sys/names` rules):
 
 | Action | Cost |
 |---|---|
-| Cultivate | Free (grants +8 XP, +5 spirit) |
+| Cultivate | Free (grants +8 XP, up to +5 spirit) |
 | Breakthrough | Stage table (XP + spirit + material) |
 | Learn technique | 5–45 spirit by technique |
 | Craft | Recipe materials |

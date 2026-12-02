@@ -148,3 +148,83 @@ func TestSanitizeRender(t *testing.T) {
 		}
 	}
 }
+
+// UP-14: the ID-dispatch getters must return exactly the records the
+// list APIs return, in the same order, and reject unknown IDs.
+func TestCatalogDispatchEquivalence(t *testing.T) {
+	for _, l := range Locations() {
+		got, ok := GetLocation(l.ID)
+		if !ok || got != l {
+			t.Errorf("GetLocation(%q) = %+v, %v; want %+v", l.ID, got, ok, l)
+		}
+	}
+	if _, ok := GetLocation("no-such-place"); ok {
+		t.Errorf("GetLocation(unknown) should report not found")
+	}
+	for _, r := range Recipes() {
+		got, ok := GetRecipe(r.ID)
+		if !ok || got != r {
+			t.Errorf("GetRecipe(%q) = %+v, %v; want %+v", r.ID, got, ok, r)
+		}
+	}
+	if _, ok := GetRecipe("no-such-recipe"); ok {
+		t.Errorf("GetRecipe(unknown) should report not found")
+	}
+	for _, tc := range Techniques() {
+		got, ok := GetTechnique(tc.ID)
+		if !ok || got != tc {
+			t.Errorf("GetTechnique(%q) = %+v, %v; want %+v", tc.ID, got, ok, tc)
+		}
+	}
+	if _, ok := GetTechnique("no-such-technique"); ok {
+		t.Errorf("GetTechnique(unknown) should report not found")
+	}
+	for _, q := range Quests() {
+		got, ok := GetQuest(q.ID)
+		if !ok || got != q {
+			t.Errorf("GetQuest(%q) = %+v, %v; want %+v", q.ID, got, ok, q)
+		}
+	}
+	if _, ok := GetQuest("no-such-quest"); ok {
+		t.Errorf("GetQuest(unknown) should report not found")
+	}
+}
+
+// UP-22: the guardian requirement text is derived from the tuning
+// constants — pin it byte-for-byte so a constant change that forgets
+// the text (or vice versa) is caught here, not on the quest page.
+func TestGuardianRequirementText(t *testing.T) {
+	want := "Defeat the Ashen Guardian with FightGuardian (Qi Gathering+, 30 spirit + 1 Spirit Herb per attempt, 15-block cooldown; power = stage*20 + equipped power + equipped defense/2 + technique levels*10 + equipped spirit bonus/5; win chance 10-90% vs guardian power 120)."
+	if got := guardianRequirement(); got != want {
+		t.Errorf("guardianRequirement() = %q, want %q", got, want)
+	}
+}
+
+// UP-22: the shared pagination helpers preserve the old per-realm
+// semantics (clamp, past-end window). The panic paths (offset < 0,
+// limit <= 0) are covered by the realm pagination tests, which call
+// through crossing wrappers so revive can catch them.
+func TestValidatePageAndPageWindow(t *testing.T) {
+	if got := ValidatePage(0, 10, "test"); got != 10 {
+		t.Errorf("ValidatePage(0, 10) = %d, want 10", got)
+	}
+	if got := ValidatePage(0, 500, "test"); got != MaxPageSize {
+		t.Errorf("ValidatePage(0, 500) = %d, want %d (clamped)", got, MaxPageSize)
+	}
+	start, end := PageWindow(100, 10, 10)
+	if start != 10 || end != 20 {
+		t.Errorf("PageWindow(100, 10, 10) = (%d, %d), want (10, 20)", start, end)
+	}
+	start, end = PageWindow(100, 95, 10)
+	if start != 95 || end != 100 {
+		t.Errorf("PageWindow(100, 95, 10) = (%d, %d), want (95, 100)", start, end)
+	}
+	start, end = PageWindow(100, 100, 10)
+	if start != 100 || end != 100 {
+		t.Errorf("PageWindow(100, 100, 10) = (%d, %d), want (100, 100)", start, end)
+	}
+	start, end = PageWindow(0, 0, 10)
+	if start != 0 || end != 0 {
+		t.Errorf("PageWindow(0, 0, 10) = (%d, %d), want (0, 0)", start, end)
+	}
+}

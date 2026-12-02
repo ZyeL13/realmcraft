@@ -262,23 +262,12 @@ func GetArtifact(id int64) (types.Artifact, bool) {
 	return a, ok
 }
 
-// maxPageSize caps any paged list at 50 entries.
-const maxPageSize int64 = 50
-
 // validatePage panics on invalid pagination args (offset < 0 or
-// limit <= 0) and clamps limit to maxPageSize. It returns the effective
-// limit to use.
+// limit <= 0) and clamps limit to the shared maxPageSize. It returns the
+// effective limit to use. (UP-22: delegates to rules.ValidatePage; the
+// panic wording is unchanged.)
 func validatePage(offset, limit int64) int64 {
-	if offset < 0 {
-		panic("artifacts: offset must be >= 0")
-	}
-	if limit <= 0 {
-		panic("artifacts: limit must be > 0")
-	}
-	if limit > maxPageSize {
-		limit = maxPageSize
-	}
-	return limit
+	return rules.ValidatePage(offset, limit, "artifacts")
 }
 
 // pageIDs returns the [offset, offset+limit) window of an already
@@ -286,14 +275,8 @@ func validatePage(offset, limit int64) int64 {
 // an empty slice and the total (not an error).
 func pageIDs(all []int64, offset, limit int64) ([]int64, int64) {
 	total := int64(len(all))
-	if offset >= total {
-		return make([]int64, 0), total
-	}
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	return all[offset:end], total
+	start, end := rules.PageWindow(total, offset, limit)
+	return all[start:end], total
 }
 
 // loadArtifacts returns copies of the artifacts with the given IDs, in
@@ -318,15 +301,9 @@ func loadArtifacts(ids []int64) []types.Artifact {
 func ListArtifacts(offset, limit int64) ([]types.Artifact, int64) {
 	limit = validatePage(offset, limit)
 	total := int64(len(artifacts))
-	if offset >= total {
-		return make([]types.Artifact, 0), total
-	}
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	out := make([]types.Artifact, 0, end-offset)
-	for id := offset + 1; id <= end; id++ {
+	start, end := rules.PageWindow(total, offset, limit)
+	out := make([]types.Artifact, 0, end-start)
+	for id := start + 1; id <= end; id++ {
 		if a, ok := artifacts[id]; ok {
 			out = append(out, a)
 		}
@@ -368,6 +345,13 @@ func CountOwnedCraftedBy(addr address) int {
 		}
 	}
 	return n
+}
+
+// CountOwned returns how many artifacts addr owns, from the owner index
+// (UP-13: O(1) — the dashboard used to load the whole owned list just
+// to count it).
+func CountOwned(addr address) int {
+	return len(byOwner[addr])
 }
 
 // TotalArtifacts returns the number of artifacts ever minted.

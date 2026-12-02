@@ -52,11 +52,45 @@ func requireUser(cur realm) address {
 	return prev.Address()
 }
 
+// markCompleted records a quest as completed for an address, creating
+// the per-address completion map on first use. (UP-22: shared by
+// CompleteQuest and the guardian victory — the completion mark used to
+// be written inline in both places.)
+func markCompleted(me address, questID string) {
+	if completed[me] == nil {
+		completed[me] = make(map[string]bool)
+	}
+	completed[me][questID] = true
+}
+
+// grantRewards grants a quest's standard rewards (XP, spirit, material,
+// reputation — each only when positive) through the players realm. One
+// call replaces the 3–4 cross-realm reward calls each completion used to
+// make (UP-22: the "one reward mutator"). Callers mark the quest
+// completed FIRST, then call this, so a reward failure can never leave
+// a quest claimable twice.
+func grantRewards(cur realm, me address, q types.QuestDef) {
+	if q.RewardXP > 0 {
+		players.GrantXP(cross(cur), me, q.RewardXP)
+	}
+	if q.RewardSpirit > 0 {
+		players.GrantSpirit(cross(cur), me, q.RewardSpirit)
+	}
+	if q.RewardMaterial != "" && q.RewardMaterialAmt > 0 {
+		players.AddMaterial(cross(cur), me, q.RewardMaterial, q.RewardMaterialAmt)
+	}
+	if q.RewardReputation != 0 {
+		players.AddReputation(cross(cur), me, q.RewardReputation)
+	}
+}
+
 // CompleteQuest checks one quest's requirements, marks it completed, then
 // grants its rewards. It returns a reward summary string.
 func CompleteQuest(cur realm, questID string) string {
 	me := requireUser(cur)
-	if !players.HasPlayer(me) {
+	// UP-22: one LookupPlayer call instead of HasPlayer + GetPlayer.
+	p, ok := players.LookupPlayer(me)
+	if !ok {
 		panic("quests: no character for this address; call CreateCharacter first")
 	}
 	q, ok := rules.GetQuest(questID)
@@ -66,7 +100,6 @@ func CompleteQuest(cur realm, questID string) string {
 	if IsCompleted(me, questID) {
 		panic("quests: quest already completed")
 	}
-	p := players.GetPlayer(me)
 	// Per-quest requirement checks (nothing is persisted yet).
 	switch questID {
 	case "first-steps":
@@ -105,22 +138,8 @@ func CompleteQuest(cur realm, questID string) string {
 		panic("quests: no requirement check for quest: " + questID)
 	}
 	// Mark completed FIRST, then grant rewards.
-	if completed[me] == nil {
-		completed[me] = make(map[string]bool)
-	}
-	completed[me][questID] = true
-	if q.RewardXP > 0 {
-		players.GrantXP(cross(cur), me, q.RewardXP)
-	}
-	if q.RewardSpirit > 0 {
-		players.GrantSpirit(cross(cur), me, q.RewardSpirit)
-	}
-	if q.RewardMaterial != "" && q.RewardMaterialAmt > 0 {
-		players.AddMaterial(cross(cur), me, q.RewardMaterial, q.RewardMaterialAmt)
-	}
-	if q.RewardReputation != 0 {
-		players.AddReputation(cross(cur), me, q.RewardReputation)
-	}
+	markCompleted(me, questID)
+	grantRewards(cur, me, q)
 	if questID == "sect-oath" {
 		sects.RecordAchievement(cross(cur), p.SectID, "Oathsworn")
 	}
@@ -147,20 +166,21 @@ func CompleteQuest(cur realm, questID string) string {
 // ("left barely standing") — there is no soft-lock.
 func FightGuardian(cur realm) (bool, string) {
 	me := requireUser(cur)
-	if !players.HasPlayer(me) {
+	// UP-22: one LookupPlayer call instead of HasPlayer + GetPlayer.
+	p, ok := players.LookupPlayer(me)
+	if !ok {
 		panic("quests: no character for this address; call CreateCharacter first")
 	}
 	if IsCompleted(me, "ashen-guardian") {
 		panic("quests: guardian already defeated; the Ashen Guardian quest is complete")
 	}
-	p := players.GetPlayer(me)
 	if p.Stage < types.StageQiGathering {
 		panic("quests: ashen-guardian requires Qi Gathering stage")
 	}
 	if p.Spirit < rules.GuardianSpiritCost {
-		panic("quests: ashen-guardian requires at least 30 spirit per attempt")
+		panic("quests: ashen-guardian requires at least " + strconv.FormatInt(rules.GuardianSpiritCost, 10) + " spirit per attempt")
 	}
-	if players.GetMaterial(me, "spirit_herb") < rules.GuardianHerbCost {
+	if players.GetMaterial(me, rules.GuardianHerbID) < rules.GuardianHerbCost {
 		panic("quests: ashen-guardian requires at least 1 spirit herb per attempt")
 	}
 	rec, _ := GetGuardianRecord(me)
@@ -182,7 +202,7 @@ func FightGuardian(cur realm) (bool, string) {
 	// duplicated it; a panic anywhere reverts the whole tx anyway, so it
 	// provided no rollback benefit either.
 	players.SpendSpirit(cross(cur), me, rules.GuardianSpiritCost)
-	players.ConsumeMaterialFor(cross(cur), me, "spirit_herb", rules.GuardianHerbCost)
+	players.ConsumeMaterialFor(cross(cur), me, rules.GuardianHerbID, rules.GuardianHerbCost)
 	roll := rules.BreakthroughRoll(height, me, rec.Attempts)
 	if roll < chance {
 		rec.Victories++
@@ -190,21 +210,11 @@ func FightGuardian(cur realm) (bool, string) {
 		guardian[me] = rec
 		// Mark completed FIRST, then grant rewards (same order as
 		// CompleteQuest), so the reward can never be claimed twice.
-		if completed[me] == nil {
-			completed[me] = make(map[string]bool)
-		}
-		completed[me]["ashen-guardian"] = true
+		// (UP-22: the shared markCompleted + grantRewards helpers.)
+		markCompleted(me, "ashen-guardian")
 		q, _ := rules.GetQuest("ashen-guardian")
 		players.RestoreHP(cross(cur), me, p.MaxHP)
-		if q.RewardXP > 0 {
-			players.GrantXP(cross(cur), me, q.RewardXP)
-		}
-		if q.RewardMaterial != "" && q.RewardMaterialAmt > 0 {
-			players.AddMaterial(cross(cur), me, q.RewardMaterial, q.RewardMaterialAmt)
-		}
-		if q.RewardReputation != 0 {
-			players.AddReputation(cross(cur), me, q.RewardReputation)
-		}
+		grantRewards(cur, me, q)
 		return true, "Victory! The Ashen Guardian falls (roll " + strconv.Itoa(roll) + " against " + strconv.Itoa(chance) + "% chance). " + rewardSummary(q) + " The guardian's fall renews you; HP restored to full."
 	}
 	rec.Defeats++
@@ -217,7 +227,7 @@ func FightGuardian(cur realm) (bool, string) {
 	if dmg > 0 {
 		players.DamageHP(cross(cur), me, dmg)
 	}
-	return false, "Defeat. The guardian stands unmoved (roll " + strconv.Itoa(roll) + " against " + strconv.Itoa(chance) + "% chance). You lose " + strconv.FormatInt(dmg, 10) + " HP and limp away; the guardian recovers in 15 blocks."
+	return false, "Defeat. The guardian stands unmoved (roll " + strconv.Itoa(roll) + " against " + strconv.Itoa(chance) + "% chance). You lose " + strconv.FormatInt(dmg, 10) + " HP and limp away; the guardian recovers in " + strconv.FormatInt(rules.GuardianCooldownBlocks, 10) + " blocks."
 }
 
 // rewardSummary builds the human-readable reward string for a quest.
@@ -263,9 +273,9 @@ func GuardianPower(addr address) int64 {
 	for _, a := range artifacts.EquippedList(addr) {
 		power += a.Power + a.Defense/2 + a.SpiritBonus/5
 	}
-	for _, lvl := range techniques.LearnedList(addr) {
-		power += int64(lvl) * 10
-	}
+	// UP-23: sum the learned map directly instead of copying it via
+	// LearnedList just to sum it.
+	power += int64(techniques.TotalLevels(addr)) * 10
 	return power
 }
 
@@ -291,6 +301,24 @@ func GetQuest(id string) (types.QuestDef, bool) {
 // ListQuests returns all quest definitions in rules order.
 func ListQuests() []types.QuestDef {
 	return rules.Quests()
+}
+
+// CompletedCount returns how many quests an address has completed
+// (UP-13: counts the player's own completion map instead of building a
+// copied list of IDs just to take its length).
+func CompletedCount(addr address) int {
+	n := 0
+	for _, done := range completed[addr] {
+		if done {
+			n++
+		}
+	}
+	return n
+}
+
+// TotalQuests returns how many quests exist in the catalog.
+func TotalQuests() int {
+	return len(rules.Quests())
 }
 
 // CompletedList returns the IDs of the quests an address has completed,

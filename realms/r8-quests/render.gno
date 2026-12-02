@@ -53,8 +53,11 @@ func Render(path string) string {
 		}
 		var b strings.Builder
 		b.WriteString("# Quest Status — `" + rules.SanitizeRender(parts[1]) + "`\n\n")
-		b.WriteString("Completed: " + strconv.Itoa(len(done)) + " of " + strconv.Itoa(len(ListQuests())) + "\n\n")
-		for _, q := range ListQuests() {
+		// UP-19: fetch the quest list once and reuse it for the count
+		// and the iteration (the old code built the full list twice).
+		allQuests := ListQuests()
+		b.WriteString("Completed: " + strconv.Itoa(len(done)) + " of " + strconv.Itoa(len(allQuests)) + "\n\n")
+		for _, q := range allQuests {
 			mark := "[ ]"
 			if doneSet[q.ID] {
 				mark = "[x]"
@@ -99,9 +102,13 @@ func Render(path string) string {
 				}
 			}
 		}
-		b.WriteString("Each attempt costs 30 spirit + 1 Spirit Herb; attempts are " +
+		// UP-22: the cost/cooldown/defeat text is derived from the rule
+		// constants, not literals — a tuning change can no longer leave
+		// the page describing stale numbers.
+		b.WriteString("Each attempt costs " + strconv.FormatInt(rules.GuardianSpiritCost, 10) + " spirit + " +
+			strconv.FormatInt(rules.GuardianHerbCost, 10) + " " + rules.MaterialName(rules.GuardianHerbID) + "; attempts are " +
 			strconv.FormatInt(rules.GuardianCooldownBlocks, 10) +
-			" blocks apart. Defeat costs 20 HP (never below 1); victory restores HP to full.\n")
+			" blocks apart. Defeat costs " + strconv.FormatInt(rules.GuardianDefeatHP, 10) + " HP (never below 1); victory restores HP to full.\n")
 		return b.String()
 	}
 	return "# Unknown path\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (quest list) or `player/<address>`.\n"

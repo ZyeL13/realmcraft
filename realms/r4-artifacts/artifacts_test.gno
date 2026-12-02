@@ -936,3 +936,29 @@ func TestCountOwnedCraftedBy(cur realm, t *testing.T) {
 		t.Errorf("expected 0 crafted-still-owned for the recipient (not the crafter), got %d", got)
 	}
 }
+
+// TestCountOwned (UP-13): the owner-index count must agree with the
+// owned list, including after a transfer moves an artifact to another
+// owner. (Minting needs no character — only the crafting-realm caller.)
+func TestCountOwned(cur realm, t *testing.T) {
+	alice := address("g1artalice00000000000000000000000000000000")
+	bob := address("g1artbob0000000000000000000000000000000000")
+	if CountOwned(alice) != 0 || CountOwned(bob) != 0 {
+		t.Errorf("expected 0 owned artifacts for fresh addresses, got %d / %d", CountOwned(alice), CountOwned(bob))
+	}
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	id1 := mintAsCrafting(cur, alice, "Blade One", 1, "Weapon", 25, 0, 0, alice, "history", "Ashen Ruins")
+	mintAsCrafting(cur, alice, "Blade Two", 1, "Weapon", 20, 0, 0, alice, "history", "Ashen Ruins")
+	mintAsCrafting(cur, bob, "Ring One", 2, "Weapon", 0, 0, 30, bob, "history", "Azure River")
+	if CountOwned(alice) != 2 || CountOwned(bob) != 1 {
+		t.Errorf("expected owned 2 / 1, got %d / %d", CountOwned(alice), CountOwned(bob))
+	}
+	if len(ListByOwner(alice)) != CountOwned(alice) {
+		t.Errorf("CountOwned %d disagrees with ListByOwner len %d", CountOwned(alice), len(ListByOwner(alice)))
+	}
+	testing.SetOriginCaller(alice)
+	Transfer(cross(cur), id1, bob)
+	if CountOwned(alice) != 1 || CountOwned(bob) != 2 {
+		t.Errorf("expected owned 1 / 2 after transfer, got %d / %d", CountOwned(alice), CountOwned(bob))
+	}
+}

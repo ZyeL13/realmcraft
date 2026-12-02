@@ -4,6 +4,7 @@
 package rules
 
 import (
+	"strconv"
 	"strings"
 
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
@@ -194,7 +195,47 @@ const (
 	CultivateCooldownBlocks int64 = 5
 	CultivateXP             int64 = 8
 	CultivateSpirit         int64 = 5
+	// BreakthroughInsightXP is the XP granted for a failed breakthrough.
+	BreakthroughInsightXP int64 = 5
 )
+
+// MaxPageSize caps any paged list at 50 entries (shared pagination rule,
+// UP-22: the three realms' validatePage copies delegated here).
+const MaxPageSize int64 = 50
+
+// ValidatePage panics on invalid pagination args (offset < 0 or
+// limit <= 0) and clamps limit to MaxPageSize. It returns the effective
+// limit to use. `who` is the calling realm's name, so the panic message
+// keeps the realm-specific wording the realms used before
+// ("players: offset must be >= 0"). (UP-22.)
+func ValidatePage(offset, limit int64, who string) int64 {
+	if offset < 0 {
+		panic(who + ": offset must be >= 0")
+	}
+	if limit <= 0 {
+		panic(who + ": limit must be > 0")
+	}
+	if limit > MaxPageSize {
+		limit = MaxPageSize
+	}
+	return limit
+}
+
+// PageWindow returns the [start, end) window of a collection of total
+// entries for a page starting at offset with limit entries. An offset
+// past the end returns an empty window at the end (start == end ==
+// total), never an out-of-range slice — callers slice [start:end] or
+// loop id in (start, end]. (UP-22.)
+func PageWindow(total, offset, limit int64) (start, end int64) {
+	if offset >= total {
+		return total, total
+	}
+	end = offset + limit
+	if end > total {
+		end = total
+	}
+	return offset, end
+}
 
 // Ashen Guardian combat tuning. The guardian's power is fixed; a
 // player's combat power is stage*20 + equipped artifact power +
@@ -209,6 +250,7 @@ const (
 	GuardianPower          int64 = 120
 	GuardianCooldownBlocks int64 = 15
 	GuardianSpiritCost     int64 = 30
+	GuardianHerbID         string = "spirit_herb"
 	GuardianHerbCost       int64 = 1
 	GuardianDefeatHP       int64 = 20
 )
@@ -265,68 +307,100 @@ func MaterialName(id string) string {
 	}
 }
 
+// locationIDs lists location IDs in display order. Each row is defined
+// once, in GetLocation (UP-14); the list API assembles them in this order.
+var locationIDs = []string{
+	"forgotten-mountain", "azure-river", "ashen-ruins",
+	"spirit-forest", "sect-library", "celestial-trial",
+}
+
 // Locations returns the six starting-world locations.
 func Locations() []types.Location {
-	return []types.Location{
-		{
+	out := make([]types.Location, 0, len(locationIDs))
+	for _, id := range locationIDs {
+		l, _ := GetLocation(id)
+		out = append(out, l)
+	}
+	return out
+}
+
+// GetLocation returns one location by ID, dispatching on the ID directly
+// instead of building the whole catalog slice first (UP-14).
+func GetLocation(id string) (types.Location, bool) {
+	switch id {
+	case "forgotten-mountain":
+		return types.Location{
 			ID: "forgotten-mountain", Name: "Forgotten Mountain",
 			Desc:        "A cold, silent peak where spirit stones surface after storms.",
 			MaterialID:  "spirit_stone",
 			MaterialAmt: 1, MinStage: types.StageBodyTempering,
 			Danger: "Thin air; falling rocks.",
-		},
-		{
+		}, true
+	case "azure-river":
+		return types.Location{
 			ID: "azure-river", Name: "Azure River Valley",
 			Desc:        "Mist curls over blue water. Spirit herbs grow thick on the banks.",
 			MaterialID:  "spirit_herb",
 			MaterialAmt: 2, MinStage: types.StageMortal,
 			Danger: "Slippery stones; harmless.",
-		},
-		{
+		}, true
+	case "ashen-ruins":
+		return types.Location{
 			ID: "ashen-ruins", Name: "Ashen Ruins",
 			Desc:        "The burnt husk of an old sect. Iron ore glints in the rubble.",
 			MaterialID:  "iron_ore",
 			MaterialAmt: 2, MinStage: types.StageBodyTempering,
 			Danger: "A regional guardian stalks the halls.",
-		},
-		{
+		}, true
+	case "spirit-forest":
+		return types.Location{
 			ID: "spirit-forest", Name: "Spirit Beast Forest",
 			Desc:        "Ancient trees hum with qi. Beast cores can be taken from fallen beasts.",
 			MaterialID:  "beast_core",
 			MaterialAmt: 1, MinStage: types.StageQiGathering,
 			Danger: "Spirit beasts defend their territory.",
-		},
-		{
+		}, true
+	case "sect-library":
+		return types.Location{
 			ID: "sect-library", Name: "Ancient Sect Library",
 			Desc:        "Dusty shelves of forgotten manuals. Moon petals bloom between the pages.",
 			MaterialID:  "moon_petal",
 			MaterialAmt: 1, MinStage: types.StageQiGathering,
 			Danger: "Cursed tomes whisper at night.",
-		},
-		{
+		}, true
+	case "celestial-trial":
+		return types.Location{
 			ID: "celestial-trial", Name: "Celestial Trial Grounds",
 			Desc:        "Floating stones above a sea of clouds. Ancient shards rain from the sky.",
 			MaterialID:  "ancient_shard",
 			MaterialAmt: 1, MinStage: types.StageGoldenCore,
 			Danger: "Lightning trials. Only the strong ascend.",
-		},
+		}, true
+	default:
+		return types.Location{}, false
 	}
 }
 
-// GetLocation returns one location by ID.
-func GetLocation(id string) (types.Location, bool) {
-	for _, l := range Locations() {
-		if l.ID == id {
-			return l, true
-		}
-	}
-	return types.Location{}, false
-}
+// recipeIDs lists recipe IDs in display order. Each row is defined once,
+// in GetRecipe (UP-14); the list API assembles them in this order.
+var recipeIDs = []string{"ember-blade", "spirit-ring", "mountain-plate"}
 
 // Recipes returns the three crafting recipes.
 func Recipes() []types.Recipe {
-	return []types.Recipe{
-		{
+	out := make([]types.Recipe, 0, len(recipeIDs))
+	for _, id := range recipeIDs {
+		r, _ := GetRecipe(id)
+		out = append(out, r)
+	}
+	return out
+}
+
+// GetRecipe returns one recipe by ID, dispatching on the ID directly
+// instead of building the whole catalog slice first (UP-14).
+func GetRecipe(id string) (types.Recipe, bool) {
+	switch id {
+	case "ember-blade":
+		return types.Recipe{
 			ID: "ember-blade", Name: "Ember Blade",
 			ResultName: "Ember Blade", ResultCategory: "Weapon", ResultRarity: 1,
 			ResultPower: 25, ResultDefense: 0, ResultSpirit: 0,
@@ -334,8 +408,9 @@ func Recipes() []types.Recipe {
 				{ID: "iron_ore", Amt: 3},
 			},
 			MaterialOrigin: "Ashen Ruins",
-		},
-		{
+		}, true
+	case "spirit-ring":
+		return types.Recipe{
 			ID: "spirit-ring", Name: "Ring of Flowing Qi",
 			ResultName: "Ring of Flowing Qi", ResultCategory: "Ring", ResultRarity: 2,
 			ResultPower: 0, ResultDefense: 0, ResultSpirit: 30,
@@ -344,8 +419,9 @@ func Recipes() []types.Recipe {
 				{ID: "spirit_stone", Amt: 1},
 			},
 			MaterialOrigin: "Azure River Valley",
-		},
-		{
+		}, true
+	case "mountain-plate":
+		return types.Recipe{
 			ID: "mountain-plate", Name: "Mountain Heart Plate",
 			ResultName: "Mountain Heart Plate", ResultCategory: "Armor", ResultRarity: 2,
 			ResultPower: 0, ResultDefense: 30, ResultSpirit: 0,
@@ -354,18 +430,17 @@ func Recipes() []types.Recipe {
 				{ID: "beast_core", Amt: 1},
 			},
 			MaterialOrigin: "Spirit Beast Forest",
-		},
+		}, true
+	default:
+		return types.Recipe{}, false
 	}
 }
 
-// GetRecipe returns one recipe by ID.
-func GetRecipe(id string) (types.Recipe, bool) {
-	for _, r := range Recipes() {
-		if r.ID == id {
-			return r, true
-		}
-	}
-	return types.Recipe{}, false
+// techniqueIDs lists technique IDs in display order. Each row is defined
+// once, in GetTechnique (UP-14); the list API assembles them in this order.
+var techniqueIDs = []string{
+	"ninefold-temper", "silent-mountain", "void-step",
+	"celestial-flame", "azure-dragon", "crimson-oath",
 }
 
 // Techniques returns the technique library. Sect-bound techniques carry
@@ -376,90 +451,122 @@ func GetRecipe(id string) (types.Recipe, bool) {
 // Only a sect where the technique is registered may grant it, and only
 // its members may learn it.
 func Techniques() []types.Technique {
-	return []types.Technique{
-		{
+	out := make([]types.Technique, 0, len(techniqueIDs))
+	for _, id := range techniqueIDs {
+		t, _ := GetTechnique(id)
+		out = append(out, t)
+	}
+	return out
+}
+
+// GetTechnique returns one technique by ID, dispatching on the ID directly
+// instead of building the whole catalog slice first (UP-14).
+func GetTechnique(id string) (types.Technique, bool) {
+	switch id {
+	case "ninefold-temper":
+		return types.Technique{
 			ID: "ninefold-temper", Name: "Ninefold Body Tempering",
 			Desc: "Temper the flesh nine times; the body becomes iron.", MinStage: types.StageMortal,
 			EnergyCost: 10, Prereq: "", OriginRealm: "", SectID: 0, MaxLevel: 3,
-		},
-		{
+		}, true
+	case "silent-mountain":
+		return types.Technique{
 			ID: "silent-mountain", Name: "Silent Mountain Meditation",
 			Desc: "Sit still as a mountain; qi gathers on its own.", MinStage: types.StageMortal,
 			EnergyCost: 5, Prereq: "", OriginRealm: "", SectID: 0, MaxLevel: 5,
-		},
-		{
+		}, true
+	case "void-step":
+		return types.Technique{
 			ID: "void-step", Name: "Void Step",
 			Desc: "Step between breaths; cross a courtyard in an instant.", MinStage: types.StageQiGathering,
 			EnergyCost: 25, Prereq: "ninefold-temper", OriginRealm: "", SectID: 0, MaxLevel: 3,
-		},
-		{
+		}, true
+	case "celestial-flame":
+		return types.Technique{
 			ID: "celestial-flame", Name: "Celestial Flame",
 			Desc: "Call down a flame that burns only what you name.", MinStage: types.StageFoundation,
 			EnergyCost: 40, Prereq: "void-step", OriginRealm: "", SectID: 0, MaxLevel: 3,
-		},
-		{
+		}, true
+	case "azure-dragon":
+		return types.Technique{
 			ID: "azure-dragon", Name: "Azure Dragon Sword Art",
 			Desc: "Sect-bound sword art; the dragon answers only its own sect.", MinStage: types.StageQiGathering,
 			EnergyCost: 35, Prereq: "", OriginRealm: types.RealmSects, SectID: 0, MaxLevel: 3,
-		},
-		{
+		}, true
+	case "crimson-oath":
+		return types.Technique{
 			ID: "crimson-oath", Name: "Crimson Oath Guard",
 			Desc: "Sect-bound guard stance; sworn blood shields sworn kin.", MinStage: types.StageFoundation,
 			EnergyCost: 45, Prereq: "", OriginRealm: types.RealmSects, SectID: 0, MaxLevel: 3,
-		},
+		}, true
+	default:
+		return types.Technique{}, false
 	}
 }
 
-// GetTechnique returns one technique by ID.
-func GetTechnique(id string) (types.Technique, bool) {
-	for _, t := range Techniques() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return types.Technique{}, false
+// questIDs lists quest IDs in display order. Each row is defined once,
+// in GetQuest (UP-14); the list API assembles them in this order.
+var questIDs = []string{"first-steps", "ashen-guardian", "craftsmans-proof", "sect-oath"}
+
+// guardianRequirement builds the ashen-guardian quest's Requirement text
+// from the tuning constants, so it cannot drift from them (UP-22). The
+// final string is byte-identical to the old literal (pinned by
+// TestGuardianRequirementText in rules_test.gno).
+func guardianRequirement() string {
+	return "Defeat the Ashen Guardian with FightGuardian (Qi Gathering+, " +
+		strconv.FormatInt(GuardianSpiritCost, 10) + " spirit + " +
+		strconv.FormatInt(GuardianHerbCost, 10) + " Spirit Herb per attempt, " +
+		strconv.FormatInt(GuardianCooldownBlocks, 10) + "-block cooldown; power = stage*20 + equipped power + equipped defense/2 + technique levels*10 + equipped spirit bonus/5; win chance 10-90% vs guardian power " +
+		strconv.FormatInt(GuardianPower, 10) + ")."
 }
 
 // Quests returns the four quests.
 func Quests() []types.QuestDef {
-	return []types.QuestDef{
-		{
+	out := make([]types.QuestDef, 0, len(questIDs))
+	for _, id := range questIDs {
+		q, _ := GetQuest(id)
+		out = append(out, q)
+	}
+	return out
+}
+
+// GetQuest returns one quest by ID, dispatching on the ID directly
+// instead of building the whole catalog slice first (UP-14).
+func GetQuest(id string) (types.QuestDef, bool) {
+	switch id {
+	case "first-steps":
+		return types.QuestDef{
 			ID: "first-steps", Name: "First Steps",
 			Desc:        "Gather spirit herbs until you hold at least 3. The valley provides.",
 			Requirement: "Hold at least 3 Spirit Herbs.",
 			RewardXP:    50, RewardSpirit: 20, RewardMaterial: "", RewardMaterialAmt: 0,
 			RewardReputation: 2,
-		},
-		{
+		}, true
+	case "ashen-guardian":
+		return types.QuestDef{
 			ID: "ashen-guardian", Name: "The Ashen Guardian",
 			Desc:        "Face the guardian of the Ashen Ruins in combat. Only Qi Gathering cultivators may try; victory completes the quest and grants its rewards.",
-			Requirement: "Defeat the Ashen Guardian with FightGuardian (Qi Gathering+, 30 spirit + 1 Spirit Herb per attempt, 15-block cooldown; power = stage*20 + equipped power + equipped defense/2 + technique levels*10 + equipped spirit bonus/5; win chance 10-90% vs guardian power 120).",
+			Requirement: guardianRequirement(),
 			RewardXP:    150, RewardSpirit: 0, RewardMaterial: "spirit_stone", RewardMaterialAmt: 1,
 			RewardReputation: 10,
-		},
-		{
+		}, true
+	case "craftsmans-proof":
+		return types.QuestDef{
 			ID: "craftsmans-proof", Name: "Craftsman's Proof",
 			Desc:        "Forge any artifact with your own hands and show it to the world.",
 			Requirement: "Forge any artifact with your own hands.",
 			RewardXP:    200, RewardSpirit: 50, RewardMaterial: "", RewardMaterialAmt: 0,
 			RewardReputation: 15,
-		},
-		{
+		}, true
+	case "sect-oath":
+		return types.QuestDef{
 			ID: "sect-oath", Name: "Sect Oath",
 			Desc:        "Swear yourself to a sect. The sect remembers its oathsworn.",
 			Requirement: "Be a member of any sect.",
 			RewardXP:    80, RewardSpirit: 10, RewardMaterial: "", RewardMaterialAmt: 0,
 			RewardReputation: 5,
-		},
+		}, true
+	default:
+		return types.QuestDef{}, false
 	}
-}
-
-// GetQuest returns one quest by ID.
-func GetQuest(id string) (types.QuestDef, bool) {
-	for _, q := range Quests() {
-		if q.ID == id {
-			return q, true
-		}
-	}
-	return types.QuestDef{}, false
 }

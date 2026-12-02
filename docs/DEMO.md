@@ -114,7 +114,8 @@ gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0
 ```
 
 Expected per call *(per CONTRACTS.md)*: a success message; +8 XP and
-+5 spirit each time. Spirit is capped at MaxSpirit 50, so the +5 spirit is
+up to +5 spirit each time (the reply reports the spirit actually gained —
+"+8 XP, +0 spirit" at full spirit). Spirit is capped at MaxSpirit 50, so the +5 spirit is
 discarded while you are already full — the XP is the point. After 7
 cultivates: **56 XP**, Spirit 50/50.
 
