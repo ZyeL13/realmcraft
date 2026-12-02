@@ -299,6 +299,9 @@ address (it received it via its own `cur.Previous()`); the path check is the
 enforcement point. Document this in the realm file header.
 Render: `""` realm home; `"player/<addr>"` profile (incl. a `- Materials:`
 line listing held materials); `"leaderboard"` top 10;
+`"leaderboard/<offset>"` one page of 10 with Previous/Next links (UP-10:
+an offset past the end is an empty page with an out-of-range note, not
+the empty-collection text);
 unknown path -> `"# The mists shift...\n\nUnknown path ..."` message.
 
 ## 5. Cultivation realm (r3-cultivation) — package `cultivation`
@@ -321,8 +324,13 @@ Crossing (user-facing):
   return (true, "ascended to <name>").
   NOTE: on failure XP is NOT spent (only spirit), on success both are spent.
 Reads: `Requirements(stage types.Stage) (xp, spirit int64, matID string, matAmt int64, chance int)`,
-`StageName(stage types.Stage) string`.
-Render: `""` stage table + how breakthrough works; `"player/<addr>"` progress.
+`StageName(stage types.Stage) string`,
+`LastCultivateHeight(addr address) (int64, bool)` (UP-09: read-only getter
+for Render readiness — the height of the last Cultivate session and
+whether the address has ever cultivated).
+Render: `""` stage table + how breakthrough works; `"player/<addr>"` progress
+(incl. cultivate readiness: "ready now" or remaining blocks + ready-at
+height, from lastCultivate against one ChainHeight read — UP-09).
 
 ## 6. Artifacts realm (r4-artifacts) — package `artifacts`
 
@@ -349,13 +357,19 @@ paginated, plus total),
 `ListByOwnerPaged(addr address, offset, limit int64) ([]types.Artifact, int64)`
 (ID order, paginated, plus total owned by addr),
 `TotalArtifacts() int64`, `PlayerHasCrafted(addr address) bool`,
-`CountEquipped(addr address) int`.
+`CountEquipped(addr address) int`,
+`CountOwnedCraftedBy(addr address) int` (UP-10: how many artifacts addr
+both owns AND crafted — scans only the owner's ID slice, so the crafting
+profile can page the owned list while keeping the count exact).
 Pagination rules: same as players (§4) — offset < 0 or limit <= 0 panics,
 limit clamped to 50, offset beyond the end returns empty slice + total.
 Render: `""` list/count (first page of 50 + "showing X of Y" + next-offset
-hint when more); `"artifacts/<id>"` detail with provenance;
+hint when more); `"catalog/<offset>"` one page of 50 with Previous/Next
+links (UP-10); `"artifacts/<id>"` detail with provenance;
 `"player/<addr>"` that player's artifacts (first page of 50 + "showing X
-of Y" + next-offset hint when more).
+of Y" + next-offset hint when more); `"player/<addr>/<offset>"` one page
+of 50 with Previous/Next links (UP-10). An offset past the end is an
+empty page with an out-of-range note, not the empty-collection text.
 
 ## 7. Techniques realm (r5-techniques) — package `techniques`
 
@@ -454,8 +468,16 @@ limit clamped to 50; offset beyond end returns empty + total),
 `GetMember(sectID int64, addr address) (types.Member, bool)`,
 `MemberSect(addr address) int64` (0 if none — read from players.GetPlayer),
 `GetSectReputation(id int64) int64` (panics "sect not found" if the sect
-does not exist).
-Render: `""` sect list; `"sects/<id>"` detail incl. members + achievements.
+does not exist), `ListMembersPaged(sectID, offset, limit int64)
+([]types.Member, int64)` (UP-10: one page of a sect's members in JOIN
+order — founder first — plus the total; pages the per-sect member-order
+index maintained on join/leave; offset beyond the end returns an empty
+page + the total).
+Render: `""` sect list (first page of 50 + Previous/Next links);
+`"sects/page/<offset>"` one page of 50; `"sects/<id>"` detail incl.
+members (first page of 50, join order) + achievements;
+`"sects/<id>/members/<offset>"` one page of 50. An offset past the end
+is an empty page with an out-of-range note, not the empty-collection text.
 
 ## 9. Crafting realm (r7-crafting) — package `crafting`
 
@@ -475,7 +497,11 @@ Crossing:
 Reads: `GetRecipe(id string) (types.Recipe, bool)`, `ListRecipes() []types.Recipe`,
 `CraftCount(addr address) int64`, `TotalCrafted() int64`.
 Render: `""` recipe list + your craft count if address in path
-`"player/<addr>"`.
+`"player/<addr>"` (first page of 50 owned artifacts + global craft
+counts); `"player/<addr>/<offset>"` one page of 50 with Previous/Next
+links (UP-10; the crafted-still-owned count stays global via
+`CountOwnedCraftedBy`, not page-scoped). An offset past the end is an
+empty page with an out-of-range note, not the empty-collection text.
 
 ## 10. Quests realm (r8-quests) — package `quests`
 
@@ -530,9 +556,15 @@ Reads: `IsCompleted(addr, questID string) bool`, `GetQuest(id string)
   `GetGuardianRecord(addr address) (types.GuardianRecord, bool)`,
   `GuardianPower(addr address) int64` (0 for an address with no
   character), `WinChance(addr address) int` (10..90, from live power).
-Render: `""` quest list with requirements/rewards; `"player/<addr>"`
+Render: `""` quest list with requirements/rewards and a per-quest
+  "Complete with" line — `FightGuardian()` for ashen-guardian (victory
+  auto-completes it; `CompleteQuest` cannot claim it) and
+  `CompleteQuest("<id>")` for the other three (UP-07); `"player/<addr>"`
   status incl. guardian record (attempts/victories/defeats, last outcome,
-  best + current power, win chance).
+  best + current power, win chance — power computed once per render, chance
+  derived from it, UP-08) and guardian readiness ("ready to fight again
+  now" or remaining blocks + ready-at height, from LastAttemptHeight
+  against one ChainHeight read — UP-09; a victory ends the fight for good).
 
 ## 11. World realm (r1-world) — package `world`
 
@@ -551,18 +583,28 @@ Render (aggregator; call other realms' READ functions only):
   (CreateCharacter), progression summary, links to routes.
 - `"player"` — help: append address as `/player/<addr>`.
 - `"player/<addr>"` — dashboard: profile (players), stage progress
-  (cultivation.Requirements), equipped artifacts count, learned techniques,
+  (cultivation.Requirements), cultivate readiness (from
+  cultivation.LastCultivateHeight against one ChainHeight read — UP-09),
+  equipped artifacts count, learned techniques,
   sect, quest completions, Ashen Guardian record (attempts/victories/
-  defeats, last outcome, current power + win chance).
-- `"player/<addr>/inventory"` — materials + artifacts list.
+  defeats, last outcome, current power + win chance, guardian readiness —
+  UP-09), and a "More:" line linking the real subpages with the shared
+  `/player/<addr>/` prefix (UP-06: bare `/techniques` / `/cultivation`
+  used to land on the unknown-path page).
+- `"player/<addr>/inventory"` — materials + first page (10) of artifacts;
+  `"player/<addr>/inventory/<offset>"` — one page (10) with Previous/Next
+  links (UP-10).
 - `"player/<addr>/techniques"` — learned techniques + library.
 - `"player/<addr>/cultivation"` — stage, XP progress, requirements, attempts.
 - `"world"` / `"world/locations"` — location list + harvest info.
 - `"world/quests"` — quest list (quests.ListQuests).
 - `"artifacts"` — total count + link to artifacts realm.
-- `"sects"` — sect list (sects.ListSects).
+- `"sects"` — sect list (first page of 50); `"sects/<offset>"` — one page
+  of 50 with Previous/Next links (UP-10).
 - `"leaderboard"` — players.TopPlayers(0, 10) (first page + "showing X of Y"
-  + next-offset hint when more than 10).
+  + next-offset hint when more than 10); an offset past the end is an
+  empty page with an out-of-range note, not the empty-collection text
+  (UP-10).
 - unknown -> `"# The mists shift...\n\nUnknown path ..."` message.
 - Escape user names: names are charset-validated, but still never interpolate
   raw user input into markdown headers without the validated charset; sect

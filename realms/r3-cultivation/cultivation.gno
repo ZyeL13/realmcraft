@@ -107,6 +107,16 @@ func Requirements(stage types.Stage) (xp, spirit int64, matID string, matAmt int
 	return rules.StageReq(stage)
 }
 
+// LastCultivateHeight returns the height of an address's last Cultivate
+// session and whether they have ever cultivated. Read-only, for Render
+// pages that show cultivation readiness (UP-09): the world dashboard
+// aggregates it, and this realm's own player page derives "ready now" /
+// "ready in N blocks (height H)" from it against the current height.
+func LastCultivateHeight(addr address) (int64, bool) {
+	last, ok := lastCultivate[addr]
+	return last, ok
+}
+
 // StageName returns the display name of a stage.
 func StageName(stage types.Stage) string {
 	return stage.Name()

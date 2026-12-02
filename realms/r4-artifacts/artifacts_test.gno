@@ -838,3 +838,101 @@ func TestOwnerIndexTransferKeepsOrder(cur realm, t *testing.T) {
 		}
 	}
 }
+
+// TestCatalogPaged (UP-10): the artifact catalog must be reachable page
+// by page through `catalog/<offset>` routes, with Previous/Next links,
+// and an out-of-range offset must say so instead of the empty text.
+func TestCatalogPaged(cur realm, t *testing.T) {
+	owner := address("g1catowner0000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	for i := 0; i < 55; i++ {
+		mintAsCrafting(cur, owner, "Ember Blade", 1, "Weapon", 25, 0, 0, owner, "Forged by Owner from 3x iron_ore at Ashen Ruins", "Ashen Ruins")
+	}
+	total := TotalArtifacts()
+	page1 := Render("")
+	if !strings.Contains(page1, "Showing 50 of "+strconv.FormatInt(total, 10)) {
+		t.Errorf("catalog page 1 missing showing line: %q", page1)
+	}
+	if !strings.Contains(page1, "Next page: `catalog/50`") {
+		t.Errorf("catalog page 1 missing next-page link: %q", page1)
+	}
+	if strings.Contains(page1, "ListArtifacts(50, 50)") {
+		t.Errorf("catalog must not print a function-call hint: %q", page1)
+	}
+	page2 := Render("catalog/50")
+	if !strings.Contains(page2, "Showing "+strconv.Itoa(int(total)-50)+" of "+strconv.FormatInt(total, 10)) {
+		t.Errorf("catalog page 2 missing showing line: %q", page2)
+	}
+	if !strings.Contains(page2, "Previous page: `catalog/0`") {
+		t.Errorf("catalog page 2 missing previous-page link: %q", page2)
+	}
+	if strings.Contains(page2, "Next page") {
+		t.Errorf("catalog page 2 must not offer a next page: %q", page2)
+	}
+	far := Render("catalog/" + strconv.FormatInt(total+100, 10))
+	if !strings.Contains(far, "Showing 0 of") || !strings.Contains(far, "past the end of") || strings.Contains(far, "No artifacts yet") {
+		t.Errorf("out-of-range catalog page must be an empty page with an out-of-range note: %q", far)
+	}
+	for _, bad := range []string{"catalog/-1", "catalog/abc"} {
+		if got := Render(bad); !strings.Contains(got, "mists shift") {
+			t.Errorf("expected unknown-path page for %q, got %q", bad, got)
+		}
+	}
+}
+
+// TestOwnerPaged (UP-10): an owner's artifact list must be reachable page
+// by page through `player/<address>/<offset>` routes.
+func TestOwnerPaged(cur realm, t *testing.T) {
+	owner := address("g1ownpage00000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	for i := 0; i < 55; i++ {
+		mintAsCrafting(cur, owner, "Ember Blade", 1, "Weapon", 25, 0, 0, owner, "Forged by Owner from 3x iron_ore at Ashen Ruins", "Ashen Ruins")
+	}
+	page1 := Render("player/" + owner.String())
+	if !strings.Contains(page1, "Showing 50 of 55 artifacts") {
+		t.Errorf("owner page 1 missing showing line: %q", page1)
+	}
+	if !strings.Contains(page1, "Next page: `player/"+owner.String()+"/50`") {
+		t.Errorf("owner page 1 missing next-page link: %q", page1)
+	}
+	if strings.Contains(page1, "ListByOwnerPaged") {
+		t.Errorf("owner page must not print a function-call hint: %q", page1)
+	}
+	page2 := Render("player/" + owner.String() + "/50")
+	if !strings.Contains(page2, "Showing 5 of 55 artifacts") {
+		t.Errorf("owner page 2 missing showing line: %q", page2)
+	}
+	if !strings.Contains(page2, "Previous page: `player/"+owner.String()+"/0`") {
+		t.Errorf("owner page 2 missing previous-page link: %q", page2)
+	}
+	far := Render("player/" + owner.String() + "/500")
+	if !strings.Contains(far, "Showing 0 of 55") || !strings.Contains(far, "past the end of") || strings.Contains(far, "No artifacts yet") {
+		t.Errorf("out-of-range owner page must be an empty page with an out-of-range note: %q", far)
+	}
+}
+
+// TestCountOwnedCraftedBy (UP-10): the crafted-still-owned count must
+// follow transfers exactly, without loading the owned list.
+func TestCountOwnedCraftedBy(cur realm, t *testing.T) {
+	owner := address("g1cntcraft0000000000000000000000000000000")
+	other := address("g1cntother0000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	ids := []int64{}
+	for i := 0; i < 3; i++ {
+		ids = append(ids, mintAsCrafting(cur, owner, "Ember Blade", 1, "Weapon", 25, 0, 0, owner, "Forged by Owner from 3x iron_ore at Ashen Ruins", "Ashen Ruins"))
+	}
+	if got := CountOwnedCraftedBy(owner); got != 3 {
+		t.Errorf("expected 3 crafted-still-owned, got %d", got)
+	}
+	if got := CountOwnedCraftedBy(other); got != 0 {
+		t.Errorf("expected 0 crafted-still-owned for a stranger, got %d", got)
+	}
+	testing.SetOriginCaller(owner)
+	Transfer(cross(cur), ids[0], other)
+	if got := CountOwnedCraftedBy(owner); got != 2 {
+		t.Errorf("expected 2 crafted-still-owned after transfer, got %d", got)
+	}
+	if got := CountOwnedCraftedBy(other); got != 0 {
+		t.Errorf("expected 0 crafted-still-owned for the recipient (not the crafter), got %d", got)
+	}
+}

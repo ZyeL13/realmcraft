@@ -36,6 +36,13 @@ var (
 	// never reused, so a bare range scan made every directory page pay
 	// for every sect ever deleted (SOL-02).
 	liveIDs []int64
+	// memberOrder lists each sect's members in JOIN order (founder
+	// first). ListMembersPaged pages this index instead of ranging the
+	// members map, whose iteration order is unspecified (UP-10). It is
+	// maintained on join/leave alongside the members map: append on
+	// CreateSect/JoinSect, ordered removal on LeaveSect, whole-entry
+	// delete when a sect is deleted.
+	memberOrder map[int64][]address
 )
 
 func init() {
@@ -43,6 +50,7 @@ func init() {
 	members = make(map[int64]map[address]types.Member)
 	nextSectID = 1
 	liveIDs = make([]int64, 0)
+	memberOrder = make(map[int64][]address)
 }
 
 // requireUser returns the calling user address, panicking unless this is a
@@ -127,6 +135,7 @@ func CreateSect(cur realm, name string, motto string) int64 {
 			JoinedHeight: runtime.ChainHeight(),
 		},
 	}
+	memberOrder[id] = []address{me}
 	players.SetSect(cross(cur), me, id)
 	return id
 }
@@ -152,6 +161,7 @@ func JoinSect(cur realm, sectID int64) {
 		Rank:         types.RankMember,
 		JoinedHeight: runtime.ChainHeight(),
 	}
+	memberOrder[sectID] = append(memberOrder[sectID], me)
 	s.MemberCount++
 	sects[sectID] = s
 	players.SetSect(cross(cur), me, sectID)
@@ -170,10 +180,19 @@ func LeaveSect(cur realm) {
 		panic("sects: transfer leadership first")
 	}
 	delete(members[s.ID], me)
+	// Remove the member from the join-order index (ordered removal;
+	// leaves are rare, so the shift is cheap).
+	for i, addr := range memberOrder[s.ID] {
+		if addr == me {
+			memberOrder[s.ID] = append(memberOrder[s.ID][:i], memberOrder[s.ID][i+1:]...)
+			break
+		}
+	}
 	s.MemberCount--
 	if s.MemberCount <= 0 {
 		delete(sects, s.ID)
 		delete(members, s.ID)
+		delete(memberOrder, s.ID)
 		// Remove the ID from the live index (ordered removal;
 		// deletions are rare, so the shift is cheap).
 		for i, id := range liveIDs {
@@ -394,6 +413,37 @@ func GetMember(sectID int64, addr address) (types.Member, bool) {
 		}
 	}
 	return types.Member{}, false
+}
+
+// ListMembersPaged returns one page of a sect's members in JOIN order
+// (founder first) plus the total member count, so callers can page
+// (offset beyond the end returns an empty page, not an error). It pages
+// the per-sect member-order index (UP-10), maintained on join/leave
+// alongside the members map — the old detail render ranged the members
+// map directly, whose iteration order is unspecified, so a sect's member
+// list had no stable order at all. Member records are value copies.
+// A sect that does not exist returns an empty page and total 0.
+func ListMembersPaged(sectID, offset, limit int64) ([]types.Member, int64) {
+	limit = validatePage(offset, limit)
+	order, ok := memberOrder[sectID]
+	if !ok {
+		return []types.Member{}, 0
+	}
+	total := int64(len(order))
+	if offset >= total {
+		return []types.Member{}, total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	out := make([]types.Member, 0, end-offset)
+	for _, addr := range order[offset:end] {
+		if m, ok := members[sectID][addr]; ok {
+			out = append(out, m)
+		}
+	}
+	return out, total
 }
 
 // MemberSect returns the sect ID a player belongs to (0 if none).

@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"chain/runtime"
+
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
 	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
@@ -27,8 +29,10 @@ var materialIDs = []string{
 // Routes:
 // "" — world home; "player" — help; "player/<addr>" — dashboard;
 // "player/<addr>/inventory", ".../techniques", ".../cultivation";
-// "world" / "world/locations" — locations; "world/quests" — quests;
-// "artifacts" — artifact totals; "sects" — sect list;
+// "player/<addr>/inventory/<offset>" — one page (10) of the inventory's
+// artifact section; "world" / "world/locations" — locations;
+// "world/quests" — quests; "artifacts" — artifact totals;
+// "sects" — sect list; "sects/<offset>" — one page (50) of the list;
 // "leaderboard" — top 10 cultivators; "leaderboard/<offset>" — the page
 // of 10 starting at that offset, with the total; anything else — unknown path.
 func Render(path string) string {
@@ -60,12 +64,22 @@ func Render(path string) string {
 		if len(parts) == 3 {
 			switch parts[2] {
 			case "inventory":
-				return renderInventory(addr)
+				return renderInventory(addr, 0)
 			case "techniques":
 				return renderTechniques(addr)
 			case "cultivation":
 				return renderCultivation(addr)
 			}
+		}
+		// "player/<addr>/inventory/<offset>" — one page (10) of the
+		// artifact section of the inventory (UP-10: the old page
+		// rendered ALL owned artifacts).
+		if len(parts) == 4 && parts[2] == "inventory" {
+			off, err := strconv.ParseInt(parts[3], 10, 64)
+			if err != nil || off < 0 {
+				return unknownPath(path)
+			}
+			return renderInventory(addr, off)
 		}
 	}
 	if len(parts) == 2 && parts[0] == "leaderboard" {
@@ -75,12 +89,20 @@ func Render(path string) string {
 		}
 		return renderLeaderboardPage(off)
 	}
+	// "sects/<offset>" — one page (50) of the sect directory (UP-10).
+	if len(parts) == 2 && parts[0] == "sects" {
+		off, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || off < 0 {
+			return unknownPath(path)
+		}
+		return renderSectsPage(off)
+	}
 	return unknownPath(path)
 }
 
 // unknownPath is the shared "no such route" page.
 func unknownPath(path string) string {
-	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, `world/locations`, `world/quests`, `artifacts`, `sects`, `leaderboard`, or `leaderboard/<offset>`.\n"
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, `world/locations`, `world/quests`, `artifacts`, `sects`, `sects/<offset>`, `leaderboard`, or `leaderboard/<offset>`.\n"
 }
 
 func renderHome() string {
@@ -109,6 +131,8 @@ func renderHome() string {
 
 func renderDashboard(addr address) string {
 	p := players.GetPlayer(addr)
+	// UP-09: one ChainHeight read for every readiness line below.
+	now := runtime.ChainHeight()
 	var b strings.Builder
 	b.WriteString("# " + rules.SanitizeRender(p.Name) + "\n\n")
 	b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
@@ -138,6 +162,19 @@ func renderDashboard(addr address) string {
 		}
 		b.WriteString(" — " + strconv.Itoa(chance) + "% chance\n")
 	}
+	// UP-09: cultivate readiness from the cultivation realm's read-only
+	// getter (LastCultivateHeight), against the single height read above.
+	if last, ok := cultivation.LastCultivateHeight(addr); ok {
+		if now-last >= rules.CultivateCooldownBlocks {
+			b.WriteString("- Cultivate: ready now\n")
+		} else {
+			readyAt := last + rules.CultivateCooldownBlocks
+			b.WriteString("- Cultivate: ready in " + strconv.FormatInt(readyAt-now, 10) +
+				" blocks (height " + strconv.FormatInt(readyAt, 10) + ")\n")
+		}
+	} else {
+		b.WriteString("- Cultivate: ready now\n")
+	}
 	arts := artifacts.ListByOwner(addr)
 	equipped := artifacts.CountEquipped(addr)
 	b.WriteString("- Artifacts: " + strconv.Itoa(len(arts)) + " owned (" +
@@ -157,13 +194,31 @@ func renderDashboard(addr address) string {
 			" attempts, " + strconv.FormatInt(rec.Victories, 10) + " victories, " +
 			strconv.FormatInt(rec.Defeats, 10) + " defeats (last: " + rec.LastOutcome +
 			") — combat power " + strconv.FormatInt(quests.GuardianPower(addr), 10) +
-			", win chance " + strconv.Itoa(quests.WinChance(addr)) + "%\n")
+			", win chance " + strconv.Itoa(quests.WinChance(addr)) + "%")
+		// UP-09: guardian readiness on the same height read as above.
+		if rec.Victories > 0 {
+			b.WriteString(" — the guardian is defeated")
+		} else {
+			remaining := rules.GuardianCooldownBlocks - (now - rec.LastAttemptHeight)
+			if remaining <= 0 {
+				b.WriteString(" — ready to fight again now")
+			} else {
+				b.WriteString(" — ready to fight again in " + strconv.FormatInt(remaining, 10) +
+					" blocks (height " + strconv.FormatInt(rec.LastAttemptHeight+rules.GuardianCooldownBlocks, 10) + ")")
+			}
+		}
+		b.WriteString("\n")
 	}
-	b.WriteString("\nMore: `/player/" + addr.String() + "/inventory`, `/techniques`, `/cultivation`.\n")
+	prefix := "/player/" + addr.String() + "/"
+	b.WriteString("\nMore: `" + prefix + "inventory`, `" + prefix + "techniques`, `" + prefix + "cultivation`.\n")
 	return b.String()
 }
 
-func renderInventory(addr address) string {
+// renderInventory renders a player's materials plus one page (10) of
+// their artifacts, in ID order (UP-10: the old page rendered ALL owned
+// artifacts). An offset past the end is an empty artifact page with the
+// total, not the empty-inventory text.
+func renderInventory(addr address, offset int64) string {
 	p := players.GetPlayer(addr)
 	var b strings.Builder
 	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Inventory\n\n")
@@ -180,9 +235,16 @@ func renderInventory(addr address) string {
 		b.WriteString("No materials. Harvest at `/world/locations`.\n")
 	}
 	b.WriteString("\n## Artifacts\n\n")
-	arts := artifacts.ListByOwner(addr)
+	arts, total := artifacts.ListByOwnerPaged(addr, offset, 10)
+	b.WriteString("Showing " + strconv.Itoa(len(arts)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n\n")
 	if len(arts) == 0 {
-		b.WriteString("No artifacts yet. Forge one with the crafting realm.\n")
+		if total == 0 {
+			b.WriteString("No artifacts yet. Forge one with the crafting realm.\n")
+		} else {
+			b.WriteString("No artifacts on this page — offset " + strconv.FormatInt(offset, 10) +
+				" is past the end of " + strconv.FormatInt(total, 10) + " artifacts. First page: `/player/" +
+				addr.String() + "/inventory`.\n")
+		}
 		return b.String()
 	}
 	for _, a := range arts {
@@ -195,6 +257,16 @@ func renderInventory(addr address) string {
 			b.WriteString(" [equipped]")
 		}
 		b.WriteString("\n  Provenance: " + a.CraftHistory + " — origin: " + a.MaterialOrigin + "\n")
+	}
+	if offset > 0 {
+		prev := offset - 10
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("\nPrevious page: `/player/" + addr.String() + "/inventory/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(arts)) < total {
+		b.WriteString("\nNext page: `/player/" + addr.String() + "/inventory/" + strconv.FormatInt(offset+10, 10) + "`.\n")
 	}
 	return b.String()
 }
@@ -318,12 +390,25 @@ func renderArtifacts() string {
 }
 
 func renderSects() string {
-	list, total := sects.ListSectsPaged(0, 50)
+	return renderSectsPage(0)
+}
+
+// renderSectsPage returns one page (50) of the sect directory. An offset
+// past the end is an empty page with the total, not an error — and it
+// says so, instead of the empty-collection text (UP-10: the old page
+// showed only the first 50 with no offset route at all).
+func renderSectsPage(offset int64) string {
+	list, total := sects.ListSectsPaged(offset, 50)
 	var b strings.Builder
 	b.WriteString("# Sects\n\n")
 	b.WriteString("Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " sects.\n\n")
 	if len(list) == 0 {
-		b.WriteString("No sects yet. Found one with `CreateSect(name, motto)` — it costs 100 XP.\n")
+		if total == 0 {
+			b.WriteString("No sects yet. Found one with `CreateSect(name, motto)` — it costs 100 XP.\n")
+		} else {
+			b.WriteString("No sects on this page — offset " + strconv.FormatInt(offset, 10) +
+				" is past the end of " + strconv.FormatInt(total, 10) + " sects. First page: `sects`.\n")
+		}
 		return b.String()
 	}
 	for _, s := range list {
@@ -338,6 +423,16 @@ func renderSects() string {
 			}
 		}
 		b.WriteString("\n")
+	}
+	if offset > 0 {
+		prev := offset - 50
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("Previous page: `sects/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(list)) < total {
+		b.WriteString("\nNext page: `sects/" + strconv.FormatInt(offset+50, 10) + "`.\n")
 	}
 	return b.String()
 }
@@ -356,7 +451,14 @@ func renderLeaderboardPage(offset int64) string {
 	b.WriteString("# Leaderboard — Top Cultivators\n\n")
 	b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
 	if len(top) == 0 {
-		b.WriteString("No cultivators yet. The mountain waits.\n")
+		// UP-10: an offset past the end is NOT "no cultivators yet" —
+		// the total right above it may be positive. Say which it is.
+		if total == 0 {
+			b.WriteString("No cultivators yet. The mountain waits.\n")
+		} else {
+			b.WriteString("No cultivators on this page — offset " + strconv.FormatInt(offset, 10) +
+				" is past the end of " + strconv.FormatInt(total, 10) + " cultivators. First page: `leaderboard`.\n")
+		}
 		return b.String()
 	}
 	for i, p := range top {

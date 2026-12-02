@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
 )
 
@@ -584,5 +585,87 @@ func TestNameIndexRetainsEarlyNames(cur realm, t *testing.T) {
 	}
 	if HasPlayer(dup) {
 		t.Errorf("expected no character for rejected duplicate names")
+	}
+}
+
+// TestLeaderboardPaged (UP-10): the players leaderboard must be reachable
+// page by page through Render routes, with Previous/Next links, and an
+// out-of-range offset must say so instead of the empty-collection text.
+func TestLeaderboardPaged(cur realm, t *testing.T) {
+	addrs := []address{
+		address("g1lba0000000000000000000000000000000000000"),
+		address("g1lbb0000000000000000000000000000000000000"),
+		address("g1lbc0000000000000000000000000000000000000"),
+		address("g1lbd0000000000000000000000000000000000000"),
+		address("g1lbe0000000000000000000000000000000000000"),
+		address("g1lbf0000000000000000000000000000000000000"),
+		address("g1lbg0000000000000000000000000000000000000"),
+		address("g1lbh0000000000000000000000000000000000000"),
+		address("g1lbi0000000000000000000000000000000000000"),
+		address("g1lbj0000000000000000000000000000000000000"),
+		address("g1lbk0000000000000000000000000000000000000"),
+		address("g1lbl0000000000000000000000000000000000000"),
+	}
+	names := []string{"LbA", "LbB", "LbC", "LbD", "LbE", "LbF", "LbG", "LbH", "LbI", "LbJ", "LbK", "LbL"}
+	for i, addr := range addrs {
+		testing.SetOriginCaller(addr)
+		CreateCharacter(cross(cur), names[i])
+	}
+	// Distinct XP, descending in creation order: LbA 1200 ... LbL 100 —
+	// safely above every other test character's XP in this package.
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCultivation))
+	for i, addr := range addrs {
+		grantXPAsCultivation(cur, addr, int64(1200-100*i))
+	}
+	total := TotalPlayers()
+	// Page 1 lists exactly TopPlayers(0, 10) in order, with a Next link
+	// and no Previous link.
+	page1 := Render("leaderboard")
+	top1, _ := TopPlayers(0, 10)
+	if len(top1) != 10 {
+		t.Fatalf("setup: expected 10 players on page 1, got %d", len(top1))
+	}
+	for i, p := range top1 {
+		if !strings.Contains(page1, strconv.Itoa(i+1)+". **"+rules.SanitizeRender(p.Name)+"**") {
+			t.Errorf("page 1 missing rank %d %q: %q", i+1, p.Name, page1)
+		}
+	}
+	if !strings.Contains(page1, "Showing 10 of "+strconv.FormatInt(total, 10)) {
+		t.Errorf("page 1 missing showing line: %q", page1)
+	}
+	if !strings.Contains(page1, "Next page: `leaderboard/10`") {
+		t.Errorf("page 1 missing next-page link: %q", page1)
+	}
+	if strings.Contains(page1, "Previous page") {
+		t.Errorf("page 1 must not offer a previous page: %q", page1)
+	}
+	if strings.Contains(page1, "TopPlayers(10, 10)") {
+		t.Errorf("page 1 must not print a function-call hint: %q", page1)
+	}
+	// Page 2 lists TopPlayers(10, 10) in order, with a Previous link.
+	// (A pre-existing test character, `__Alice__` at 1000 XP, ties with
+	// LbC and shifts my twelve down one slot — so page 2 starts with
+	// LbJ, not LbK. The differential check below is what pins the page.)
+	page2 := Render("leaderboard/10")
+	top2, _ := TopPlayers(10, 10)
+	for i, p := range top2 {
+		if !strings.Contains(page2, strconv.Itoa(10+i+1)+". **"+rules.SanitizeRender(p.Name)+"**") {
+			t.Errorf("page 2 missing rank %d %q: %q", 10+i+1, p.Name, page2)
+		}
+	}
+	if !strings.Contains(page2, "Previous page: `leaderboard/0`") {
+		t.Errorf("page 2 missing previous-page link: %q", page2)
+	}
+	// Out-of-range offset: empty page + total + out-of-range note, never
+	// the empty-collection text.
+	far := Render("leaderboard/" + strconv.FormatInt(total+100, 10))
+	if !strings.Contains(far, "Showing 0 of") || !strings.Contains(far, "past the end of") || strings.Contains(far, "No cultivators yet") {
+		t.Errorf("out-of-range page must be an empty page with an out-of-range note: %q", far)
+	}
+	// Invalid offsets are unknown paths.
+	for _, bad := range []string{"leaderboard/-1", "leaderboard/abc"} {
+		if got := Render(bad); !strings.Contains(got, "mists shift") {
+			t.Errorf("expected unknown-path page for %q, got %q", bad, got)
+		}
 	}
 }

@@ -866,3 +866,91 @@ func TestListSectsPagedWindowFirst(cur realm, t *testing.T) {
 		t.Errorf("ListSectsPaged(total,10): expected empty + total %d, got %d entries total %d", total, len(empty), tot)
 	}
 }
+
+// TestListMembersPaged (UP-10): member lists must page in JOIN order
+// (founder first), track leaves, and vanish with a deleted sect.
+func TestListMembersPaged(cur realm, t *testing.T) {
+	founder := address("g1mpfound00000000000000000000000000000000")
+	memA := address("g1mpmema000000000000000000000000000000000")
+	memB := address("g1mpmemb000000000000000000000000000000000")
+	sectID := secFounder(cur, founder, "MpFound", "Member Pages", 200000)
+	secMember(cur, memA, "MpMemA", sectID)
+	secMember(cur, memB, "MpMemB", sectID)
+	page, total := ListMembersPaged(sectID, 0, 50)
+	if total != 3 || len(page) != 3 || page[0].Addr != founder || page[1].Addr != memA || page[2].Addr != memB {
+		t.Errorf("expected join-order [founder memA memB] total 3, got %+v total %d", page, total)
+	}
+	p1, _ := ListMembersPaged(sectID, 0, 2)
+	if len(p1) != 2 || p1[0].Addr != founder || p1[1].Addr != memA {
+		t.Errorf("expected first page [founder memA], got %+v", p1)
+	}
+	p2, _ := ListMembersPaged(sectID, 2, 2)
+	if len(p2) != 1 || p2[0].Addr != memB {
+		t.Errorf("expected second page [memB], got %+v", p2)
+	}
+	empty, tot := ListMembersPaged(sectID, 100, 10)
+	if len(empty) != 0 || tot != 3 {
+		t.Errorf("expected empty page + total 3 past the end, got %d entries total %d", len(empty), tot)
+	}
+	// A member leaving removes them from the order; the founder stays first.
+	testing.SetOriginCaller(memA)
+	LeaveSect(cross(cur))
+	page, total = ListMembersPaged(sectID, 0, 50)
+	if total != 2 || len(page) != 2 || page[0].Addr != founder || page[1].Addr != memB {
+		t.Errorf("expected join-order [founder memB] after a leave, got %+v total %d", page, total)
+	}
+	// The last members leaving deletes the sect — and its member index.
+	testing.SetOriginCaller(memB)
+	LeaveSect(cross(cur))
+	testing.SetOriginCaller(founder)
+	LeaveSect(cross(cur))
+	if _, ok := GetSect(sectID); ok {
+		t.Errorf("expected sect %d deleted after the last member left", sectID)
+	}
+	empty, tot = ListMembersPaged(sectID, 0, 50)
+	if len(empty) != 0 || tot != 0 {
+		t.Errorf("expected empty page + total 0 for a deleted sect, got %d entries total %d", len(empty), tot)
+	}
+}
+
+// TestRenderSectMembersPaged (UP-10): the sect detail page must list
+// members in join order with page routes, and the directory must page.
+func TestRenderSectMembersPaged(cur realm, t *testing.T) {
+	founder := address("g1rmpfound0000000000000000000000000000000")
+	memA := address("g1rmpmema00000000000000000000000000000000")
+	sectID := secFounder(cur, founder, "RmpFound", "Render Pages", 200200)
+	secMember(cur, memA, "RmpMemA", sectID)
+	idStr := strconv.FormatInt(sectID, 10)
+	detail := Render("sects/" + idStr)
+	if !strings.Contains(detail, "Showing 2 of 2 members") {
+		t.Errorf("detail missing showing line: %q", detail)
+	}
+	// Member lines carry the rank, so the founder's line is "- `<addr>` —
+	// Leader" and the joiner's "- `<addr>` — Member": the founder's line
+	// must come first (the "- Leader: `<addr>`" header line above the
+	// Members section does not count).
+	fLine := strings.Index(detail, "- `"+founder.String()+"` — Leader")
+	aLine := strings.Index(detail, "- `"+memA.String()+"` — Member")
+	if fLine < 0 || aLine < 0 || fLine > aLine {
+		t.Errorf("detail must list the founder before the joiner: %q", detail)
+	}
+	membersPage := Render("sects/" + idStr + "/members/1")
+	if !strings.Contains(membersPage, "Showing 1 of 2 members") || !strings.Contains(membersPage, "- `"+memA.String()+"` — Member") || strings.Contains(membersPage, "- `"+founder.String()+"` — Leader") {
+		t.Errorf("members page 2 must show only the joiner: %q", membersPage)
+	}
+	if !strings.Contains(membersPage, "Previous page: `sects/"+idStr+"/members/0`") {
+		t.Errorf("members page 2 missing previous-page link: %q", membersPage)
+	}
+	far := Render("sects/" + idStr + "/members/100")
+	if !strings.Contains(far, "Showing 0 of 2") || !strings.Contains(far, "past the end of") {
+		t.Errorf("out-of-range members page must be an empty page with an out-of-range note: %q", far)
+	}
+	dir := Render("sects/page/0")
+	if !strings.Contains(dir, "Render Pages") {
+		t.Errorf("directory page 0 missing the sect: %q", dir)
+	}
+	dirFar := Render("sects/page/1000000")
+	if !strings.Contains(dirFar, "Showing 0 of") || !strings.Contains(dirFar, "past the end of") {
+		t.Errorf("out-of-range directory page must be an empty page with an out-of-range note: %q", dirFar)
+	}
+}

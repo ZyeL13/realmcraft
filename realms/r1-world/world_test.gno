@@ -1,10 +1,14 @@
 package world
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting"
 	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
 )
 
 // Test addresses are literal bech32 values, one fresh address per test.
@@ -215,8 +219,8 @@ func TestRenderRoutes(cur realm, t *testing.T) {
 		t.Errorf("leaderboard/0 should match the first page: %q", lb0)
 	}
 	lbFar := Render("leaderboard/1000000")
-	if !strings.Contains(lbFar, "Showing 0 of") || !strings.Contains(lbFar, "No cultivators yet") {
-		t.Errorf("leaderboard past the end should be an empty page with a total: %q", lbFar)
+	if !strings.Contains(lbFar, "Showing 0 of") || !strings.Contains(lbFar, "past the end of") || strings.Contains(lbFar, "No cultivators yet") {
+		t.Errorf("leaderboard past the end should be an empty page with a total and an out-of-range note (not the empty-collection text): %q", lbFar)
 	}
 	lbBad := Render("leaderboard/not-a-number")
 	if !strings.Contains(lbBad, "mists shift") {
@@ -241,5 +245,82 @@ func TestRenderUnknownPlayerAndPath(cur realm, t *testing.T) {
 	sub := Render("player/" + iris.String() + "/inventory")
 	if !strings.Contains(sub, "Unknown cultivator") {
 		t.Errorf("expected unknown-cultivator page for sub-route, got %q", sub)
+	}
+}
+
+// TestRenderDashboardLinksAndReadiness (UP-06 + UP-09): the dashboard's
+// "More:" line must link the real subpage routes (with the shared
+// /player/<addr>/ prefix), and it must show cultivate readiness.
+func TestRenderDashboardLinksAndReadiness(cur realm, t *testing.T) {
+	dash := address("g1dash000000000000000000000000000000000000")
+	testing.SetOriginCaller(dash)
+	testing.SetHeight(6000)
+	players.CreateCharacter(cross(cur), "Dash")
+	d := Render("player/" + dash.String())
+	prefix := "/player/" + dash.String() + "/"
+	for _, sub := range []string{"inventory", "techniques", "cultivation"} {
+		if !strings.Contains(d, "`"+prefix+sub+"`") {
+			t.Errorf("dashboard must link the real subpage %q: %q", prefix+sub, d)
+		}
+	}
+	if strings.Contains(d, "`, `/techniques`") || strings.Contains(d, "`, `/cultivation`") {
+		t.Errorf("dashboard must not print bare subpage routes: %q", d)
+	}
+	if !strings.Contains(d, "- Cultivate: ready now") {
+		t.Errorf("dashboard must show cultivate readiness for a fresh character: %q", d)
+	}
+}
+
+// TestRenderInventoryPaged (UP-10): the world inventory must page its
+// artifact section (10 per page) with Previous/Next links.
+func TestRenderInventoryPaged(cur realm, t *testing.T) {
+	inv := address("g1inv0000000000000000000000000000000000000")
+	testing.SetOriginCaller(inv)
+	players.CreateCharacter(cross(cur), "Inv")
+	// Top the starter 1x iron_ore up to 34x: 11 ember-blades at 3x each.
+	testing.SetRealm(testing.NewCodeRealm(types.RealmWorld))
+	players.AddMaterial(cross(cur), inv, "iron_ore", 33)
+	testing.SetOriginCaller(inv)
+	for i := 0; i < 11; i++ {
+		crafting.Craft(cross(cur), "ember-blade")
+	}
+	page1 := Render("player/" + inv.String() + "/inventory")
+	if !strings.Contains(page1, "Showing 10 of 11 artifacts") {
+		t.Errorf("inventory page 1 missing showing line: %q", page1)
+	}
+	if !strings.Contains(page1, "Next page: `/player/"+inv.String()+"/inventory/10`") {
+		t.Errorf("inventory page 1 missing next-page link: %q", page1)
+	}
+	page2 := Render("player/" + inv.String() + "/inventory/10")
+	if !strings.Contains(page2, "Showing 1 of 11 artifacts") {
+		t.Errorf("inventory page 2 missing showing line: %q", page2)
+	}
+	if !strings.Contains(page2, "Previous page: `/player/"+inv.String()+"/inventory/0`") {
+		t.Errorf("inventory page 2 missing previous-page link: %q", page2)
+	}
+	far := Render("player/" + inv.String() + "/inventory/100")
+	if !strings.Contains(far, "Showing 0 of 11") || !strings.Contains(far, "past the end of") {
+		t.Errorf("out-of-range inventory page must be an empty page with an out-of-range note: %q", far)
+	}
+}
+
+// TestRenderSectsPaged (UP-10): the world sect directory must page with
+// Previous/Next links, and an out-of-range offset must say so.
+func TestRenderSectsPaged(cur realm, t *testing.T) {
+	ws := address("g1wsct000000000000000000000000000000000000")
+	testing.SetOriginCaller(ws)
+	players.CreateCharacter(cross(cur), "Wsct")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCultivation))
+	players.GrantXP(cross(cur), ws, 100)
+	testing.SetOriginCaller(ws)
+	sects.CreateSect(cross(cur), "World Sect", "From the world tests")
+	page1 := Render("sects")
+	if !strings.Contains(page1, "World Sect") || !strings.Contains(page1, "Showing ") {
+		t.Errorf("sect directory missing the sect: %q", page1)
+	}
+	_, total := sects.ListSectsPaged(0, 50)
+	far := Render("sects/" + strconv.FormatInt(total+100, 10))
+	if !strings.Contains(far, "Showing 0 of") || !strings.Contains(far, "past the end of") {
+		t.Errorf("out-of-range sect directory must be an empty page with an out-of-range note: %q", far)
 	}
 }

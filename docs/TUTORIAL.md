@@ -475,8 +475,13 @@ use the world Render routes:
 
 - `leaderboard` — top 10 by XP, with the total and a next-offset hint
 - `leaderboard/<offset>` — the page of 10 starting at that offset
-- `player/<address>` — dashboard; `/inventory`, `/techniques`,
+- `player/<address>` — dashboard; add `/inventory`, `/techniques`, or
   `/cultivation` — per-player pages
+- `player/<address>/inventory/<offset>`, `sects/<offset>`,
+  `sects/<id>/members/<offset>`, `catalog/<offset>` (artifacts realm),
+  `player/<address>/<offset>` (an owner's artifacts, artifacts realm
+  and crafting profile) — paged Render routes with Previous/Next links;
+  an offset past the end says so instead of the empty-collection text
 - `world/quests`, `world/locations`, `artifacts`, `sects` — lists
 
 ![Leaderboard with real pagination — Prev / Next page through live Render pages.](images/tutorial/04-leaderboard.png)

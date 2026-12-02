@@ -177,7 +177,10 @@ func FightGuardian(cur realm) (bool, string) {
 	if power > rec.BestPower {
 		rec.BestPower = power
 	}
-	guardian[me] = rec
+	// UP-08: no preliminary guardian[me] = rec write here. Both outcome
+	// branches below write the full record, so the preliminary write only
+	// duplicated it; a panic anywhere reverts the whole tx anyway, so it
+	// provided no rollback benefit either.
 	players.SpendSpirit(cross(cur), me, rules.GuardianSpiritCost)
 	players.ConsumeMaterialFor(cross(cur), me, "spirit_herb", rules.GuardianHerbCost)
 	roll := rules.BreakthroughRoll(height, me, rec.Attempts)

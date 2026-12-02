@@ -1,6 +1,7 @@
 package quests
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -642,5 +643,73 @@ func TestFightGuardianInsufficientResources(cur realm, t *testing.T) {
 	}
 	if IsCompleted(drain, "ashen-guardian") {
 		t.Errorf("expected ashen-guardian NOT completed without a victory")
+	}
+}
+
+// TestRenderGuardianInstructions (UP-07): the quest list must tell the
+// player to call FightGuardian for the Ashen Guardian (victory
+// auto-completes it) and CompleteQuest for the other three — never
+// CompleteQuest("ashen-guardian"), which can only panic.
+func TestRenderGuardianInstructions(cur realm, t *testing.T) {
+	home := Render("")
+	if !strings.Contains(home, "Complete with: `FightGuardian()`") {
+		t.Errorf("quest list must direct ashen-guardian to FightGuardian: %q", home)
+	}
+	if strings.Contains(home, `CompleteQuest("ashen-guardian")`) {
+		t.Errorf("quest list must never direct ashen-guardian to CompleteQuest: %q", home)
+	}
+	for _, id := range []string{"first-steps", "craftsmans-proof", "sect-oath"} {
+		if !strings.Contains(home, "Complete with: `CompleteQuest(\""+id+"\")`") {
+			t.Errorf("quest list missing CompleteQuest instruction for %q: %q", id, home)
+		}
+	}
+}
+
+// TestRenderGuardianPowerChanceConsistent (UP-08): the quest status page
+// must show the same power and win chance the live getters report — the
+// render now computes power once and derives the chance from it, instead
+// of calling GuardianPower and WinChance (which recomputes power) in
+// each branch.
+func TestRenderGuardianPowerChanceConsistent(cur realm, t *testing.T) {
+	addr := address("g1gpc0000000000000000000000000000000000000")
+	testing.SetOriginCaller(addr)
+	players.CreateCharacter(cross(cur), "Gpc")
+	status := Render("player/" + addr.String())
+	power := GuardianPower(addr)
+	chance := WinChance(addr)
+	want := "Combat power " + strconv.FormatInt(power, 10) + " — win chance " + strconv.Itoa(chance) + "%"
+	if !strings.Contains(status, want) {
+		t.Errorf("status page must show live power/chance %q: %q", want, status)
+	}
+}
+
+// TestRenderGuardianReadiness (UP-09): after a defeat the quest status
+// page must show when the next fight is allowed, against the current
+// height — and "ready now" once the 15-block cooldown has passed.
+func TestRenderGuardianReadiness(cur realm, t *testing.T) {
+	addr := address("g1grd0000000000000000000000000000000000000")
+	testing.SetOriginCaller(addr)
+	players.CreateCharacter(cross(cur), "Grd")
+	h := guardianToQiGathering(cur, t, addr, 300000)
+	// Base power 40 -> 10% chance. Find a losing height for attempt 1.
+	loseH := guardianFindHeight(addr, 1, 10, false, h+10)
+	if loseH < 0 {
+		t.Fatalf("could not find a losing height")
+	}
+	won, _ := guardianFight(cur, addr, loseH)
+	if won {
+		t.Fatalf("expected a defeat at height %d", loseH)
+	}
+	// 5 blocks after the defeat, 10 blocks remain (ready at loseH+15).
+	testing.SetHeight(loseH + 5)
+	status := Render("player/" + addr.String())
+	if !strings.Contains(status, "Ready to fight again in 10 blocks (height "+strconv.FormatInt(loseH+15, 10)+")") {
+		t.Errorf("expected 10-block guardian readiness: %q", status)
+	}
+	// At exactly loseH+15 the cooldown has passed: ready now.
+	testing.SetHeight(loseH + 15)
+	status = Render("player/" + addr.String())
+	if !strings.Contains(status, "Ready to fight again now") {
+		t.Errorf("expected ready-now after the cooldown: %q", status)
 	}
 }

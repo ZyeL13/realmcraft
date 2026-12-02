@@ -354,6 +354,22 @@ func ListByOwner(addr address) []types.Artifact {
 	return loadArtifacts(byOwner[addr])
 }
 
+// CountOwnedCraftedBy returns how many artifacts addr both owns AND
+// crafted (i.e. crafted artifacts still owned). It scans only the
+// owner's own ID slice (O(U), the same cost class as ListByOwner) without
+// loading records: the crafting profile pages the owned list (UP-10), so
+// the count cannot come from the page — a page would undercount — and
+// loading the full list just to count would defeat the paging.
+func CountOwnedCraftedBy(addr address) int {
+	n := 0
+	for _, id := range byOwner[addr] {
+		if a, ok := artifacts[id]; ok && a.CraftedBy == addr {
+			n++
+		}
+	}
+	return n
+}
+
 // TotalArtifacts returns the number of artifacts ever minted.
 func TotalArtifacts() int64 {
 	return int64(len(artifacts))

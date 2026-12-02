@@ -8,34 +8,28 @@ import (
 )
 
 // Render returns markdown pages for the players realm.
-// Routes: "" (home), "player/<address>" (profile), "leaderboard".
+// Routes: "" (home), "player/<address>" (profile), "leaderboard",
+// "leaderboard/<offset>" (one page of 10, with Previous/Next links).
 func Render(path string) string {
 	if path == "" {
 		return "# RealmCraft — Players\n\n" +
 			"The First Ascendant keeps one character per soul. " +
 			"Call `CreateCharacter(name)` to begin as a Mortal.\n\n" +
 			"- Characters registered: " + strconv.FormatInt(total, 10) + "\n" +
-			"- Routes: `/player/<address>` for a profile, `/leaderboard` for the top cultivators.\n"
+			"- Routes: `/player/<address>` for a profile, `/leaderboard` (or `/leaderboard/<offset>`) for the top cultivators.\n"
 	}
 	if path == "leaderboard" {
-		top, total := TopPlayers(0, 10)
-		var b strings.Builder
-		b.WriteString("# Leaderboard — Top Cultivators\n\n")
-		b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
-		if len(top) == 0 {
-			b.WriteString("No cultivators yet. The mountain waits.\n")
-			return b.String()
-		}
-		for i, p := range top {
-			b.WriteString(strconv.Itoa(i+1) + ". **" + rules.SanitizeRender(p.Name) + "** — " +
-				p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
-		}
-		if total > 10 {
-			b.WriteString("\nNext page: `TopPlayers(10, 10)`.\n")
-		}
-		return b.String()
+		return renderLeaderboardPage(0)
 	}
 	parts := strings.Split(path, "/")
+	// "leaderboard/<offset>" — one page of 10 starting at that offset.
+	if len(parts) == 2 && parts[0] == "leaderboard" {
+		off, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || off < 0 {
+			return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, or `leaderboard`.\n"
+		}
+		return renderLeaderboardPage(off)
+	}
 	if len(parts) == 2 && parts[0] == "player" {
 		addr := address(parts[1])
 		if !HasPlayer(addr) {
@@ -74,5 +68,43 @@ func Render(path string) string {
 		b.WriteString("\n")
 		return b.String()
 	}
-	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, or `leaderboard`.\n"
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, or `leaderboard/<offset>`.\n"
+}
+
+// renderLeaderboardPage returns one page (10) of the XP leaderboard:
+// TopPlayers(offset, 10) plus the total, so callers can page through it.
+// Ranks are absolute (offset + position). An offset past the end returns
+// an empty page and the total, not an error — and it says so, instead of
+// the empty-collection text (UP-10: the old page showed only the first 10
+// with a `TopPlayers(10, 10)` function-call hint and no way to follow it
+// from the page itself).
+func renderLeaderboardPage(offset int64) string {
+	top, total := TopPlayers(offset, 10)
+	var b strings.Builder
+	b.WriteString("# Leaderboard — Top Cultivators\n\n")
+	b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
+	if len(top) == 0 {
+		if total == 0 {
+			b.WriteString("No cultivators yet. The mountain waits.\n")
+		} else {
+			b.WriteString("No cultivators on this page — offset " + strconv.FormatInt(offset, 10) +
+				" is past the end of " + strconv.FormatInt(total, 10) + " cultivators. First page: `leaderboard`.\n")
+		}
+		return b.String()
+	}
+	for i, p := range top {
+		b.WriteString(strconv.Itoa(int(offset)+i+1) + ". **" + rules.SanitizeRender(p.Name) + "** — " +
+			p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
+	}
+	if offset > 0 {
+		prev := offset - 10
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("\nPrevious page: `leaderboard/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(top)) < total {
+		b.WriteString("\nNext page: `leaderboard/" + strconv.FormatInt(offset+10, 10) + "`.\n")
+	}
+	return b.String()
 }

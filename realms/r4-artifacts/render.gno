@@ -9,38 +9,25 @@ import (
 )
 
 // Render returns markdown pages for the artifacts realm.
-// Routes: "" (home: count + list), "artifacts/<id>" (detail with
-// provenance), "player/<address>" (that player's artifacts).
+// Routes: "" (home: count + first page), "catalog/<offset>" (one page of
+// 50), "artifacts/<id>" (detail with provenance), "player/<address>"
+// (that player's artifacts, first page of 50),
+// "player/<address>/<offset>" (one page of 50).
 func Render(path string) string {
 	if path == "" {
-		var b strings.Builder
-		b.WriteString("# RealmCraft — Artifacts\n\n")
-		b.WriteString("Living artifacts, forged only by the crafting realm. " +
-			"Each one records its origin realm, its crafter, its crafting " +
-			"history and the origin of its materials.\n\n")
-		b.WriteString("- Artifacts forged: " + strconv.FormatInt(TotalArtifacts(), 10) + "\n")
-		if TotalArtifacts() == 0 {
-			b.WriteString("\nNo artifacts yet. The forge waits.\n")
-			return b.String()
-		}
-		page, total := ListArtifacts(0, 50)
-		b.WriteString("- Showing " + strconv.Itoa(len(page)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
-		if total > 50 {
-			b.WriteString("- Next page: `ListArtifacts(50, 50)`.\n")
-		}
-		b.WriteString("\n")
-		for _, a := range page {
-			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
-				types.RarityName(a.Rarity) + " " + a.Category +
-				" — owner `" + rules.SanitizeRender(a.Owner.String()) + "`")
-			if a.Equipped {
-				b.WriteString(" (equipped)")
-			}
-			b.WriteString("\n")
-		}
-		return b.String()
+		return renderCatalogPage(0)
 	}
 	parts := strings.Split(path, "/")
+	// "catalog/<offset>" — one page (50) of the artifact catalog (UP-10:
+	// the old home showed only the first 50 with a function-call hint
+	// and no route to follow it from the page).
+	if len(parts) == 2 && parts[0] == "catalog" {
+		off, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || off < 0 {
+			return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `catalog/<offset>`, `artifacts/<id>`, or `player/<address>`.\n"
+		}
+		return renderCatalogPage(off)
+	}
 	if len(parts) == 2 && parts[0] == "artifacts" {
 		id, err := strconv.Atoi(parts[1])
 		if err != nil || id < 1 {
@@ -74,35 +61,109 @@ func Render(path string) string {
 	}
 	if len(parts) == 2 && parts[0] == "player" {
 		addr := address(parts[1])
-		list, total := ListByOwnerPaged(addr, 0, 50)
-		var b strings.Builder
-		b.WriteString("# Artifacts of `" + rules.SanitizeRender(parts[1]) + "`\n\n")
-		b.WriteString("- Artifacts owned: " + strconv.FormatInt(total, 10) + "\n")
-		b.WriteString("- Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
-		if total > 50 {
-			b.WriteString("- Next page: `ListByOwnerPaged(<address>, 50, 50)`.\n")
+		return renderOwnerPage(addr, 0)
+	}
+	// "player/<address>/<offset>" — one page (50) of an owner's
+	// artifacts (UP-10).
+	if len(parts) == 3 && parts[0] == "player" {
+		addr := address(parts[1])
+		off, err := strconv.ParseInt(parts[2], 10, 64)
+		if err != nil || off < 0 {
+			return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `catalog/<offset>`, `artifacts/<id>`, or `player/<address>`.\n"
 		}
-		b.WriteString("- Equipped: " + strconv.Itoa(CountEquipped(addr)) + "\n")
-		b.WriteString("- Has crafted: ")
-		if PlayerHasCrafted(addr) {
-			b.WriteString("yes\n")
+		return renderOwnerPage(addr, off)
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `catalog/<offset>`, `artifacts/<id>`, or `player/<address>`.\n"
+}
+
+// renderCatalogPage returns one page (50) of the artifact catalog in ID
+// order. An offset past the end is an empty page with the total, not an
+// error — and it says so, instead of the empty-collection text (UP-10).
+func renderCatalogPage(offset int64) string {
+	var b strings.Builder
+	b.WriteString("# RealmCraft — Artifacts\n\n")
+	b.WriteString("Living artifacts, forged only by the crafting realm. " +
+		"Each one records its origin realm, its crafter, its crafting " +
+		"history and the origin of its materials.\n\n")
+	b.WriteString("- Artifacts forged: " + strconv.FormatInt(TotalArtifacts(), 10) + "\n")
+	page, total := ListArtifacts(offset, 50)
+	b.WriteString("- Showing " + strconv.Itoa(len(page)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
+	if len(page) == 0 {
+		if total == 0 {
+			b.WriteString("\nNo artifacts yet. The forge waits.\n")
 		} else {
-			b.WriteString("no\n")
-		}
-		if len(list) == 0 {
-			b.WriteString("\nNo artifacts yet.\n")
-			return b.String()
-		}
-		b.WriteString("\n")
-		for _, a := range list {
-			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
-				types.RarityName(a.Rarity) + " " + a.Category)
-			if a.Equipped {
-				b.WriteString(" (equipped)")
-			}
-			b.WriteString("\n")
+			b.WriteString("\nNo artifacts on this page — offset " + strconv.FormatInt(offset, 10) +
+				" is past the end of " + strconv.FormatInt(total, 10) + " artifacts. First page: `catalog`.\n")
 		}
 		return b.String()
 	}
-	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `artifacts/<id>`, or `player/<address>`.\n"
+	b.WriteString("\n")
+	for _, a := range page {
+		b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+			types.RarityName(a.Rarity) + " " + a.Category +
+			" — owner `" + rules.SanitizeRender(a.Owner.String()) + "`")
+		if a.Equipped {
+			b.WriteString(" (equipped)")
+		}
+		b.WriteString("\n")
+	}
+	if offset > 0 {
+		prev := offset - 50
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("\nPrevious page: `catalog/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(page)) < total {
+		b.WriteString("\nNext page: `catalog/" + strconv.FormatInt(offset+50, 10) + "`.\n")
+	}
+	return b.String()
+}
+
+// renderOwnerPage returns one page (50) of an owner's artifacts in ID
+// order, with the owner's equipped count and crafted flag. An offset
+// past the end is an empty page with the total, not an error (UP-10).
+func renderOwnerPage(addr address, offset int64) string {
+	list, total := ListByOwnerPaged(addr, offset, 50)
+	var b strings.Builder
+	b.WriteString("# Artifacts of `" + rules.SanitizeRender(addr.String()) + "`\n\n")
+	b.WriteString("- Artifacts owned: " + strconv.FormatInt(total, 10) + "\n")
+	b.WriteString("- Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
+	b.WriteString("- Equipped: " + strconv.Itoa(CountEquipped(addr)) + "\n")
+	b.WriteString("- Has crafted: ")
+	if PlayerHasCrafted(addr) {
+		b.WriteString("yes\n")
+	} else {
+		b.WriteString("no\n")
+	}
+	if len(list) == 0 {
+		if total == 0 {
+			b.WriteString("\nNo artifacts yet.\n")
+		} else {
+			b.WriteString("\nNo artifacts on this page — offset " + strconv.FormatInt(offset, 10) +
+				" is past the end of " + strconv.FormatInt(total, 10) + " artifacts. First page: `player/" +
+				rules.SanitizeRender(addr.String()) + "`.\n")
+		}
+		return b.String()
+	}
+	b.WriteString("\n")
+	for _, a := range list {
+		b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+			types.RarityName(a.Rarity) + " " + a.Category)
+		if a.Equipped {
+			b.WriteString(" (equipped)")
+		}
+		b.WriteString("\n")
+	}
+	if offset > 0 {
+		prev := offset - 50
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("\nPrevious page: `player/" + rules.SanitizeRender(addr.String()) + "/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(list)) < total {
+		b.WriteString("\nNext page: `player/" + rules.SanitizeRender(addr.String()) + "/" + strconv.FormatInt(offset+50, 10) + "`.\n")
+	}
+	return b.String()
 }

@@ -302,3 +302,40 @@ func TestRender(cur realm, t *testing.T) {
 		t.Errorf("expected unknown-path page, got %q", bad)
 	}
 }
+
+// TestRenderCultivateReadiness (UP-09): the cultivation player page must
+// show readiness — "ready now" or remaining blocks + ready-at height —
+// against the current height, not just the last session height.
+func TestRenderCultivateReadiness(cur realm, t *testing.T) {
+	rdy := address("g1rdy0000000000000000000000000000000000000")
+	mkChar(cur, rdy, "Rdy")
+	// Never cultivated: ready now.
+	prof := Render("player/" + rdy.String())
+	if !strings.Contains(prof, "Cultivate: ready now") {
+		t.Errorf("fresh character must be ready to cultivate: %q", prof)
+	}
+	if strings.Contains(prof, "Last cultivated at height") {
+		t.Errorf("player page must not print the bare last-session height: %q", prof)
+	}
+	// Cultivate at height 5000; at 5002 three blocks remain (ready at 5005).
+	cultivateOnce(cur, rdy, 5000)
+	testing.SetHeight(5002)
+	prof = Render("player/" + rdy.String())
+	if !strings.Contains(prof, "Cultivate: ready in 3 blocks (height 5005)") {
+		t.Errorf("expected 3-block readiness at height 5002: %q", prof)
+	}
+	// At exactly 5005 the cooldown has passed: ready now.
+	testing.SetHeight(5005)
+	prof = Render("player/" + rdy.String())
+	if !strings.Contains(prof, "Cultivate: ready now") {
+		t.Errorf("expected ready-now at height 5005: %q", prof)
+	}
+	// The read-only getter backs the same arithmetic (UP-09: the world
+	// dashboard aggregates it).
+	if last, ok := LastCultivateHeight(rdy); !ok || last != 5000 {
+		t.Errorf("expected LastCultivateHeight 5000, got %d (ok %v)", last, ok)
+	}
+	if _, ok := LastCultivateHeight(address("g1ghost0000000000000000000000000000000000")); ok {
+		t.Errorf("expected no last-cultivate height for a stranger")
+	}
+}

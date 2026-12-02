@@ -328,3 +328,43 @@ func TestBuildCraftHistorySanitizesPlayerName(cur realm, t *testing.T) {
 		t.Errorf("history left the raw player name in place: %q", got)
 	}
 }
+
+// TestRenderPlayerPaged (UP-10): the crafting profile must page the owned
+// artifact list (50 per page) while keeping the global counts exact.
+func TestRenderPlayerPaged(cur realm, t *testing.T) {
+	prof := address("g1prof00000000000000000000000000000000000")
+	testing.SetOriginCaller(prof)
+	createChar(cur, prof, "Prof")
+	// 51 ember-blades: starter 1x iron_ore + 152 granted = 153 = 51x3.
+	testing.SetRealm(testing.NewCodeRealm(types.RealmWorld))
+	grantMaterial(cur, prof, "iron_ore", 152)
+	testing.SetOriginCaller(prof)
+	for i := 0; i < 51; i++ {
+		Craft(cross(cur), "ember-blade")
+	}
+	page1 := Render("player/" + prof.String())
+	if !strings.Contains(page1, "- Artifacts crafted: 51") || !strings.Contains(page1, "- Artifacts owned: 51") || !strings.Contains(page1, "- Crafted artifacts still owned: 51") {
+		t.Errorf("profile page 1 missing exact global counts: %q", page1)
+	}
+	if !strings.Contains(page1, "Showing 50 of 51 artifacts") {
+		t.Errorf("profile page 1 missing showing line: %q", page1)
+	}
+	if !strings.Contains(page1, "Next page: `player/"+prof.String()+"/50`") {
+		t.Errorf("profile page 1 missing next-page link: %q", page1)
+	}
+	page2 := Render("player/" + prof.String() + "/50")
+	if !strings.Contains(page2, "Showing 1 of 51 artifacts") {
+		t.Errorf("profile page 2 missing showing line: %q", page2)
+	}
+	// The global counts stay exact on page 2 — they are not page-scoped.
+	if !strings.Contains(page2, "- Crafted artifacts still owned: 51") {
+		t.Errorf("profile page 2 must keep the exact global crafted count: %q", page2)
+	}
+	if !strings.Contains(page2, "Previous page: `player/"+prof.String()+"/0`") {
+		t.Errorf("profile page 2 missing previous-page link: %q", page2)
+	}
+	far := Render("player/" + prof.String() + "/500")
+	if !strings.Contains(far, "Showing 0 of 51") || !strings.Contains(far, "past the end of") {
+		t.Errorf("out-of-range profile page must be an empty page with an out-of-range note: %q", far)
+	}
+}

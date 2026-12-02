@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"chain/runtime"
+
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
 	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
@@ -68,8 +70,19 @@ func Render(path string) string {
 				" (you have " + strconv.FormatInt(players.GetMaterial(addr, matID), 10) + ")\n")
 		}
 		b.WriteString("- Success chance: " + strconv.Itoa(chance) + "%\n")
+		// UP-09: readiness, not just history. One ChainHeight read;
+		// readyAt is the first height Cultivate() no longer panics on.
+		now := runtime.ChainHeight()
 		if last, ok := lastCultivate[addr]; ok {
-			b.WriteString("\nLast cultivated at height " + strconv.FormatInt(last, 10) + ".\n")
+			if now-last >= rules.CultivateCooldownBlocks {
+				b.WriteString("\nCultivate: ready now — meditate with `Cultivate()`.\n")
+			} else {
+				readyAt := last + rules.CultivateCooldownBlocks
+				b.WriteString("\nCultivate: ready in " + strconv.FormatInt(readyAt-now, 10) +
+					" blocks (height " + strconv.FormatInt(readyAt, 10) + ").\n")
+			}
+		} else {
+			b.WriteString("\nCultivate: ready now — you have never cultivated.\n")
 		}
 		return b.String()
 	}
