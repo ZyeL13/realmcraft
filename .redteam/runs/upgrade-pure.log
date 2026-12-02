@@ -1,0 +1,8 @@
+sol exit=0 out_bytes=2521
+/home/hatch/workspace/realmcraft/.redteam/sol-upgrade/pure.md:WHAT: Introduce named constants for `GuardianChance`’s baseline and chance bounds, and use them in that function. Generate the Guardian requirement’s costs, cooldown, guardian power, and chance range from those constants and the existing Guardian tuning constants.  
+/home/hatch/workspace/realmcraft/.redteam/sol-upgrade/pure.md:BENEFIT: Code inspection identifies six numeric settings independently repeated in the requirement: spirit cost, herb cost, cooldown, guardian power, and two chance bounds. Sharing their definitions keeps player instructions accurate when tuning changes; text formatting adds unmeasured work, so this is a maintenance benefit.  
+--- stderr tail ---
+[0m
+> build · gpt-6.1-sol
+[0m
+EXIT=0

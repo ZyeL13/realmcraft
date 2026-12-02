@@ -1,0 +1,11 @@
+sol exit=0 out_bytes=10111
+/home/hatch/workspace/realmcraft/.redteam/sol-upgrade/dd1-gas.md:| Function and loop | Assumed cost driver | Gas at A = 10 / 100 / 1,000 | Approximate 80M crossover |
+/home/hatch/workspace/realmcraft/.redteam/sol-upgrade/dd1-gas.md:| Function and loop | Assumed cost driver | Gas at 10 / 100 / 1,000 records | Approximate 80M crossover |
+/home/hatch/workspace/realmcraft/.redteam/sol-upgrade/dd1-gas.md:`ListSects` itself has the same full traversal cost shown above; its nested work is counted once in the ranking. At lower achievement occupancy its cost is correspondingly smaller.
+/home/hatch/workspace/realmcraft/.redteam/sol-upgrade/dd1-gas.md:BENEFIT: Both functions currently inspect every artifact minted by everyone, even when the requested owner has no artifacts. Their modeled cost is approximately 16k × A for scanning plus 8k × U for constructing returned records:
+/home/hatch/workspace/realmcraft/.redteam/sol-upgrade/dd1-gas.md:These are worst-case full-scan costs regardless of requested page size. With dense ownership, U = A, each rises to approximately 0.24M / 2.4M / 24M, tying the modeled `ListArtifacts` cost.
+--- stderr tail ---
+[0m
+> build · gpt-6.1-sol
+[0m
+EXIT=0

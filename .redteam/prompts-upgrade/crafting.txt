@@ -1,0 +1,260 @@
+You are a careful senior code reviewer auditing Gno (gno v1.8.0) game code for UPGRADE opportunities. This is NOT a security audit — do not look for unintended gains, do not report security findings. Your job is to find concrete improvements that make the game cheaper to run, easier to maintain, or better to play.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch. `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps. Getters return value copies (a `GetPlayer` call copies the whole struct — repeated reads of the same player in one transaction cost gas each time).
+
+WHAT TO LOOK FOR, in priority order:
+1. GAS / PERFORMANCE: functions whose gas grows with collection size (loops over players, artifacts, sect members, techniques, quests); repeated storage reads/writes of the same record in one call; full scans where an index or early exit would do; sorting more than needed; Render functions that iterate everything to show one page. Where you can, ESTIMATE the gas saving (e.g. "O(n) per call at n players" vs "O(1) after the change") and say whether the number is measured, estimated from the code, or a guess.
+2. REDUNDANT WORK: the same value computed twice, the same record fetched twice, validation repeated across layers, string building repeated per row.
+3. CODE QUALITY / ARCHITECTURE: duplicated logic across realms that one shared helper could cover; functions doing two jobs; magic numbers that should be named constants; dead code or unreachable branches; inconsistent patterns (e.g. one realm paginates one way, another differently).
+4. GAMEPLAY / UX POLISH: validation messages that do not tell the player what to do next; missing guards that produce confusing failures instead of clear errors; Render pages that omit useful information the chain already has; pagination or navigation gaps.
+5. CORRECTNESS ADJACENT (only where it blocks an upgrade): a design choice that makes an upgrade impossible without changing behavior — note it, do not fix it.
+
+DO NOT RE-REPORT these — already reviewed and FIXED, or documented as intentional design:
+- RT-01 FIXED: `CreateCharacter` rejects a display name already taken (case-insensitive). Duplicate display names are NOT an upgrade item.
+- RT-02 FIXED: `craftsmans-proof` Requirement text matches the ever-crafted check.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — echo sites are safe.
+- SOL-01 FIXED: `TopPlayers` now does a partial selection (only the first offset+limit positions are ordered) plus an early return when offset >= total. The leaderboard sort is NOT an upgrade item.
+- SOL-02 FIXED: `ListSects` iterates a live-sect index (`liveIDs`) instead of scanning deleted IDs.
+- SOL-03/SOL-04 FIXED: `SanitizeRender` neutralizes backtick, newlines, `*`, `_`, `[`, `]` and is applied at every user-controlled echo site.
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT an item.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT an item.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+
+OUTPUT FORMAT — upgrades ranked by value, one block per upgrade, nothing else (no intro, no generic advice section):
+```
+VALUE: High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+WHAT: <exact change — what to do, in one or two sentences>
+BENEFIT: <concrete benefit — gas saved / reads removed / duplication removed / UX gain; say whether the number is measured, estimated from the code, or a guess>
+EFFORT: Small|Medium|Large
+```
+If you find nothing worth upgrading in this unit, output exactly: `NO UPGRADES` followed by the single strongest near-miss you checked and why it is not worth doing.
+Rank honestly: High = large gas saving on a hot path, or a real UX gap every player hits. Medium = clear saving or cleanup with moderate impact. Low = nice-to-have polish. Also list, at the end, up to 3 items you checked and REJECTED as not worth doing, with one line each saying why.
+
+FOCUS — crafting realm (recipes -> artifacts):
+- `Craft`: recipe lookup by ID — linear scan over the recipe table per craft, or direct index? Material check + consume: is the material list walked twice (once to check, once to consume) where one pass would do?
+- `BuildCraftHistory`: provenance string built per craft — repeated concatenation, or fetched player names per craft that could be cached in the call?
+- `craftCounts` / `totalCrafted`: incremented per craft — any place that recomputes totals by scanning history instead of reading the counter?
+- Render: crafting page — does it render the whole recipe table with per-recipe material availability checks (one read per material per recipe)?
+
+SOURCE CODE:
+
+===== FILE: realms/r7-crafting/crafting.gno =====
+// Package crafting is the RealmCraft crafting realm: recipes turn
+// materials into living artifacts.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): Craft authenticates the player
+// via cur.Previous() (direct user call only). It consumes materials
+// through players.ConsumeMaterials and mints through
+// artifacts.MintArtifact, both of which re-verify that the immediate
+// caller realm is this crafting realm. Materials are checked in full
+// before anything is consumed, so a failed craft consumes nothing.
+// No realm mutates another realm's state except through these public
+// functions.
+package crafting
+
+import (
+	"strconv"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+var (
+	craftCounts  map[address]int64
+	totalCrafted int64
+)
+
+func init() {
+	craftCounts = make(map[address]int64)
+	totalCrafted = 0
+}
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("crafting: direct user call required")
+	}
+	return prev.Address()
+}
+
+// BuildCraftHistory builds the provenance history string recorded on a
+// crafted artifact: "Forged by <playerName> from <mats> at <origin>",
+// where <mats> lists each non-empty recipe material as "<amt>x <id>"
+// joined with " + ", and <origin> is the recipe's MaterialOrigin.
+// Pure function (no state, no caller checks) so the format is directly
+// unit-testable.
+//
+// The player name is sanitized BEFORE it is embedded (SOL-04): the
+// history is echoed verbatim into Render, and sanitizing the whole
+// stored string at render time would mangle the legitimate material
+// IDs it contains (e.g. iron_ore). Sanitizing only the user-controlled
+// part at build time keeps both safe.
+func BuildCraftHistory(playerName string, r types.Recipe) string {
+	mats := ""
+	for _, m := range r.Mats {
+		if m.ID == "" {
+			continue
+		}
+		if mats != "" {
+			mats += " + "
+		}
+		mats += strconv.FormatInt(m.Amt, 10) + "x " + m.ID
+	}
+	return "Forged by " + rules.SanitizeRender(playerName) + " from " + mats + " at " + r.MaterialOrigin
+}
+
+// Craft forges the artifact of the given recipe for the caller. User
+// only; the caller must have a character and hold every material the
+// recipe requires. Materials are consumed atomically (all checked first,
+// then deducted by players.ConsumeMaterials) and the artifact is minted
+// by the artifacts realm with this realm as its origin. Returns the new
+// artifact ID.
+func Craft(cur realm, recipeID string) int64 {
+	me := requireUser(cur)
+	if !players.HasPlayer(me) {
+		panic("crafting: no character for this address; call CreateCharacter first")
+	}
+	r, ok := rules.GetRecipe(recipeID)
+	if !ok {
+		panic("crafting: unknown recipe: " + recipeID)
+	}
+	for _, m := range r.Mats {
+		if m.ID == "" {
+			continue
+		}
+		if players.GetMaterial(me, m.ID) < m.Amt {
+			panic("crafting: missing " + m.ID + " x" + strconv.FormatInt(m.Amt, 10))
+		}
+	}
+	players.ConsumeMaterials(cross(cur), me, r.Mats[0], r.Mats[1], r.Mats[2])
+	player := players.GetPlayer(me)
+	history := BuildCraftHistory(player.Name, r)
+	id := artifacts.MintArtifact(cross(cur), me, r.ResultName, r.ResultRarity, r.ResultCategory, r.ResultPower, r.ResultDefense, r.ResultSpirit, types.RealmCrafting, me, history, r.MaterialOrigin)
+	craftCounts[me]++
+	totalCrafted++
+	return id
+}
+
+// --- reads (plain functions, value copies) ---
+
+// GetRecipe returns one recipe by ID.
+func GetRecipe(id string) (types.Recipe, bool) {
+	return rules.GetRecipe(id)
+}
+
+// ListRecipes returns all recipes.
+func ListRecipes() []types.Recipe {
+	return rules.Recipes()
+}
+
+// CraftCount returns how many artifacts addr has crafted.
+func CraftCount(addr address) int64 {
+	return craftCounts[addr]
+}
+
+// TotalCrafted returns the total number of artifacts crafted by anyone.
+func TotalCrafted() int64 {
+	return totalCrafted
+}
+
+
+===== FILE: realms/r7-crafting/render.gno =====
+package crafting
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+)
+
+// Render returns markdown pages for the crafting realm.
+// Routes: "" (recipe list + totals), "player/<address>" (that player's
+// craft count and crafted/owned artifacts).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Crafting\n\n")
+		b.WriteString("The forge turns gathered materials into living artifacts. " +
+			"Crafting consumes the recipe's materials and mints one artifact, " +
+			"recording you as its crafter.\n\n")
+		b.WriteString("- Artifacts crafted (all cultivators): " + strconv.FormatInt(TotalCrafted(), 10) + "\n\n")
+		b.WriteString("## Recipes\n\n")
+		for _, r := range ListRecipes() {
+			b.WriteString("### " + r.Name + " (`" + r.ID + "`)\n\n")
+			b.WriteString("- Result: **" + r.ResultName + "** — " +
+				types.RarityName(r.ResultRarity) + " " + r.ResultCategory + "\n")
+			b.WriteString("- Materials: " + formatMats(r) + "\n")
+			b.WriteString("- Material origin: " + r.MaterialOrigin + "\n\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		owned := artifacts.ListByOwner(addr)
+		var b strings.Builder
+		b.WriteString("# Crafting of `" + rules.SanitizeRender(parts[1]) + "`\n\n")
+		b.WriteString("- Artifacts crafted: " + strconv.FormatInt(CraftCount(addr), 10) + "\n")
+		b.WriteString("- Artifacts owned: " + strconv.Itoa(len(owned)) + "\n")
+		crafted := 0
+		for _, a := range owned {
+			if a.CraftedBy == addr {
+				crafted++
+			}
+		}
+		b.WriteString("- Crafted artifacts still owned: " + strconv.Itoa(crafted) + "\n")
+		if len(owned) == 0 {
+			b.WriteString("\nNo artifacts yet. Gather materials and forge your first.\n")
+			return b.String()
+		}
+		b.WriteString("\n")
+		for _, a := range owned {
+			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+				a.Category)
+			if a.CraftedBy == addr {
+				b.WriteString(" (crafted by you)")
+			}
+			b.WriteString("\n")
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home) or `player/<address>`.\n"
+}
+
+// formatMats renders a recipe's material list as "3x iron_ore" /
+// "2x spirit_herb + 1x spirit_stone".
+func formatMats(r types.Recipe) string {
+	mats := ""
+	for _, m := range r.Mats {
+		if m.ID == "" {
+			continue
+		}
+		if mats != "" {
+			mats += " + "
+		}
+		mats += strconv.FormatInt(m.Amt, 10) + "x " + m.ID
+	}
+	return mats
+}
+
+
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.

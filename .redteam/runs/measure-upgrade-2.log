@@ -1,0 +1,19 @@
+[00:51:39] pre-creating keys
+[00:51:47] keys ready
+[00:51:56] gnodev ready at height 3
+[00:51:56] M1 N=0 ListPlayers(0,10) gas: 2810730
+[00:52:00] M1 N=25 ListPlayers(0,10) gas: 5348570
+[00:52:03] M1 N=50 ListPlayers(0,10) gas: 7695531
+[00:52:11] M1 N=100 ListPlayers(0,10) gas: 12389180
+[00:52:23] M1 N=150 ListPlayers(0,10) gas: 17082898
+[00:52:24] M2 N=150 ListPlayers(0,50) gas: 17082898
+[00:52:24] M2 N=150 TopPlayers(0,10) gas: 31093996
+[00:52:24] ALL MEASUREMENTS DONE — see /home/hatch/workspace/realmcraft/.redteam/runs/run-20261202-005139-measure/measure.txt
+N=0 ListPlayers(0,10): 2810730
+N=25 ListPlayers(0,10): 5348570
+N=50 ListPlayers(0,10): 7695531
+N=100 ListPlayers(0,10): 12389180
+N=150 ListPlayers(0,10): 17082898
+N=150 ListPlayers(0,50): 17082898
+N=150 TopPlayers(0,10): 31093996
+EXIT=0

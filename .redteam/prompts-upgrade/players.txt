@@ -1,0 +1,632 @@
+You are a careful senior code reviewer auditing Gno (gno v1.8.0) game code for UPGRADE opportunities. This is NOT a security audit — do not look for unintended gains, do not report security findings. Your job is to find concrete improvements that make the game cheaper to run, easier to maintain, or better to play.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch. `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps. Getters return value copies (a `GetPlayer` call copies the whole struct — repeated reads of the same player in one transaction cost gas each time).
+
+WHAT TO LOOK FOR, in priority order:
+1. GAS / PERFORMANCE: functions whose gas grows with collection size (loops over players, artifacts, sect members, techniques, quests); repeated storage reads/writes of the same record in one call; full scans where an index or early exit would do; sorting more than needed; Render functions that iterate everything to show one page. Where you can, ESTIMATE the gas saving (e.g. "O(n) per call at n players" vs "O(1) after the change") and say whether the number is measured, estimated from the code, or a guess.
+2. REDUNDANT WORK: the same value computed twice, the same record fetched twice, validation repeated across layers, string building repeated per row.
+3. CODE QUALITY / ARCHITECTURE: duplicated logic across realms that one shared helper could cover; functions doing two jobs; magic numbers that should be named constants; dead code or unreachable branches; inconsistent patterns (e.g. one realm paginates one way, another differently).
+4. GAMEPLAY / UX POLISH: validation messages that do not tell the player what to do next; missing guards that produce confusing failures instead of clear errors; Render pages that omit useful information the chain already has; pagination or navigation gaps.
+5. CORRECTNESS ADJACENT (only where it blocks an upgrade): a design choice that makes an upgrade impossible without changing behavior — note it, do not fix it.
+
+DO NOT RE-REPORT these — already reviewed and FIXED, or documented as intentional design:
+- RT-01 FIXED: `CreateCharacter` rejects a display name already taken (case-insensitive). Duplicate display names are NOT an upgrade item.
+- RT-02 FIXED: `craftsmans-proof` Requirement text matches the ever-crafted check.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — echo sites are safe.
+- SOL-01 FIXED: `TopPlayers` now does a partial selection (only the first offset+limit positions are ordered) plus an early return when offset >= total. The leaderboard sort is NOT an upgrade item.
+- SOL-02 FIXED: `ListSects` iterates a live-sect index (`liveIDs`) instead of scanning deleted IDs.
+- SOL-03/SOL-04 FIXED: `SanitizeRender` neutralizes backtick, newlines, `*`, `_`, `[`, `]` and is applied at every user-controlled echo site.
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT an item.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT an item.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+
+OUTPUT FORMAT — upgrades ranked by value, one block per upgrade, nothing else (no intro, no generic advice section):
+```
+VALUE: High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+WHAT: <exact change — what to do, in one or two sentences>
+BENEFIT: <concrete benefit — gas saved / reads removed / duplication removed / UX gain; say whether the number is measured, estimated from the code, or a guess>
+EFFORT: Small|Medium|Large
+```
+If you find nothing worth upgrading in this unit, output exactly: `NO UPGRADES` followed by the single strongest near-miss you checked and why it is not worth doing.
+Rank honestly: High = large gas saving on a hot path, or a real UX gap every player hits. Medium = clear saving or cleanup with moderate impact. Low = nice-to-have polish. Also list, at the end, up to 3 items you checked and REJECTED as not worth doing, with one line each saying why.
+
+FOCUS — players realm (identity, materials, harvest ledger, leaderboard):
+- `CreateCharacter`: the name-uniqueness scan is O(players) per creation (~143k gas per existing player, measured). Is there a cheaper structure (name index) worth adding, or is the scan fine at realistic player counts? Quantify the trade-off.
+- `TopPlayers` is now a partial selection — is there any REMAINING waste in the leaderboard path (e.g. `ListPlayers` building full copies, `validatePage` recomputing totals, Render calling `TopPlayers` more than once per page)?
+- Mutators (`AddXP`, `SpendXP`, `AddSpirit`, `AddMaterial`, `ConsumeMaterials`, `DamageHP`, `RestoreHP`, `SetStage`, `SetSect`): does any caller fetch the same player record twice in one transaction (get -> mutate -> get)? Do mutators re-read fields they already have? Is `GetPlayer` (whole-struct copy) used where a single-field read would do?
+- Material map: are there loops over the whole material map where a direct key lookup would do? Is `GetMaterial` returning 0 for missing keys used in a way that forces extra checks?
+- Harvest/cultivate ledgers: per-player/per-location keys — any redundant writes (writing a ledger entry that did not change)?
+- Render: profile page — does it call `TopPlayers` / `ListPlayers` / other list functions just to render one player? Any list rendered in full where a page would do?
+
+SOURCE CODE:
+
+===== FILE: realms/r2-players/players.gno =====
+// Package players is the RealmCraft identity realm: one character per
+// address, plus the per-player material inventory and harvest ledger.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): user-facing functions authenticate
+// the player via cur.Previous() (direct user call only). Interrealm
+// mutators authenticate the CALLING REALM by exact PkgPath and trust that
+// realm to pass the true user address it authenticated itself. No realm
+// mutates another realm's state except through these public functions.
+package players
+
+import (
+	"chain/runtime"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+)
+
+var (
+	players     map[address]types.Player
+	materials   map[address]map[string]int64
+	lastHarvest map[address]map[string]int64
+	total       int64
+	// order records addresses in creation order, so ListPlayers can
+	// return players deterministically (map iteration order is not).
+	order []address
+)
+
+func init() {
+	players = make(map[address]types.Player)
+	materials = make(map[address]map[string]int64)
+	lastHarvest = make(map[address]map[string]int64)
+	total = 0
+	order = make([]address, 0)
+}
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("players: direct user call required")
+	}
+	return prev.Address()
+}
+
+// requireCaller panics unless the immediate caller realm is exactly path.
+func requireCaller(cur realm, path string) {
+	if cur.Previous().PkgPath() != path {
+		panic("players: unauthorized caller realm: " + cur.Previous().PkgPath())
+	}
+}
+
+// requireAnyCaller panics unless the immediate caller realm is one of paths.
+func requireAnyCaller(cur realm, paths ...string) {
+	got := cur.Previous().PkgPath()
+	for _, p := range paths {
+		if got == p {
+			return
+		}
+	}
+	panic("players: unauthorized caller realm: " + got)
+}
+
+// mustExist returns the player's record, panicking if there is none.
+func mustExist(addr address) types.Player {
+	p, ok := players[addr]
+	if !ok {
+		panic("players: no character for this address; call CreateCharacter first")
+	}
+	return p
+}
+
+// foldName lowercases ASCII A-Z for case-insensitive name comparison.
+// Names are ASCII-only (rules.ValidateName), so a byte-wise fold is exact.
+func foldName(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + ('a' - 'A')
+		}
+	}
+	return string(b)
+}
+
+// CreateCharacter registers one character per address.
+func CreateCharacter(cur realm, name string) {
+	me := requireUser(cur)
+	if _, ok := players[me]; ok {
+		panic("players: character already exists for this address")
+	}
+	if !rules.ValidateName(name) {
+		panic("players: invalid name (2-24 chars, letters/digits/space/_/-)")
+	}
+	// Display names must be unique (case-insensitive) so the leaderboard
+	// cannot show two indistinguishable entries. (RT-01.)
+	for _, addr := range order {
+		if foldName(players[addr].Name) == foldName(name) {
+			panic("players: name already taken")
+		}
+	}
+	players[me] = types.Player{
+		Addr:          me,
+		Name:          name,
+		Stage:         types.StageMortal,
+		XP:            0,
+		HP:            100,
+		MaxHP:         100,
+		Spirit:        50,
+		MaxSpirit:     50,
+		Reputation:    0,
+		SectID:        0,
+		CreatedHeight: runtime.ChainHeight(),
+	}
+	mats := make(map[string]int64)
+	for _, m := range rules.StarterMaterials() {
+		mats[m.ID] = m.Amt
+	}
+	materials[me] = mats
+	lastHarvest[me] = make(map[string]int64)
+	total++
+	order = append(order, me)
+}
+
+// --- interrealm mutators (caller-path checked) ---
+
+// GrantXP adds XP. Callers: cultivation, quests.
+func GrantXP(cur realm, to address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: GrantXP amount must be positive")
+	}
+	p := mustExist(to)
+	p.XP += amt
+	players[to] = p
+}
+
+// SpendXP removes XP. Callers: cultivation, sects.
+func SpendXP(cur realm, from address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmSects)
+	if amt <= 0 {
+		panic("players: SpendXP amount must be positive")
+	}
+	p := mustExist(from)
+	if p.XP < amt {
+		panic("players: insufficient XP")
+	}
+	p.XP -= amt
+	players[from] = p
+}
+
+// GrantSpirit adds spirit, capped at MaxSpirit. Callers: cultivation, quests.
+func GrantSpirit(cur realm, to address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: GrantSpirit amount must be positive")
+	}
+	p := mustExist(to)
+	p.Spirit += amt
+	if p.Spirit > p.MaxSpirit {
+		p.Spirit = p.MaxSpirit
+	}
+	players[to] = p
+}
+
+// SpendSpirit removes spirit. Callers: cultivation, techniques, quests.
+func SpendSpirit(cur realm, from address, amt int64) {
+	requireAnyCaller(cur, types.RealmCultivation, types.RealmTechniques, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: SpendSpirit amount must be positive")
+	}
+	p := mustExist(from)
+	if p.Spirit < amt {
+		panic("players: insufficient spirit energy")
+	}
+	p.Spirit -= amt
+	players[from] = p
+}
+
+// SetStage sets the cultivation stage. Caller: cultivation.
+// Advancing a stage raises the spirit/HP caps (rules.MaxSpiritForStage /
+// MaxHPForStage) and renews the body: spirit and HP are restored to the new
+// maxima ("the breakthrough renews the meridians").
+func SetStage(cur realm, addr address, stage types.Stage) {
+	requireCaller(cur, types.RealmCultivation)
+	if stage < types.StageMortal || stage > types.StageAscendant {
+		panic("players: invalid stage")
+	}
+	p := mustExist(addr)
+	p.Stage = stage
+	p.MaxSpirit = rules.MaxSpiritForStage(stage)
+	p.MaxHP = rules.MaxHPForStage(stage)
+	p.Spirit = p.MaxSpirit
+	p.HP = p.MaxHP
+	players[addr] = p
+}
+
+// SetSect sets sect membership (0 = none). Caller: sects.
+func SetSect(cur realm, addr address, sectID int64) {
+	requireCaller(cur, types.RealmSects)
+	if sectID < 0 {
+		panic("players: invalid sect id")
+	}
+	p := mustExist(addr)
+	p.SectID = sectID
+	players[addr] = p
+}
+
+// AddReputation adds reputation. Caller: quests ONLY (sects raises its
+// own reputation internally via RecordAchievement and never calls this).
+// The amount must be positive: quest rewards are all positive, and a
+// zero/negative grant would be a no-op or a silent reputation cut with
+// no audit trail. (Audit F-05, Phase 2.)
+func AddReputation(cur realm, addr address, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: AddReputation amount must be positive")
+	}
+	p := mustExist(addr)
+	p.Reputation += amt
+	players[addr] = p
+}
+
+// AddMaterial grants materials. Callers: world, quests.
+func AddMaterial(cur realm, to address, matID string, amt int64) {
+	requireAnyCaller(cur, types.RealmWorld, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: AddMaterial amount must be positive")
+	}
+	if !rules.IsMaterial(matID) {
+		panic("players: unknown material: " + matID)
+	}
+	mustExist(to)
+	m := materials[to]
+	if m == nil {
+		m = make(map[string]int64)
+		materials[to] = m
+	}
+	m[matID] += amt
+}
+
+// ConsumeMaterial removes one material. Caller: cultivation.
+func ConsumeMaterial(cur realm, from address, matID string, amt int64) {
+	requireCaller(cur, types.RealmCultivation)
+	if amt <= 0 {
+		panic("players: ConsumeMaterial amount must be positive")
+	}
+	mustExist(from)
+	if GetMaterial(from, matID) < amt {
+		panic("players: insufficient material: " + matID)
+	}
+	materials[from][matID] -= amt
+}
+
+// ConsumeMaterials atomically consumes up to three materials: it checks
+// ALL balances first and only then deducts, so a failed craft never
+// partially consumes. Caller: crafting. A repeated material ID across
+// the three slots is rejected: without this, a recipe listing the same
+// material twice would check the balance once and deduct twice, driving
+// it negative. (Audit F-06, Phase 2 — latent with current recipes.)
+func ConsumeMaterials(cur realm, from address, m1, m2, m3 types.MaterialReq) {
+	requireCaller(cur, types.RealmCrafting)
+	mustExist(from)
+	reqs := [3]types.MaterialReq{m1, m2, m3}
+	seen := make(map[string]bool)
+	for _, r := range reqs {
+		if r.ID == "" {
+			continue
+		}
+		if seen[r.ID] {
+			panic("players: ConsumeMaterials duplicate material: " + r.ID)
+		}
+		seen[r.ID] = true
+		if r.Amt <= 0 {
+			panic("players: ConsumeMaterials amount must be positive")
+		}
+		if GetMaterial(from, r.ID) < r.Amt {
+			panic("players: insufficient material: " + r.ID)
+		}
+	}
+	for _, r := range reqs {
+		if r.ID == "" {
+			continue
+		}
+		materials[from][r.ID] -= r.Amt
+	}
+}
+
+// RecordHarvest records a harvest at a location. Caller: world.
+func RecordHarvest(cur realm, addr address, locID string, height int64) {
+	requireCaller(cur, types.RealmWorld)
+	mustExist(addr)
+	lh := lastHarvest[addr]
+	if lh == nil {
+		lh = make(map[string]int64)
+		lastHarvest[addr] = lh
+	}
+	lh[locID] = height
+}
+
+// RecordBreakthrough records a breakthrough attempt outcome.
+// Caller: cultivation.
+func RecordBreakthrough(cur realm, addr address, success bool) {
+	requireCaller(cur, types.RealmCultivation)
+	p := mustExist(addr)
+	if success {
+		p.Breakthroughs++
+	} else {
+		p.FailedBreakthroughs++
+	}
+	players[addr] = p
+}
+
+// DamageHP reduces HP by amt, floored at 0 (never negative). Caller:
+// quests (Ashen Guardian defeat cost). The quests realm itself caps the
+// defeat damage so a player's HP never drops below 1 in a fight.
+func DamageHP(cur realm, addr address, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt < 0 {
+		panic("players: DamageHP amount must not be negative")
+	}
+	p := mustExist(addr)
+	p.HP -= amt
+	if p.HP < 0 {
+		p.HP = 0
+	}
+	players[addr] = p
+}
+
+// RestoreHP restores HP by amt, capped at MaxHP. Caller: quests (Ashen
+// Guardian victory renewal: the guardian's fall renews you).
+func RestoreHP(cur realm, addr address, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt < 0 {
+		panic("players: RestoreHP amount must not be negative")
+	}
+	p := mustExist(addr)
+	p.HP += amt
+	if p.HP > p.MaxHP {
+		p.HP = p.MaxHP
+	}
+	players[addr] = p
+}
+
+// ConsumeMaterialFor removes one material. Caller: quests (Ashen
+// Guardian attempt cost). This is the quests realm's own narrow mutator:
+// ConsumeMaterial stays cultivation-only and its allow-list is not
+// widened. Sufficient balance or panic.
+func ConsumeMaterialFor(cur realm, from address, matID string, amt int64) {
+	requireCaller(cur, types.RealmQuests)
+	if amt <= 0 {
+		panic("players: ConsumeMaterialFor amount must be positive")
+	}
+	if !rules.IsMaterial(matID) {
+		panic("players: unknown material: " + matID)
+	}
+	mustExist(from)
+	if GetMaterial(from, matID) < amt {
+		panic("players: insufficient material: " + matID)
+	}
+	materials[from][matID] -= amt
+}
+
+// --- reads ---
+
+// HasPlayer reports whether an address has a character.
+func HasPlayer(addr address) bool {
+	_, ok := players[addr]
+	return ok
+}
+
+// GetPlayer returns a copy of the player's record.
+func GetPlayer(addr address) types.Player {
+	return mustExist(addr)
+}
+
+// GetMaterial returns how much of a material a player holds.
+func GetMaterial(addr address, matID string) int64 {
+	if m, ok := materials[addr]; ok {
+		return m[matID]
+	}
+	return 0
+}
+
+// GetLastHarvest returns the block height of a player's last harvest at a
+// location (0 = never).
+func GetLastHarvest(addr address, locID string) int64 {
+	if lh, ok := lastHarvest[addr]; ok {
+		return lh[locID]
+	}
+	return 0
+}
+
+// TotalPlayers returns the number of registered characters.
+func TotalPlayers() int64 {
+	return total
+}
+
+// maxPageSize caps any paged list at 50 entries.
+const maxPageSize int64 = 50
+
+// validatePage panics on invalid pagination args (offset < 0 or
+// limit <= 0) and clamps limit to maxPageSize. It returns the effective
+// limit to use.
+func validatePage(offset, limit int64) int64 {
+	if offset < 0 {
+		panic("players: offset must be >= 0")
+	}
+	if limit <= 0 {
+		panic("players: limit must be > 0")
+	}
+	if limit > maxPageSize {
+		limit = maxPageSize
+	}
+	return limit
+}
+
+// pagePlayers returns the [offset, offset+limit) window of an already
+// ordered list plus the total length. An offset beyond the end returns an
+// empty slice and the total (not an error).
+func pagePlayers(all []types.Player, offset, limit int64) ([]types.Player, int64) {
+	total := int64(len(all))
+	if offset >= total {
+		return make([]types.Player, 0), total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	return all[offset:end], total
+}
+
+// ListPlayers returns all players in creation order (CreatedHeight, then
+// address as tiebreak — the order slice records insertion order),
+// paginated, plus the total number of registered characters.
+func ListPlayers(offset, limit int64) ([]types.Player, int64) {
+	limit = validatePage(offset, limit)
+	all := make([]types.Player, 0, len(order))
+	for _, addr := range order {
+		if p, ok := players[addr]; ok {
+			all = append(all, p)
+		}
+	}
+	return pagePlayers(all, offset, limit)
+}
+
+// higherRank reports whether a outranks b in the leaderboard order: XP
+// descending, then CreatedHeight ascending, then address ascending (so
+// the order is fully deterministic even for same-height, same-XP ties).
+func higherRank(a, b types.Player) bool {
+	if a.XP != b.XP {
+		return a.XP > b.XP
+	}
+	if a.CreatedHeight != b.CreatedHeight {
+		return a.CreatedHeight < b.CreatedHeight
+	}
+	return a.Addr.String() < b.Addr.String()
+}
+
+// TopPlayers returns the top players by XP, descending (value copies),
+// paginated, plus the total number of registered characters. The
+// leaderboard order is XP desc, then CreatedHeight asc, then address asc.
+//
+// Only the first offset+limit positions are ordered (partial selection
+// sort): paging can never return entries past that window, so sorting
+// the whole list per page would be O(N^2) work for every read —
+// ~100 Sybil characters pushed a full sort past an 80M-gas budget
+// (SOL-01). An offset past the end returns an empty page early, so a
+// huge offset (e.g. MaxInt64) never reaches the offset+limit sum.
+func TopPlayers(offset, limit int64) ([]types.Player, int64) {
+	limit = validatePage(offset, limit)
+	total := int64(len(players))
+	if offset >= total {
+		return []types.Player{}, total
+	}
+	all := make([]types.Player, 0, len(players))
+	for _, p := range players {
+		all = append(all, p)
+	}
+	need := offset + limit
+	if need > total {
+		need = total
+	}
+	for i := int64(0); i < need; i++ {
+		best := i
+		for j := i + 1; j < int64(len(all)); j++ {
+			if higherRank(all[j], all[best]) {
+				best = j
+			}
+		}
+		all[i], all[best] = all[best], all[i]
+	}
+	return pagePlayers(all, offset, limit)
+}
+
+
+===== FILE: realms/r2-players/render.gno =====
+package players
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+)
+
+// Render returns markdown pages for the players realm.
+// Routes: "" (home), "player/<address>" (profile), "leaderboard".
+func Render(path string) string {
+	if path == "" {
+		return "# RealmCraft — Players\n\n" +
+			"The First Ascendant keeps one character per soul. " +
+			"Call `CreateCharacter(name)` to begin as a Mortal.\n\n" +
+			"- Characters registered: " + strconv.FormatInt(total, 10) + "\n" +
+			"- Routes: `/player/<address>` for a profile, `/leaderboard` for the top cultivators.\n"
+	}
+	if path == "leaderboard" {
+		top, total := TopPlayers(0, 10)
+		var b strings.Builder
+		b.WriteString("# Leaderboard — Top Cultivators\n\n")
+		b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
+		if len(top) == 0 {
+			b.WriteString("No cultivators yet. The mountain waits.\n")
+			return b.String()
+		}
+		for i, p := range top {
+			b.WriteString(strconv.Itoa(i+1) + ". **" + rules.SanitizeRender(p.Name) + "** — " +
+				p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
+		}
+		if total > 10 {
+			b.WriteString("\nNext page: `TopPlayers(10, 10)`.\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + "\n\n")
+		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+		b.WriteString("- HP: " + strconv.FormatInt(p.HP, 10) + "/" + strconv.FormatInt(p.MaxHP, 10) + "\n")
+		b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+		b.WriteString("- Reputation: " + strconv.FormatInt(p.Reputation, 10) + "\n")
+		if p.SectID != 0 {
+			b.WriteString("- Sect: #" + strconv.FormatInt(p.SectID, 10) + "\n")
+		} else {
+			b.WriteString("- Sect: none\n")
+		}
+		b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+			" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+		b.WriteString("- Materials: ")
+		first := true
+		for _, id := range []string{"spirit_herb", "iron_ore", "spirit_stone", "beast_core", "moon_petal", "ancient_shard"} {
+			amt := GetMaterial(addr, id)
+			if amt > 0 {
+				if !first {
+					b.WriteString(", ")
+				}
+				b.WriteString(rules.MaterialName(id) + " x" + strconv.FormatInt(amt, 10))
+				first = false
+			}
+		}
+		if first {
+			b.WriteString("none")
+		}
+		b.WriteString("\n")
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, or `leaderboard`.\n"
+}
+
+
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.

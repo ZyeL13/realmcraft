@@ -1,0 +1,7 @@
+N=0 ListPlayers(0,10): 2810730
+N=25 ListPlayers(0,10): 5348570
+N=50 ListPlayers(0,10): 7695531
+N=100 ListPlayers(0,10): 12389180
+N=150 ListPlayers(0,10): 17082898
+N=150 ListPlayers(0,50): 17082898
+N=150 TopPlayers(0,10): 31093996

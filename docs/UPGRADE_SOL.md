@@ -1,0 +1,575 @@
+# RealmCraft — Sol Upgrade Review (Round 3)
+
+**Date:** 2 Dec 2026, ~06:46–07:53 WIB (23:46–00:53 UTC 1 Dec)
+**Reviewer:** gpt-6.1-sol via OpenCode 1.19.6 + Xingchi (`custom.xingchi`,
+GPT-public group, 1x rate)
+**Code under review:** `~/workspace/realmcraft/` at commit `8b2d885`
+(RT-01/RT-02 + SOL-01/02/03/04 all fixed; PA namespace
+`g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0`; 8 realms + 2 pure packages,
+~7,500 lines of `.gno`, gno v1.8.0)
+**Scope:** upgrade review only — NOT a security audit. Report only —
+no code changes, nothing touches the chain, keys, or wallets. All gas
+measurements ran on a LOCAL gnodev chain only.
+
+## Verdict
+
+Yes — there is still meaningful upgrade headroom, and it is
+concentrated, not scattered: **the same three structural patterns
+repeat across the codebase** — (1) paged lists that materialize the
+whole collection before slicing it, (2) global scans where an index
+would do, and (3) Render pages that advertise function calls instead
+of clickable routes. The top 5 items below are all VERIFIED against
+the code, two of them MEASURED on gnodev. No item here is a
+correctness bug or a security issue; the game works as designed, it
+just pays O(N) on paths that could be O(page) or O(1).
+
+## Method
+
+1. **Chunked Sol review — 12 calls** (9 units + 3 deep dives:
+   dd1-gas, dd2-render-ux, dd3-architecture), each prompt carrying
+   the unit's full source plus a neutral upgrade brief (gas hotspots,
+   redundant reads/writes, loop costs, Render efficiency,
+   validation/UX gaps, code quality). Do-not-re-report list covered
+   RT-01, RT-02, RT-03 (refuted), SOL-01 (partial selection),
+   SOL-02 (live-sect index), SOL-03/SOL-04 (SanitizeRender extended).
+2. **No content-filter blocks this round.** The neutral upgrade
+   framing passed Xingchi on the first attempt for all 12 prompts
+   (the round-2 adversarial framing had been blocked deterministically
+   by `cyber_policy`; the same `sanitize()` step from
+   `.redteam/gen_prompts_sol.py` was kept as a safety net).
+   One transport failure: the first dd1-gas attempt died with an
+   upstream interruption (`response.failed`, 0 bytes out); the retry
+   succeeded. Prompts: `.redteam/prompts-upgrade/` (generator
+   `.redteam/gen_prompts_upgrade.py`); driver:
+   `.redteam/run_upgrade.sh` (fresh `hsurr:` surrogate per run).
+3. **Triage + verification by the coordinator.** Every ranked item
+   was checked against the cited code (marked VERIFIED) or measured
+   on local gnodev (marked MEASURED). Sol's bare numbers are marked
+   ESTIMATED and are not presented as measurements. Items that did
+   not survive the check are listed in §4, not in the ranking.
+4. **Deduplication.** Sol proposed the same fix from several angles
+   (e.g. window-first pagination appears in players, artifacts,
+   sects, dd1, and dd3; the equipped index in artifacts, quests,
+   and dd1). The ranking below merges duplicates into one item with
+   all affected locations.
+
+**Sol cost:** 12 review calls + probe + 1 dd1 retry = 14 OpenCode
+runs (21 session rows in OpenCode's local DB,
+`~/.local/share/opencode/`). Token totals for the round window:
+**647,448 input + 16,542 output + 149,386 reasoning**
+(+186,913 cache reads) = **813,376 tokens**. Dollar cost is NOT
+measurable: Xingchi reports `cost: 0.0` on every session (no
+usage/cost in its OpenAI-compatible responses), same as round 2;
+the account balance is ~$1,300 in the 1x-rate GPT-public group.
+No 429/402; no call truncated. Raw outputs:
+`.redteam/sol-upgrade/<unit>.md`; prompts:
+`.redteam/prompts-upgrade/<unit>.txt`.
+
+**Verification legend:** MEASURED = reproduced on local gnodev with
+numbers in this report. VERIFIED = confirmed by reading the cited
+code (location + behavior both check out). ESTIMATED = Sol's number
+from reading the code, not re-measured.
+
+## 1. Measured gas (local gnodev, `.redteam/measure-upgrade-gas.sh`)
+
+Transcript: `.redteam/runs/run-20261202-005139-measure/transcript.txt`.
+Same 151-key setup as the round-2 attack script; `MsgRun` via
+`gnokey maketx run --simulate only`.
+
+| N (players) | `ListPlayers(0,10)` | `ListPlayers(0,50)` | `TopPlayers(0,10)` (post-fix control) |
+|---:|---:|---:|---:|
+| 0 | 2,810,730 | — | — |
+| 25 | 5,348,570 | — | — |
+| 50 | 7,695,531 | — | — |
+| 100 | 12,389,180 | — | — |
+| 150 | 17,082,898 | 17,082,898 | 31,093,996 |
+
+- **Slope is linear and constant: ~93,875 gas per registered
+  player** (successive differences 93,878 / 93,873 / 93,874).
+  Fixed overhead is ~2.8M gas (the N=0 call). Extrapolated,
+  `ListPlayers` crosses an 80M-gas budget at **~810 players**.
+- **`(0,50)` costs exactly the same as `(0,10)` at N=150**
+  (17,082,898 both) — proof the full collection is copied before
+  paging; page size changes nothing.
+- **Cross-check on the name scan:** the last `CreateCharacter` in
+  the run cost 26,552,738 gas at N=150, matching round 2's
+  simulation (26,855,496). The ~143k-gas-per-player registration
+  slope from round 2 reproduces.
+
+## 2. Ranked upgrade list (highest value first)
+
+### UP-01 — Window-first pagination for all three directory lists (High, MEASURED, Small)
+
+- **Location:** `realms/r2-players/players.gno:438` (`ListPlayers`),
+  `realms/r4-artifacts/artifacts.gno:210` (`ListArtifacts`),
+  `realms/r6-sects/sects.gno:368` (`ListSectsPaged` via `ListSects`).
+- **What:** slice the window first, then fetch/copy only the
+  requested records — `order[offset:end]`, contiguous artifact IDs
+  `offset+1..end`, `liveIDs[offset:end]` with `copySect` only for
+  the window. Return early when `offset >= total`.
+- **Benefit (MEASURED for players):** `ListPlayers(0,10)` falls
+  from 2.81M + ~94k×N to ~2.81M + ~94k×10 at any N — at N=150
+  that is 17.08M → ~3.75M; at N=800 it is the difference between
+  working and exceeding 80M. The same shape holds for artifacts
+  (full ID-range walk + copy per page) and sects (full directory
+  copy including achievements per page) — VERIFIED by code read,
+  numbers ESTIMATED there.
+- **Effort:** Small per function; Medium if done as one shared
+  pagination helper (dd3's version of the same item).
+
+### UP-02 — Index folded character names (High, MEASURED, Medium)
+
+- **Location:** `realms/r2-players/players.gno:96`
+  (`CreateCharacter` uniqueness scan).
+- **What:** maintain a `map[string]bool` of occupied names keyed
+  by `foldName(name)`; one lookup + one insert per registration
+  instead of scanning `order` and folding every existing name.
+  Backfill once from existing players (on the parked deployment
+  there are none yet, so the backfill is trivial).
+- **Benefit (MEASURED, round 2 + cross-checked this round):**
+  registration costs ~143k gas per existing player (4.99M @N=0 →
+  26.55M @N=150). It already exceeds the 20M default gas-wanted
+  at **N≈103** and an 80M budget at **~N≈525**. After the fix,
+  registration is O(1) in player count.
+- **Effort:** Medium (new index + backfill + keeping it in sync
+  with the only writer, `CreateCharacter`).
+
+### UP-03 — Index equipped slots instead of scanning every artifact (High, VERIFIED, Medium)
+
+- **Location:** `realms/r4-artifacts/artifacts.gno:141` (`Equip`),
+  `:261` (`CountEquipped`), `realms/r8-quests/quests.gno:251`
+  (`GuardianPower` via `ListByOwner`).
+- **What:** maintain an owner/category → equipped artifact ID
+  index, updated in `Equip`, `Unequip`, and `Transfer`; use it
+  for equipping, counting, and combat-power reads. Backfill once
+  from existing equipped records.
+- **Benefit (VERIFIED pattern; numbers ESTIMATED):** `Equip` and
+  `CountEquipped` each iterate the whole `artifacts` map today
+  (confirmed by code read); `GuardianPower` calls `ListByOwner`,
+  which scans all IDs `1..nextID`. After the fix all three are
+  O(1)-ish (bounded by the category count for power). This is the
+  single change that helps fights, equips, and the dashboard at
+  once. Note: dd1's model coefficients (16–24k gas per record)
+  are guesses — the measured `ListPlayers` slope (~94k/record)
+  suggests real per-record costs run HIGHER than dd1 modeled, so
+  the saving is likely larger than its tables show, not smaller.
+- **Effort:** Medium (index + three writers kept in sync).
+
+### UP-04 — Use the existing crafting counter for Craftsman's Proof (Medium, VERIFIED, Small)
+
+- **Location:** `realms/r8-quests/quests.gno:88`
+  (`PlayerHasCrafted` call site),
+  `realms/r4-artifacts/artifacts.gno:250`
+  (`PlayerHasCrafted`), `realms/r7-crafting/crafting.gno:114`
+  (`CraftCount`).
+- **What:** have the quest check `crafting.CraftCount(me) > 0`
+  instead of scanning all artifacts for `CraftedBy == addr`.
+- **Benefit (VERIFIED):** `CraftCount` already exists, is
+  incremented in `Craft` in the same transaction as the mint, and
+  returns `craftCounts[addr]` — every craft mints exactly one
+  artifact with `CraftedBy == me`, so `CraftCount > 0` is exactly
+  equivalent to `PlayerHasCrafted`. This beats the alternative Sol
+  proposed (a new ever-crafted flag in artifacts): no new state,
+  no backfill. No import cycle: crafting imports only
+  rules/types/artifacts/players and contains zero references to
+  quests; reads are open (no allow-list issue).
+- **Effort:** Small (one import + one call-site change).
+
+### UP-05 — Ordered owner index for artifact lists (Medium, VERIFIED, Medium)
+
+- **Location:** `realms/r4-artifacts/artifacts.gno:223,234`
+  (`ListByOwnerPaged`, `ListByOwner`).
+- **What:** maintain an owner → ID-sorted artifact slice
+  (append on mint, ordered removal/insertion on transfer);
+  paginate the slice before loading records.
+- **Benefit (VERIFIED pattern; numbers ESTIMATED):** both
+  functions inspect every artifact minted by everyone even when
+  the requested owner has none. After the fix, paged reads are
+  O(L) and full owner reads O(U). One fix serves three consumers:
+  the artifacts pages, the world inventory (UP-10), and the
+  crafting profile — plus it shrinks `GuardianPower`'s input
+  (it currently calls `ListByOwner`). Trade-off: transfers pay
+  O(U_sender + U_recipient) slice shifts.
+- **Effort:** Medium.
+
+### UP-06 — Fix the dashboard's broken subpage routes (Medium, VERIFIED, Small)
+
+- **Location:** `realms/r1-world/render.gno:162` (dashboard
+  "More:" line).
+- **What:** build the shared `/player/<addr>/` prefix and use it
+  for all three advertised subpages (inventory, techniques,
+  cultivation) instead of printing bare `/techniques` and
+  `/cultivation`.
+- **Benefit (VERIFIED):** world `Render` only dispatches
+  `player/...` and `leaderboard/...` (confirmed by the dispatch
+  code) — the two bare paths land on the "Unknown path" page.
+  Every player who follows the dashboard's own directions hits a
+  dead end today. Trivial fix, high visibility.
+- **Effort:** Small.
+
+### UP-07 — Give the guardian quest correct completion instructions (Medium, VERIFIED, Small)
+
+- **Location:** `realms/r8-quests/render.gno:17` (quest list page).
+- **What:** make instructions quest-specific: show
+  `FightGuardian` for ashen-guardian (victory auto-completes it)
+  and `CompleteQuest(questID)` for the other three.
+- **Benefit (VERIFIED):** the list page tells players to call
+  `CompleteQuest(questID)` for all four quests, but
+  `CompleteQuest` panics for ashen-guardian ("requires defeating
+  the guardian (call FightGuardian)", `quests.gno:85`). Players
+  are guided toward a call that can never succeed for that quest.
+- **Effort:** Small.
+
+### UP-08 — Compute guardian power once per render; write the guardian record once per fight (Medium, VERIFIED, Small)
+
+- **Location:** `realms/r8-quests/render.gno:57,67`;
+  `realms/r8-quests/quests.gno:174` (+ outcome branches).
+- **What:** compute `power := GuardianPower(addr)` once and
+  derive `chance := rules.GuardianChance(power)`; reuse in both
+  display branches. In `FightGuardian`, drop the preliminary
+  `guardian[me] = rec` write and keep only the per-outcome write.
+- **Benefit (VERIFIED):** `WinChance(addr)` itself calls
+  `GuardianPower(addr)` (`quests.gno:265-266`), so each render
+  branch today computes power twice — two full `ListByOwner`
+  scans plus two technique-list copies per page view. The record
+  write is also doubled per fight; the preliminary write provides
+  no rollback benefit (a panic reverts the whole tx anyway).
+- **Effort:** Small.
+
+### UP-09 — Show cooldown readiness, not just history (Medium, VERIFIED, Medium)
+
+- **Location:** `realms/r3-cultivation/render.gno:71`;
+  `realms/r1-world/render.gno:234`;
+  `realms/r8-quests/render.gno:55`.
+- **What:** show "ready now" or remaining blocks + ready-at
+  height, from `lastCultivate` / `LastAttemptHeight` against one
+  `runtime.ChainHeight()` read per render; expose a read-only
+  cultivation-status getter for the world aggregator.
+- **Benefit (VERIFIED):** cultivation shows only "Last cultivated
+  at height N"; the quests page states the 15-block cooldown
+  without computing readiness; the world dashboard shows guardian
+  attempts with no availability. Players currently do block
+  arithmetic by hand or submit a rejected attempt to learn they
+  are on cooldown.
+- **Effort:** Medium (world side needs the new getter).
+
+### UP-10 — Make existing pagination reachable through Render (Medium, VERIFIED, Medium)
+
+- **Location:** `realms/r2-players/render.gno:20`;
+  `realms/r4-artifacts/render.gno:28`;
+  `realms/r6-sects/render.gno:15`;
+  `realms/r1-world/render.gno:320,358`;
+  `realms/r1-world/render.gno:183`;
+  `realms/r7-crafting/render.gno:36`;
+  `realms/r6-sects/render.gno:56`.
+- **What:** add offset routes + Previous/Next links for the
+  players leaderboard, artifact catalog + owner lists, both sect
+  directories, and sect member lists; distinguish an empty
+  collection from an out-of-range offset (with recovery links).
+- **Benefit (VERIFIED):** the players leaderboard shows only the
+  first 10 with a `TopPlayers(10, 10)` function-call hint; the
+  artifacts home/owner lists show only the first 50 with a
+  `ListArtifacts(50, 50)` hint; the world sects page shows only
+  the first 50 with no offset route; sect detail renders ALL
+  members; world inventory renders ALL owned artifacts.
+  **Nuance Sol missed:** the WORLD leaderboard already paginates
+  (`leaderboard/<offset>` with prev/next, `render.gno:352+`), so
+  browsing beyond rank 10 is possible via world — the gap is the
+  players-realm page, not the feature. Also confirmed: an
+  out-of-range world leaderboard offset says "No cultivators yet"
+  even when the displayed total is positive (empty-page vs
+  empty-collection confusion).
+- **Effort:** Medium (routes + links; member pagination needs the
+  per-sect address index).
+
+### UP-11 — Batch player mutations per cultivation action (Medium, VERIFIED, Medium)
+
+- **Location:** `realms/r3-cultivation/cultivation.gno:48,53-54,89-100`.
+- **What:** add player-side operations that apply each action's
+  changes in one pass (XP + spirit for `Cultivate`; costs, stage,
+  and breakthrough count per `Breakthrough` outcome), and let the
+  operation validate the character so `Cultivate` stops fetching
+  a full player record just to check existence.
+- **Benefit (VERIFIED by counting calls):** `Cultivate` performs
+  2 player mutations + 1 unused `GetPlayer` copy; a failed
+  breakthrough 3 mutations; a successful one 4–5. Batching cuts
+  each action to one mutation.
+- **Effort:** Medium (new mutators + call-site changes).
+
+### UP-12 — Remove the duplicate material-availability check in Craft (Medium, VERIFIED, Small)
+
+- **Location:** `realms/r7-crafting/crafting.gno:84`;
+  `realms/r2-players/players.gno:265` (`ConsumeMaterials`).
+- **What:** delete `Craft`'s preliminary `GetMaterial` loop and
+  delegate availability validation to `ConsumeMaterials`, whose
+  documented contract already checks every material before
+  deducting — and improve its failure message to name the
+  material, required amount, and available amount.
+- **Benefit (VERIFIED):** removes one getter call + comparison
+  per required material on every successful craft; validation
+  gains one authoritative implementation. **Caveat:** the
+  preflight's message ("missing X xN") is friendlier than the
+  mutator's ("insufficient material: X") — keep the detail by
+  improving the mutator message, don't just delete the loop.
+- **Effort:** Small.
+
+### UP-13 — Fetch dashboard counts without returning entire collections (Medium, VERIFIED, Medium)
+
+- **Location:** `realms/r1-world/render.gno:141`.
+- **What:** add count-only getters (artifact-count summary,
+  learned-technique count, completed/total quest counts) and use
+  those scalars instead of `ListByOwner` + `CountEquipped` +
+  `LearnedList` + `CompletedList` + `ListQuests()` just to take
+  `len`.
+- **Benefit (VERIFIED):** five count-related realm reads become
+  four, and four complete collection results are avoided per
+  dashboard render — including a full `ListByOwner` global scan
+  just to count owned artifacts.
+- **Effort:** Medium (new getters; overlaps UP-05's owner index).
+
+### UP-14 — Construct only the requested catalog record (Medium, VERIFIED, Medium)
+
+- **Location:** `p/game_rules/rules.gno:317` (`GetLocation`),
+  `:362` (`GetRecipe`), `:414` (`GetTechnique`), `:458`
+  (`GetQuest`).
+- **What:** make the four getters dispatch on ID directly
+  instead of iterating the full catalog slice built by
+  `Locations()` / `Recipes()` / `Techniques()` / `Quests()`;
+  keep each row defined once, with the list APIs assembling them
+  in current order.
+- **Benefit (VERIFIED):** every single-record lookup today
+  constructs the whole catalog (6 locations, 3 recipes, 6
+  techniques, 4 quests) and then scans it. Absolute gas at
+  current catalog sizes is small — this is structural hygiene
+  that matters if catalogs grow.
+- **Effort:** Medium.
+
+### UP-15 — Page sect member details (Low, VERIFIED, Medium)
+
+- **Location:** `realms/r6-sects/render.gno:56`.
+- **What:** add member pages capped at 50 entries, backed by a
+  per-sect address index updated on join/leave, linked from the
+  sect detail page.
+- **Benefit (VERIFIED):** detail rendering formats ALL member
+  records today (membership records read directly, no per-member
+  player fetch — Sol correctly noted that). Bounds rendering and
+  output to 50 members.
+- **Effort:** Medium.
+
+### UP-16 — One material registry for recognition and display names (Low, VERIFIED, Small)
+
+- **Location:** `p/game_rules/rules.gno:239` (`IsMaterial`,
+  `MaterialName`).
+- **What:** add one pure material lookup returning
+  `(name string, ok bool)`; delegate both functions to it,
+  preserving `MaterialName`'s fallback of returning an unknown
+  ID unchanged (confirmed in code).
+- **Benefit (VERIFIED):** adding a material today means updating
+  two independent six-entry switch lists — a concrete drift
+  source. No gas claim.
+- **Effort:** Small.
+
+### UP-17 — Report spirit actually gained (Low, VERIFIED, Small)
+
+- **Location:** `realms/r3-cultivation/cultivation.gno:54-56`;
+  `realms/r2-players/players.gno:152` (`GrantSpirit`).
+- **What:** have `GrantSpirit` return the amount actually added
+  after the cap, and use it in `Cultivate`'s response.
+- **Benefit (VERIFIED):** `GrantSpirit` clamps at `MaxSpirit`
+  (confirmed), but `Cultivate` always replies "+8 XP, +5 spirit"
+  — players at/near the cap are told they gained spirit they did
+  not get.
+- **Effort:** Small.
+
+### UP-18 — Reuse the character record when creating/joining a sect (Low, VERIFIED, Small)
+
+- **Location:** `realms/r6-sects/sects.gno:98,137`.
+- **What:** assign `mustHaveCharacter(me)`'s result to `p` in
+  `CreateSect` and `JoinSect` and drop the subsequent
+  `players.GetPlayer(me)` calls.
+- **Benefit (VERIFIED):** removes one redundant full `Player`
+  value copy from each create/join call. Same pattern (discard
+  then re-fetch) is the dd3 "one player lookup convention" item
+  in miniature.
+- **Effort:** Small.
+
+### UP-19 — Reuse catalogue results within each render (Low, VERIFIED, Small)
+
+- **Location:** `realms/r1-world/render.gno:96-97,209,220`.
+- **What:** fetch `rules.Locations()` once in `renderHome` (it is
+  called twice: once for `len`, once to iterate) and
+  `techniques.ListTechniques()` once per techniques page (called
+  twice, lines 209 and 220).
+- **Benefit (VERIFIED):** each duplicated call rebuilds a full
+  catalog slice. Small absolute saving, zero risk.
+- **Effort:** Small.
+
+### UP-20 — Show artifact stats before players spend materials (Low, VERIFIED, Small)
+
+- **Location:** `realms/r7-crafting/render.gno:26`.
+- **What:** display `ResultPower`, `ResultDefense`, and
+  `ResultSpirit` beside each recipe's result, using the same
+  labels as the artifact pages.
+- **Benefit (VERIFIED):** players can compare exact equipment
+  bonuses before crafting; the fields are already in the loaded
+  recipe, so zero new realm reads.
+- **Effort:** Small.
+
+### UP-21 — Make technique + crafting pages actionable (Low, VERIFIED, Small–Medium)
+
+- **Location:** `realms/r5-techniques/render.gno:58`;
+  `realms/r7-crafting/render.gno:24,34`.
+- **What:** on the player technique page, show each learned
+  technique's ID and energy cost plus the `LearnTechnique("<id>")`
+  command when below max level, and link the empty state to the
+  library. On the crafting profile, add a per-recipe checklist
+  (required vs owned vs shortage, cached to one lookup per
+  distinct material) with links to the matching world locations.
+- **Benefit (VERIFIED):** the data is already loaded on both
+  pages; players currently reconcile recipe costs against
+  holdings held on separate pages by hand.
+- **Effort:** Small (techniques); Medium (crafting checklist).
+
+### UP-22 — Architecture consolidations (Medium, VERIFIED, Small–Medium)
+
+From dd3 — three targeted extractions, no rewrites of working
+systems:
+- **Shared pagination primitives** (`realms/r2-players/players.gno:404`,
+  `realms/r4-artifacts/artifacts.gno:177`,
+  `realms/r6-sects/sects.gno:349`): extract duplicated validation
+  + bounds arithmetic into scalar helpers in `rules`, and make
+  the three directory reads fetch only the requested window
+  (this is UP-01 implemented as one helper instead of three
+  one-off fixes). Effort Medium.
+- **One player lookup convention** (`realms/r2-players/players.gno:366`,
+  `realms/r3-cultivation/cultivation.gno:39`,
+  `realms/r5-techniques/techniques.gno:72`,
+  `realms/r6-sects/sects.gno:60`): add a non-panicking
+  `players.LookupPlayer(addr) (types.Player, bool)` and use it in
+  the duplicated `mustHaveCharacter` implementations and other
+  existence-plus-fetch paths. Each sect create/join drops from
+  three identity lookups to one. Effort Medium.
+- **Consolidate quest completion + reward execution**
+  (`realms/r8-quests/quests.gno:102,184`): extract completion-map
+  init, the completion mark, and the standard reward grants into
+  one private helper used by `CompleteQuest` and guardian victory
+  (overlaps UP-08's reward-batching proposal from the quests
+  unit). Effort Small. Related: **one reward mutator**
+  (`quests.gno:106,190`) collapsing 3–4 cross-realm reward calls
+  per completion into one. Effort Medium.
+- **Smaller extractions:** share recipe material formatting
+  between `BuildCraftHistory` and crafting `render.gno`'s
+  `formatMats` (one duplicated loop; keep player-name
+  sanitization in `BuildCraftHistory`); derive player-facing
+  tuning text from rule constants (cultivation 8/5 gains,
+  Guardian 30-spirit/1-herb/15-block text — six independently
+  repeated numbers); initialize character caps from
+  `MaxHPForStage`/`MaxSpiritForStage` instead of four hardcoded
+  Mortal values. All Small, all VERIFIED by code read.
+
+### UP-23 — Small constant savings (Low, VERIFIED, Small)
+
+Verified individually, each worth a few map lookups per call —
+bundle into one cleanup pass, don't ship separately:
+- Cache `inventory := materials[from]` once in
+  `ConsumeMaterials`/`ConsumeMaterial`/`ConsumeMaterialFor`
+  (`players.gno:260`): 6 outer lookups → 1 for three requirements.
+- Skip unchanged resource assignments in `GrantSpirit` /
+  `RestoreHP` / `DamageHP` (`players.gno:152`): don't write the
+  `Player` record back when the value didn't change.
+- One lookup for the profile record: replace
+  `HasPlayer` + `GetPlayer` with a direct map read
+  (`players/render.gno:41`).
+- Reuse the learned map during mutations
+  (`techniques.gno:115`): fetch `learned[addr]` once per
+  `LearnTechnique`/`GrantTechnique` instead of two or three times.
+- Sum technique levels without copying the learned map
+  (`techniques.gno:242`, `quests.gno:256`): a read helper summing
+  `learned[addr]` directly instead of `LearnedList`'s copy —
+  note the technique catalog is 6 entries today, so this is
+  trivially small in absolute terms.
+
+## 3. Corrections to Sol's model (coordinator's notes)
+
+- **dd1's CreateCharacter model underestimates the measured cost
+  ~2x.** dd1 models ~72k gas per existing player and an 80M
+  crossover at ~1,100 players. Measured (round 2, reproduced this
+  round): ~143k gas per existing player — 4.99M @N=0 → 26.55M
+  @N=150. The 80M crossover is ~525 players, and the 20M default
+  gas-wanted is already crossed at N≈103.
+- **dd1's per-entry coefficients (16–24k gas) are guesses, and the
+  one measured slope runs higher.** `ListPlayers` costs ~94k gas
+  per player record (copy + append), ~4–6x dd1's assumed 16k. Its
+  ranking is directionally right but its tables are lower bounds:
+  the upgrades are worth MORE than modeled, not less.
+- **The world leaderboard already paginates.** Sol's players-unit
+  item (leaderboard beyond rank 10 unreachable) is true only for
+  the players-realm page; the world page has
+  `leaderboard/<offset>` with Previous/Next. Ranked accordingly.
+- **"Maximum six slots" for the equipped index is Sol's
+  assumption, not verified.** The bound is the number of artifact
+  categories; the report does not assert a specific count.
+- **dd1's top-5 ranking and the unit rankings disagree on
+  ordering** (dd1 ranks CreateCharacter #1 by modeled gas;
+  the units rank the equipped index and pagination higher by
+  frequency). This report ranks by a blend: measured cost × how
+  often the path runs × effort.
+
+## 4. Checked and rejected (not worth doing)
+
+From Sol's own REJECTED lists, all confirmed by the coordinator:
+
+- **Techniques catalog index** (`techniques/render.gno:51`):
+  the player view scans the full catalog, but the catalog is 6
+  techniques — the saving is negligible until the catalog grows.
+- **Guardian computation caching:** `GuardianPower` is bounded
+  arithmetic; a cache adds machinery for negligible work.
+- **Removing `Recipe.Name` / `ResultName`:** separate fields by
+  design (labels may diverge from artifact names).
+- **Shared `requireUser` extraction:** eight tiny, consistent
+  implementations; a helper would trade local checks for plumbing.
+- **Removing `types.Technique.SectID`:** explicitly retained for
+  compatibility; binding already uses the registry.
+- **`liveIDs` position index for `LeaveSect` delete:** deletion is
+  rare and the ordered shift can't be removed by an index alone.
+- **Sect-member indexing for lookups:** membership actions already
+  use direct member-map lookups; nothing scans the population.
+- **Paginating the stage table / bounded catalogs:** fixed small
+  sizes; no evidence they justify navigation.
+- **Forcing one page size everywhere:** 10 leaderboard rows vs 50
+  catalog rows are both reasonable; reachability matters more.
+- **Ever-crafted flag in artifacts:** superseded by UP-04
+  (`CraftCount` already exists — no new state needed).
+- **Suppressing identical harvest-ledger writes:** no caller
+  demonstrates repeated identical heights.
+- **Paginating profile materials:** the profile does six direct
+  keyed reads; already bounded.
+- **Per-recipe material availability caching:** the home renderer
+  performs no material balance reads.
+- **Requiring a character to view artifact ownership:** artifacts
+  intentionally belong to addresses, including ones without
+  characters.
+
+## 5. Suggested order (if the user approves a fix round)
+
+1. **UP-01 + UP-02 + UP-03** — the three gas items with measured
+   backing; all three are the same "stop scanning everything"
+   shape, and together they bound every hot path (registration,
+   directories, equipment, combat power).
+2. **UP-04 + UP-05** — the two index items that close the
+   remaining per-call scans (quest check, owner lists).
+3. **UP-06 + UP-07 + UP-08 + UP-09 + UP-10** — the Render/UX
+   batch: all Small except UP-09/UP-10 (Medium), all verifiable
+   by reading a page, no gas risk.
+4. **UP-11 + UP-12 + UP-13 + UP-14 + UP-22 + UP-23** — the
+   cleanup batch (batched mutators, single-owner validation,
+   count getters, catalog dispatch, architecture extractions,
+   constant savings). Ship as one commit.
+5. **UP-15 – UP-21** — polish, only if a release-2 pass is
+   wanted; each is independently shippable.
+
+Note: any fix round re-submits the changed packages to Onyx
+(same pattern as the RT and SOL fix rounds — packages are still
+parked under gpao, so fixes land in the live version via
+re-submission as the same submitter). No re-submission was done
+in this round.

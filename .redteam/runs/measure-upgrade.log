@@ -1,0 +1,6 @@
+[00:51:04] pre-creating keys
+[00:51:16] keys ready
+[00:51:24] gnodev ready at height 2
+[00:51:24] M1 N=0 ListPlayers(0,10) gas: 2810730
+[00:51:24] FATAL: CreateCharacter failed for syb-000
+EXIT=1

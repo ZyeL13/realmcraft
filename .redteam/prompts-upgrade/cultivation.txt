@@ -1,0 +1,249 @@
+You are a careful senior code reviewer auditing Gno (gno v1.8.0) game code for UPGRADE opportunities. This is NOT a security audit — do not look for unintended gains, do not report security findings. Your job is to find concrete improvements that make the game cheaper to run, easier to maintain, or better to play.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch. `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps. Getters return value copies (a `GetPlayer` call copies the whole struct — repeated reads of the same player in one transaction cost gas each time).
+
+WHAT TO LOOK FOR, in priority order:
+1. GAS / PERFORMANCE: functions whose gas grows with collection size (loops over players, artifacts, sect members, techniques, quests); repeated storage reads/writes of the same record in one call; full scans where an index or early exit would do; sorting more than needed; Render functions that iterate everything to show one page. Where you can, ESTIMATE the gas saving (e.g. "O(n) per call at n players" vs "O(1) after the change") and say whether the number is measured, estimated from the code, or a guess.
+2. REDUNDANT WORK: the same value computed twice, the same record fetched twice, validation repeated across layers, string building repeated per row.
+3. CODE QUALITY / ARCHITECTURE: duplicated logic across realms that one shared helper could cover; functions doing two jobs; magic numbers that should be named constants; dead code or unreachable branches; inconsistent patterns (e.g. one realm paginates one way, another differently).
+4. GAMEPLAY / UX POLISH: validation messages that do not tell the player what to do next; missing guards that produce confusing failures instead of clear errors; Render pages that omit useful information the chain already has; pagination or navigation gaps.
+5. CORRECTNESS ADJACENT (only where it blocks an upgrade): a design choice that makes an upgrade impossible without changing behavior — note it, do not fix it.
+
+DO NOT RE-REPORT these — already reviewed and FIXED, or documented as intentional design:
+- RT-01 FIXED: `CreateCharacter` rejects a display name already taken (case-insensitive). Duplicate display names are NOT an upgrade item.
+- RT-02 FIXED: `craftsmans-proof` Requirement text matches the ever-crafted check.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — echo sites are safe.
+- SOL-01 FIXED: `TopPlayers` now does a partial selection (only the first offset+limit positions are ordered) plus an early return when offset >= total. The leaderboard sort is NOT an upgrade item.
+- SOL-02 FIXED: `ListSects` iterates a live-sect index (`liveIDs`) instead of scanning deleted IDs.
+- SOL-03/SOL-04 FIXED: `SanitizeRender` neutralizes backtick, newlines, `*`, `_`, `[`, `]` and is applied at every user-controlled echo site.
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT an item.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT an item.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+
+OUTPUT FORMAT — upgrades ranked by value, one block per upgrade, nothing else (no intro, no generic advice section):
+```
+VALUE: High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+WHAT: <exact change — what to do, in one or two sentences>
+BENEFIT: <concrete benefit — gas saved / reads removed / duplication removed / UX gain; say whether the number is measured, estimated from the code, or a guess>
+EFFORT: Small|Medium|Large
+```
+If you find nothing worth upgrading in this unit, output exactly: `NO UPGRADES` followed by the single strongest near-miss you checked and why it is not worth doing.
+Rank honestly: High = large gas saving on a hot path, or a real UX gap every player hits. Medium = clear saving or cleanup with moderate impact. Low = nice-to-have polish. Also list, at the end, up to 3 items you checked and REJECTED as not worth doing, with one line each saying why.
+
+FOCUS — cultivation realm (Cultivate cooldown, Breakthrough costs/roll):
+- `Cultivate`: grant order vs cooldown write vs spirit-cap check — is any value computed twice (e.g. cap checked, then re-checked on grant)? Is the spirit-cap branch doing work even when spirit is not full? Any repeated `GetPlayer` in one call?
+- `Breakthrough`: cost checks in order — is the same requirement read twice (stage req table + player stage)? On failure the +5 XP insight — is there a cheaper way to express it? Is `Breakthroughs + FailedBreakthroughs` recomputed in several places?
+- Cooldown reads: `lastCultivate` fetched once or more per call? Any place that writes a cooldown/ledger entry unconditionally when it only changed on one branch?
+- Render: cultivation page — does it fetch the player's full record plus separate technique/quest reads that could be one aggregated read? Any per-row computation in Render that could be precomputed?
+
+SOURCE CODE:
+
+===== FILE: realms/r3-cultivation/cultivation.gno =====
+// Package cultivation is the RealmCraft cultivation realm: meditate to gain
+// XP and spirit, and attempt breakthroughs to higher stages.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): user-facing functions authenticate
+// the player via cur.Previous() (direct user call only). All player state
+// is mutated through the players realm's interrealm mutators, which verify
+// that the immediate caller realm is this realm. This realm trusts players
+// to hold the true character record, and players trusts this realm to pass
+// the true user address it authenticated itself.
+package cultivation
+
+import (
+	"chain/runtime"
+	"strconv"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+var lastCultivate map[address]int64
+
+func init() {
+	lastCultivate = make(map[address]int64)
+}
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("cultivation: direct user call required")
+	}
+	return prev.Address()
+}
+
+// mustHaveCharacter returns the caller's player record, panicking if they
+// have no character yet.
+func mustHaveCharacter(me address) types.Player {
+	if !players.HasPlayer(me) {
+		panic("cultivation: no character for this address; call CreateCharacter first")
+	}
+	return players.GetPlayer(me)
+}
+
+// Cultivate meditates for one session: +8 XP and +5 spirit, at most once
+// every 5 blocks.
+func Cultivate(cur realm) string {
+	me := requireUser(cur)
+	mustHaveCharacter(me)
+	now := runtime.ChainHeight()
+	if last, ok := lastCultivate[me]; ok && now-last < rules.CultivateCooldownBlocks {
+		panic("cultivation: still recovering; wait " + strconv.FormatInt(rules.CultivateCooldownBlocks-(now-last), 10) + " more blocks before cultivating again")
+	}
+	players.GrantXP(cross(cur), me, rules.CultivateXP)
+	players.GrantSpirit(cross(cur), me, rules.CultivateSpirit)
+	lastCultivate[me] = now
+	return "You breathe in the mountain air and cultivate. +8 XP, +5 spirit."
+}
+
+// Breakthrough attempts to ascend to the next stage.
+//
+// Unmet requirements (XP, spirit, material) panic with a clear message and
+// NO state change. A failed roll (roll >= chance) does NOT panic: it spends
+// only spirit, grants +5 XP of insight, records the failure, and returns
+// (false, ...). A successful roll spends XP, spirit and the material (if
+// any), advances the stage, records the success, and returns (true, ...).
+func Breakthrough(cur realm) (bool, string) {
+	me := requireUser(cur)
+	p := mustHaveCharacter(me)
+	if p.Stage == types.StageAscendant {
+		panic("cultivation: already ascendant; there is no higher stage")
+	}
+	xpCost, spiritCost, matID, matAmt, chance := rules.StageReq(p.Stage)
+	if p.XP < xpCost {
+		panic("cultivation: insufficient XP for breakthrough: need " + strconv.FormatInt(xpCost, 10) + ", have " + strconv.FormatInt(p.XP, 10))
+	}
+	if p.Spirit < spiritCost {
+		panic("cultivation: insufficient spirit for breakthrough: need " + strconv.FormatInt(spiritCost, 10) + ", have " + strconv.FormatInt(p.Spirit, 10))
+	}
+	if matID != "" && players.GetMaterial(me, matID) < matAmt {
+		panic("cultivation: insufficient material for breakthrough: need " + strconv.FormatInt(matAmt, 10) + "x " + rules.MaterialName(matID))
+	}
+	height := runtime.ChainHeight()
+	attempts := p.Breakthroughs + p.FailedBreakthroughs
+	roll := rules.BreakthroughRoll(height, me, attempts)
+	if roll >= chance {
+		players.SpendSpirit(cross(cur), me, spiritCost)
+		players.RecordBreakthrough(cross(cur), me, false)
+		players.GrantXP(cross(cur), me, 5)
+		return false, "The breakthrough failed; the heavens were unmoved this time (roll " + strconv.Itoa(roll) + " against " + strconv.Itoa(chance) + "). You keep the insight: +5 XP."
+	}
+	players.SpendXP(cross(cur), me, xpCost)
+	players.SpendSpirit(cross(cur), me, spiritCost)
+	if matID != "" {
+		players.ConsumeMaterial(cross(cur), me, matID, matAmt)
+	}
+	players.SetStage(cross(cur), me, p.Stage+1)
+	players.RecordBreakthrough(cross(cur), me, true)
+	return true, "You ascended to " + (p.Stage + 1).Name() + "!"
+}
+
+// Requirements returns the cost of breaking through FROM the given stage to
+// the next one: XP, spirit, required material ("" = none) + amount, and the
+// success chance in percent.
+func Requirements(stage types.Stage) (xp, spirit int64, matID string, matAmt int64, chance int) {
+	return rules.StageReq(stage)
+}
+
+// StageName returns the display name of a stage.
+func StageName(stage types.Stage) string {
+	return stage.Name()
+}
+
+
+===== FILE: realms/r3-cultivation/render.gno =====
+package cultivation
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+// Render returns markdown pages for the cultivation realm.
+// Routes: "" (stage table + how breakthrough works), "player/<address>"
+// (progress).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Cultivation\n\n")
+		b.WriteString("Sit, breathe, ascend. `Cultivate()` once every 5 blocks (+8 XP, +5 spirit). " +
+			"`Breakthrough()` spends XP, spirit and a material to reach the next stage — " +
+			"the roll is deterministic, so choose an auspicious hour. A failed breakthrough " +
+			"costs only spirit and leaves +5 XP of insight.\n\n")
+		b.WriteString("| Stage | XP | Spirit | Material | Chance |\n")
+		b.WriteString("|---|---:|---:|---|---:|\n")
+		for s := types.StageMortal; s <= types.StageAscendant; s++ {
+			xp, spirit, matID, matAmt, chance := rules.StageReq(s)
+			b.WriteString("| " + s.Name() + " | ")
+			if s == types.StageAscendant {
+				b.WriteString("— | — | — | peak |\n")
+				continue
+			}
+			b.WriteString(strconv.FormatInt(xp, 10) + " | " + strconv.FormatInt(spirit, 10) + " | ")
+			if matID == "" {
+				b.WriteString("—")
+			} else {
+				b.WriteString(rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10))
+			}
+			b.WriteString(" | " + strconv.Itoa(chance) + "% |\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !players.HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := players.GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Cultivation\n\n")
+		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+		b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+		b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+			" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+		if p.Stage == types.StageAscendant {
+			b.WriteString("\nYou stand at the peak. There is no higher stage.\n")
+			return b.String()
+		}
+		xp, spirit, matID, matAmt, chance := rules.StageReq(p.Stage)
+		b.WriteString("\n## Next breakthrough: " + (p.Stage + 1).Name() + "\n\n")
+		b.WriteString("- XP needed: " + strconv.FormatInt(xp, 10) + " (you have " + strconv.FormatInt(p.XP, 10) + ")\n")
+		b.WriteString("- Spirit needed: " + strconv.FormatInt(spirit, 10) + " (you have " + strconv.FormatInt(p.Spirit, 10) + ")\n")
+		if matID == "" {
+			b.WriteString("- Material: none\n")
+		} else {
+			b.WriteString("- Material: " + rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10) +
+				" (you have " + strconv.FormatInt(players.GetMaterial(addr, matID), 10) + ")\n")
+		}
+		b.WriteString("- Success chance: " + strconv.Itoa(chance) + "%\n")
+		if last, ok := lastCultivate[addr]; ok {
+			b.WriteString("\nLast cultivated at height " + strconv.FormatInt(last, 10) + ".\n")
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home) or `player/<address>`.\n"
+}
+
+
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.

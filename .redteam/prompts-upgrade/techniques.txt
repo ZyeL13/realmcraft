@@ -1,0 +1,370 @@
+You are a careful senior code reviewer auditing Gno (gno v1.8.0) game code for UPGRADE opportunities. This is NOT a security audit — do not look for unintended gains, do not report security findings. Your job is to find concrete improvements that make the game cheaper to run, easier to maintain, or better to play.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch. `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps. Getters return value copies (a `GetPlayer` call copies the whole struct — repeated reads of the same player in one transaction cost gas each time).
+
+WHAT TO LOOK FOR, in priority order:
+1. GAS / PERFORMANCE: functions whose gas grows with collection size (loops over players, artifacts, sect members, techniques, quests); repeated storage reads/writes of the same record in one call; full scans where an index or early exit would do; sorting more than needed; Render functions that iterate everything to show one page. Where you can, ESTIMATE the gas saving (e.g. "O(n) per call at n players" vs "O(1) after the change") and say whether the number is measured, estimated from the code, or a guess.
+2. REDUNDANT WORK: the same value computed twice, the same record fetched twice, validation repeated across layers, string building repeated per row.
+3. CODE QUALITY / ARCHITECTURE: duplicated logic across realms that one shared helper could cover; functions doing two jobs; magic numbers that should be named constants; dead code or unreachable branches; inconsistent patterns (e.g. one realm paginates one way, another differently).
+4. GAMEPLAY / UX POLISH: validation messages that do not tell the player what to do next; missing guards that produce confusing failures instead of clear errors; Render pages that omit useful information the chain already has; pagination or navigation gaps.
+5. CORRECTNESS ADJACENT (only where it blocks an upgrade): a design choice that makes an upgrade impossible without changing behavior — note it, do not fix it.
+
+DO NOT RE-REPORT these — already reviewed and FIXED, or documented as intentional design:
+- RT-01 FIXED: `CreateCharacter` rejects a display name already taken (case-insensitive). Duplicate display names are NOT an upgrade item.
+- RT-02 FIXED: `craftsmans-proof` Requirement text matches the ever-crafted check.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — echo sites are safe.
+- SOL-01 FIXED: `TopPlayers` now does a partial selection (only the first offset+limit positions are ordered) plus an early return when offset >= total. The leaderboard sort is NOT an upgrade item.
+- SOL-02 FIXED: `ListSects` iterates a live-sect index (`liveIDs`) instead of scanning deleted IDs.
+- SOL-03/SOL-04 FIXED: `SanitizeRender` neutralizes backtick, newlines, `*`, `_`, `[`, `]` and is applied at every user-controlled echo site.
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT an item.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT an item.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+
+OUTPUT FORMAT — upgrades ranked by value, one block per upgrade, nothing else (no intro, no generic advice section):
+```
+VALUE: High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+WHAT: <exact change — what to do, in one or two sentences>
+BENEFIT: <concrete benefit — gas saved / reads removed / duplication removed / UX gain; say whether the number is measured, estimated from the code, or a guess>
+EFFORT: Small|Medium|Large
+```
+If you find nothing worth upgrading in this unit, output exactly: `NO UPGRADES` followed by the single strongest near-miss you checked and why it is not worth doing.
+Rank honestly: High = large gas saving on a hot path, or a real UX gap every player hits. Medium = clear saving or cleanup with moderate impact. Low = nice-to-have polish. Also list, at the end, up to 3 items you checked and REJECTED as not worth doing, with one line each saying why.
+
+FOCUS — techniques realm (learn/level, sect registry, grants):
+- `LearnTechnique` / level-up: how many `GetLevel` / registry lookups happen per call — is the same level fetched twice (check + grant)? Is the prereq chain walked repeatedly (prereq of prereq) instead of once?
+- Sect registry: `RegisterSectTechnique` / lookups — linear scan over a sect's techniques per learn? Is a map/set lookup worth it?
+- `LearnedList` / `GetLevel`: map reads per technique — does Render or GuardianPower iterate ALL techniques to find the learned ones (full-table scan per render/fight)?
+- `GrantTechnique`: any validation duplicated between grant and learn paths?
+- Render: technique list page — does it render the whole static table plus per-player levels with a read per row (N+1 reads)?
+
+SOURCE CODE:
+
+===== FILE: realms/r5-techniques/techniques.gno =====
+// Package techniques is the RealmCraft technique library: learn techniques
+// (or level them up) for spirit, and receive sect-bound techniques bestowed
+// by a sect.
+//
+// SECT-TECHNIQUE REGISTRY (per-sect binding): this realm owns the single
+// mapping of sect-bound techniques to sects,
+// sectTechniques map[int64]map[string]bool (sect ID -> set of technique
+// IDs registered to that sect). A sect-bound technique (OriginRealm ==
+// RealmSects) may be granted to, or learned by, a player only through a
+// sect where it is registered. The static table in rules.Techniques()
+// carries SectID 0 for every technique; binding lives ONLY in this
+// registry, so any sect — not just the first one created — can own sect
+// techniques. There is no reverse map: one map is the single source of
+// truth.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): LearnTechnique authenticates the
+// player via cur.Previous() (direct user call only). GrantTechnique,
+// RegisterSectTechnique and RevokeSectTechnique are interrealm mutators:
+// they verify the immediate caller realm is exactly the sects realm and
+// trust that realm to have verified sect existence and leader authority
+// before calling (same trust model as GrantTechnique — this realm
+// deliberately does NOT import sects, since sects imports techniques and
+// the reverse import would be a cycle). All spirit is spent through the
+// players realm. Sect membership itself is read from the player's record.
+//
+// LEAVE-SECT RULE: already-learned sect techniques are KEPT (knowledge
+// cannot be unlearned), but the player cannot learn/level them further
+// and cannot receive new grants for them until they join a sect where the
+// technique is registered. This falls out of the LearnTechnique registry
+// check below — there is no extra revocation code.
+//
+// LEGACY FIELD: types.Technique.SectID is kept for backward compatibility
+// but is UNUSED for binding (always 0 in the static table). Do not read it
+// to decide sect access; read the registry instead.
+package techniques
+
+import (
+	"strconv"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+var (
+	learned map[address]map[string]int
+	// sectTechniques is the per-sect registry: sect ID -> set of
+	// sect-bound technique IDs registered to that sect. Single owner of
+	// the sect<->technique mapping; see the package header.
+	sectTechniques map[int64]map[string]bool
+)
+
+func init() {
+	learned = make(map[address]map[string]int)
+	sectTechniques = make(map[int64]map[string]bool)
+}
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("techniques: direct user call required")
+	}
+	return prev.Address()
+}
+
+// mustHaveCharacter returns the caller's player record, panicking if they
+// have no character yet.
+func mustHaveCharacter(me address) types.Player {
+	if !players.HasPlayer(me) {
+		panic("techniques: no character for this address; call CreateCharacter first")
+	}
+	return players.GetPlayer(me)
+}
+
+// levelOf returns the level an address has learned a technique at (0 = not
+// learned).
+func levelOf(addr address, techID string) int {
+	if m, ok := learned[addr]; ok {
+		return m[techID]
+	}
+	return 0
+}
+
+// isRegistered reports whether a technique is registered to a sect in the
+// per-sect registry (sectID 0 is never registered).
+func isRegistered(sectID int64, techID string) bool {
+	if sectID <= 0 {
+		return false
+	}
+	return sectTechniques[sectID][techID]
+}
+
+// LearnTechnique learns a technique, or levels it up if already learned
+// (the energy cost applies again on every level-up). Checks, in order:
+// the technique exists, it is not already at max level, the player meets
+// the stage requirement, the prereq technique is learned, the player meets
+// the sect restriction, and the player can pay the energy cost in spirit.
+//
+// Sect restriction: for a sect-bound technique (OriginRealm == RealmSects)
+// the player must belong to a sect where the technique is registered
+// (registry lookup on the player's current SectID; SectID 0 is rejected).
+// Open techniques (OriginRealm == "") are unaffected. A player who LEAVES
+// a sect keeps already-learned levels but can no longer learn/level the
+// technique until they join a sect where it is registered.
+func LearnTechnique(cur realm, techID string) {
+	me := requireUser(cur)
+	p := mustHaveCharacter(me)
+	tech, ok := rules.GetTechnique(techID)
+	if !ok {
+		panic("techniques: unknown technique: " + techID)
+	}
+	lvl := levelOf(me, techID)
+	if lvl >= tech.MaxLevel {
+		panic("techniques: " + tech.Name + " is already at max level " + strconv.Itoa(tech.MaxLevel))
+	}
+	if p.Stage < tech.MinStage {
+		panic("techniques: " + tech.Name + " requires stage " + tech.MinStage.Name() + " (you are " + p.Stage.Name() + ")")
+	}
+	if tech.Prereq != "" && levelOf(me, tech.Prereq) < 1 {
+		pre, _ := rules.GetTechnique(tech.Prereq)
+		panic("techniques: " + tech.Name + " requires first learning " + pre.Name)
+	}
+	if tech.OriginRealm == types.RealmSects && !isRegistered(p.SectID, techID) {
+		panic("techniques: " + tech.Name + " is bound to sects that have registered it; you are not in a sect where it is registered")
+	}
+	players.SpendSpirit(cross(cur), me, tech.EnergyCost)
+	m := learned[me]
+	if m == nil {
+		m = make(map[string]int)
+		learned[me] = m
+	}
+	m[techID] = lvl + 1
+}
+
+// RegisterSectTechnique registers a sect-bound technique to a sect, so
+// that sect may grant it and its members may learn it. Only the sects
+// realm may call it: the caller is verified by exact PkgPath, and this
+// realm trusts the sects realm to have verified that the sect exists and
+// that the caller is its leader before calling (same trust model as
+// GrantTechnique; this realm cannot check sect existence itself without
+// importing sects, which would be a cycle). Registering an
+// already-registered pair is an idempotent no-op success.
+func RegisterSectTechnique(cur realm, sectID int64, techID string) {
+	if cur.Previous().PkgPath() != types.RealmSects {
+		panic("techniques: unauthorized caller realm: " + cur.Previous().PkgPath())
+	}
+	if sectID <= 0 {
+		panic("techniques: invalid sect ID")
+	}
+	tech, ok := rules.GetTechnique(techID)
+	if !ok {
+		panic("techniques: unknown technique: " + techID)
+	}
+	if tech.OriginRealm != types.RealmSects {
+		panic("techniques: " + tech.Name + " is not a sect technique")
+	}
+	set := sectTechniques[sectID]
+	if set == nil {
+		set = make(map[string]bool)
+		sectTechniques[sectID] = set
+	}
+	set[techID] = true
+}
+
+// RevokeSectTechnique removes a technique's registration from a sect, so
+// that sect may no longer grant it and its members may no longer learn or
+// level it (already-learned levels are kept). Only the sects realm may
+// call it (same trust model as RegisterSectTechnique). Revoking a pair
+// that is not registered is a safe no-op.
+func RevokeSectTechnique(cur realm, sectID int64, techID string) {
+	if cur.Previous().PkgPath() != types.RealmSects {
+		panic("techniques: unauthorized caller realm: " + cur.Previous().PkgPath())
+	}
+	if set, ok := sectTechniques[sectID]; ok {
+		delete(set, techID)
+	}
+}
+
+// GrantTechnique bestows a sect-bound technique on a sect member at level 1
+// (or levels it up if already learned), free of energy cost. Only the sects
+// realm may call it; it re-verifies the sect binding itself by checking the
+// per-sect registry: the technique must be registered to the passed sect.
+func GrantTechnique(cur realm, to address, techID string, sectID int64) {
+	if cur.Previous().PkgPath() != types.RealmSects {
+		panic("techniques: unauthorized caller realm: " + cur.Previous().PkgPath())
+	}
+	tech, ok := rules.GetTechnique(techID)
+	if !ok {
+		panic("techniques: unknown technique: " + techID)
+	}
+	if tech.OriginRealm != types.RealmSects {
+		panic("techniques: " + tech.Name + " is not a sect technique")
+	}
+	if !isRegistered(sectID, techID) {
+		panic("techniques: " + tech.Name + " is not registered to sect #" + strconv.FormatInt(sectID, 10))
+	}
+	if !players.HasPlayer(to) {
+		panic("techniques: no character for this address; call CreateCharacter first")
+	}
+	lvl := levelOf(to, techID)
+	if lvl >= tech.MaxLevel {
+		panic("techniques: " + tech.Name + " is already at max level " + strconv.Itoa(tech.MaxLevel))
+	}
+	m := learned[to]
+	if m == nil {
+		m = make(map[string]int)
+		learned[to] = m
+	}
+	m[techID] = lvl + 1
+}
+
+// --- reads ---
+
+// GetTechnique returns one technique by ID.
+func GetTechnique(id string) (types.Technique, bool) {
+	return rules.GetTechnique(id)
+}
+
+// ListTechniques returns the whole technique library.
+func ListTechniques() []types.Technique {
+	return rules.Techniques()
+}
+
+// IsRegistered reports whether a sect-bound technique is registered to a
+// sect in the per-sect registry.
+func IsRegistered(sectID int64, techID string) bool {
+	return isRegistered(sectID, techID)
+}
+
+// GetLevel returns the level an address has learned a technique at
+// (0 = not learned).
+func GetLevel(addr address, techID string) int {
+	return levelOf(addr, techID)
+}
+
+// LearnedList returns a COPY of the techniques an address has learned
+// (technique ID -> level).
+func LearnedList(addr address) map[string]int {
+	out := make(map[string]int)
+	for id, lvl := range learned[addr] {
+		out[id] = lvl
+	}
+	return out
+}
+
+
+===== FILE: realms/r5-techniques/render.gno =====
+package techniques
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+// Render returns markdown pages for the techniques realm.
+// Routes: "" (library table), "player/<address>" (learned list).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Techniques\n\n")
+		b.WriteString("The library of the mountain. `LearnTechnique(id)` spends spirit to learn " +
+			"a technique or raise it a level; sect-bound arts are bestowed by a sect elder.\n\n")
+		b.WriteString("| Technique | Stage | Energy | Prereq | Max | Sect |\n")
+		b.WriteString("|---|---:|---:|---|---:|---|\n")
+		for _, t := range rules.Techniques() {
+			b.WriteString("| " + t.Name + " (`" + t.ID + "`) | " + t.MinStage.Name() + " | " +
+				strconv.FormatInt(t.EnergyCost, 10) + " | ")
+			if t.Prereq == "" {
+				b.WriteString("—")
+			} else if pre, ok := rules.GetTechnique(t.Prereq); ok {
+				b.WriteString(pre.Name)
+			} else {
+				b.WriteString(t.Prereq)
+			}
+			b.WriteString(" | " + strconv.Itoa(t.MaxLevel) + " | ")
+			if t.OriginRealm == types.RealmSects {
+				b.WriteString("sect-bound")
+			} else {
+				b.WriteString("open")
+			}
+			b.WriteString(" |\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !players.HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := players.GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Techniques\n\n")
+		mine := LearnedList(addr)
+		if len(mine) == 0 {
+			b.WriteString("No techniques learned yet. The library waits.\n")
+			return b.String()
+		}
+		for _, t := range rules.Techniques() {
+			if lvl, ok := mine[t.ID]; ok {
+				b.WriteString("- **" + t.Name + "** — level " + strconv.Itoa(lvl) + "/" + strconv.Itoa(t.MaxLevel) + "\n")
+			}
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home) or `player/<address>`.\n"
+}
+
+
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.

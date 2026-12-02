@@ -1,0 +1,435 @@
+You are a careful senior code reviewer auditing Gno (gno v1.8.0) game code for UPGRADE opportunities. This is NOT a security audit — do not look for unintended gains, do not report security findings. Your job is to find concrete improvements that make the game cheaper to run, easier to maintain, or better to play.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch. `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps. Getters return value copies (a `GetPlayer` call copies the whole struct — repeated reads of the same player in one transaction cost gas each time).
+
+WHAT TO LOOK FOR, in priority order:
+1. GAS / PERFORMANCE: functions whose gas grows with collection size (loops over players, artifacts, sect members, techniques, quests); repeated storage reads/writes of the same record in one call; full scans where an index or early exit would do; sorting more than needed; Render functions that iterate everything to show one page. Where you can, ESTIMATE the gas saving (e.g. "O(n) per call at n players" vs "O(1) after the change") and say whether the number is measured, estimated from the code, or a guess.
+2. REDUNDANT WORK: the same value computed twice, the same record fetched twice, validation repeated across layers, string building repeated per row.
+3. CODE QUALITY / ARCHITECTURE: duplicated logic across realms that one shared helper could cover; functions doing two jobs; magic numbers that should be named constants; dead code or unreachable branches; inconsistent patterns (e.g. one realm paginates one way, another differently).
+4. GAMEPLAY / UX POLISH: validation messages that do not tell the player what to do next; missing guards that produce confusing failures instead of clear errors; Render pages that omit useful information the chain already has; pagination or navigation gaps.
+5. CORRECTNESS ADJACENT (only where it blocks an upgrade): a design choice that makes an upgrade impossible without changing behavior — note it, do not fix it.
+
+DO NOT RE-REPORT these — already reviewed and FIXED, or documented as intentional design:
+- RT-01 FIXED: `CreateCharacter` rejects a display name already taken (case-insensitive). Duplicate display names are NOT an upgrade item.
+- RT-02 FIXED: `craftsmans-proof` Requirement text matches the ever-crafted check.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — echo sites are safe.
+- SOL-01 FIXED: `TopPlayers` now does a partial selection (only the first offset+limit positions are ordered) plus an early return when offset >= total. The leaderboard sort is NOT an upgrade item.
+- SOL-02 FIXED: `ListSects` iterates a live-sect index (`liveIDs`) instead of scanning deleted IDs.
+- SOL-03/SOL-04 FIXED: `SanitizeRender` neutralizes backtick, newlines, `*`, `_`, `[`, `]` and is applied at every user-controlled echo site.
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT an item.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT an item.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+
+OUTPUT FORMAT — upgrades ranked by value, one block per upgrade, nothing else (no intro, no generic advice section):
+```
+VALUE: High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+WHAT: <exact change — what to do, in one or two sentences>
+BENEFIT: <concrete benefit — gas saved / reads removed / duplication removed / UX gain; say whether the number is measured, estimated from the code, or a guess>
+EFFORT: Small|Medium|Large
+```
+If you find nothing worth upgrading in this unit, output exactly: `NO UPGRADES` followed by the single strongest near-miss you checked and why it is not worth doing.
+Rank honestly: High = large gas saving on a hot path, or a real UX gap every player hits. Medium = clear saving or cleanup with moderate impact. Low = nice-to-have polish. Also list, at the end, up to 3 items you checked and REJECTED as not worth doing, with one line each saying why.
+
+FOCUS — artifacts realm (mint, transfer, equip):
+- `PlayerHasCrafted` scans ALL artifacts for `CraftedBy == addr` on every quest check — O(total artifacts). Is a per-crafter index worth it, or is the scan cheap enough at realistic artifact counts? Quantify.
+- `ListByOwner` / `ListArtifacts`: full scans per page — is there an owner index worth adding? Does `CountEquipped` scan when an equipped-count field could be maintained?
+- `Equip`: the same-category unequip loop iterates the owner's artifacts — can it stop early, or is there a category index? After Equip, is the equipped state re-derived by scanning on every read?
+- `Transfer`: auto-unequip — does it scan the owner's artifacts twice (once to find equipped, once to unequip)? Any repeated ownership checks?
+- `history` / `materialOrigin` strings: built per mint — any repeated string concatenation in a loop that could be a single builder pass? Render: detail page — does it fetch the artifact plus owner plus crafter records separately when one call could do?
+
+SOURCE CODE:
+
+===== FILE: realms/r4-artifacts/artifacts.gno =====
+// Package artifacts is the RealmCraft living-artifact realm: minting,
+// ownership, transfer and equipping of artifacts.
+//
+// TRUST MODEL (see docs/CONTRACTS.md): user-facing functions authenticate
+// the player via cur.Previous() (direct user call only). MintArtifact is
+// an interrealm mutator: only the crafting realm may call it, verified by
+// exact PkgPath. The crafting realm is trusted to pass the true crafter
+// address it authenticated itself, and to pass validated recipe data.
+// No realm mutates another realm's state except through these public
+// functions.
+package artifacts
+
+import (
+	"chain/runtime"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+)
+
+var (
+	artifacts map[int64]types.Artifact
+	nextID    int64
+)
+
+func init() {
+	artifacts = make(map[int64]types.Artifact)
+	nextID = 1
+}
+
+// requireUser returns the calling user address, panicking unless this is a
+// direct user call (MsgCall from an EOA).
+func requireUser(cur realm) address {
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("artifacts: direct user call required")
+	}
+	return prev.Address()
+}
+
+// isValidCategory reports whether category is one of the six known
+// artifact categories.
+func isValidCategory(category string) bool {
+	switch category {
+	case "Weapon", "Armor", "Ring", "Talisman", "Treasure", "Relic":
+		return true
+	default:
+		return false
+	}
+}
+
+// mustExist returns the artifact with the given ID, panicking if there is
+// none.
+func mustExist(id int64) types.Artifact {
+	a, ok := artifacts[id]
+	if !ok {
+		panic("artifacts: artifact not found")
+	}
+	return a
+}
+
+// MintArtifact mints a new artifact. Caller: crafting ONLY. Validates
+// rarity (0..4), category (one of the six known), name (charset +
+// length per rules.ValidateName — the same rule as character names, so
+// no markdown/control characters can enter provenance), recipient
+// (non-empty address) and stats (non-negative: a negative stat would be
+// a silent debuff minted by a compromised caller). Assigns the next
+// sequential ID and the current chain height as CreatedHeight.
+// (Audit F-08, Phase 2: name charset, recipient and stats were unchecked.)
+func MintArtifact(cur realm, to address, name string, rarity int, category string, power, defense, spiritBonus int64, originRealm string, craftedBy address, history, materialOrigin string) int64 {
+	if cur.Previous().PkgPath() != types.RealmCrafting {
+		panic("artifacts: only the crafting realm may mint artifacts")
+	}
+	if rarity < 0 || rarity > 4 {
+		panic("artifacts: invalid rarity (must be 0..4)")
+	}
+	if !isValidCategory(category) {
+		panic("artifacts: unknown category: " + category)
+	}
+	if !rules.ValidateName(name) {
+		panic("artifacts: invalid name (2-24 chars, letters/digits/space/_/-)")
+	}
+	if to == address("") {
+		panic("artifacts: cannot mint to an empty address")
+	}
+	if power < 0 || defense < 0 || spiritBonus < 0 {
+		panic("artifacts: artifact stats must be non-negative")
+	}
+	id := nextID
+	nextID++
+	artifacts[id] = types.Artifact{
+		ID:             id,
+		Owner:          to,
+		Name:           name,
+		Rarity:         rarity,
+		Category:       category,
+		Power:          power,
+		Defense:        defense,
+		SpiritBonus:    spiritBonus,
+		OriginRealm:    originRealm,
+		CraftedBy:      craftedBy,
+		CraftHistory:   history,
+		MaterialOrigin: materialOrigin,
+		CreatedHeight:  runtime.ChainHeight(),
+		Equipped:       false,
+	}
+	return id
+}
+
+// Transfer moves an artifact to a new owner. User only; the caller must
+// own the artifact and the recipient must be a non-empty address
+// different from the caller. TRANSFER AUTO-UNEQUIPS: the artifact's
+// Equipped flag is cleared atomically with the ownership change, so no
+// player can ever be equipped with an artifact they do not own (the new
+// owner must Equip it explicitly if they want it equipped).
+func Transfer(cur realm, id int64, to address) {
+	me := requireUser(cur)
+	a := mustExist(id)
+	if a.Owner != me {
+		panic("artifacts: only the owner can transfer this artifact")
+	}
+	if to == address("") {
+		panic("artifacts: cannot transfer to an empty address")
+	}
+	if to == me {
+		panic("artifacts: cannot transfer to yourself")
+	}
+	a.Owner = to
+	a.Equipped = false
+	artifacts[id] = a
+}
+
+// Equip equips an artifact. User only; the caller must own it. Equipping
+// unequips any other equipped artifact of the same category owned by the
+// caller, so at most one artifact per category is equipped at a time.
+func Equip(cur realm, id int64) {
+	me := requireUser(cur)
+	a := mustExist(id)
+	if a.Owner != me {
+		panic("artifacts: only the owner can equip this artifact")
+	}
+	for oid, o := range artifacts {
+		if oid != id && o.Owner == me && o.Equipped && o.Category == a.Category {
+			o.Equipped = false
+			artifacts[oid] = o
+		}
+	}
+	a.Equipped = true
+	artifacts[id] = a
+}
+
+// Unequip unequips an artifact. User only; the caller must own it.
+// Unequipping an already-unequipped artifact is a no-op.
+func Unequip(cur realm, id int64) {
+	me := requireUser(cur)
+	a := mustExist(id)
+	if a.Owner != me {
+		panic("artifacts: only the owner can unequip this artifact")
+	}
+	a.Equipped = false
+	artifacts[id] = a
+}
+
+// --- reads (plain functions, value copies) ---
+
+// GetArtifact returns a copy of the artifact with the given ID.
+func GetArtifact(id int64) (types.Artifact, bool) {
+	a, ok := artifacts[id]
+	return a, ok
+}
+
+// maxPageSize caps any paged list at 50 entries.
+const maxPageSize int64 = 50
+
+// validatePage panics on invalid pagination args (offset < 0 or
+// limit <= 0) and clamps limit to maxPageSize. It returns the effective
+// limit to use.
+func validatePage(offset, limit int64) int64 {
+	if offset < 0 {
+		panic("artifacts: offset must be >= 0")
+	}
+	if limit <= 0 {
+		panic("artifacts: limit must be > 0")
+	}
+	if limit > maxPageSize {
+		limit = maxPageSize
+	}
+	return limit
+}
+
+// pageArtifacts returns the [offset, offset+limit) window of an already
+// ordered list plus the total length. An offset beyond the end returns an
+// empty slice and the total (not an error).
+func pageArtifacts(all []types.Artifact, offset, limit int64) ([]types.Artifact, int64) {
+	total := int64(len(all))
+	if offset >= total {
+		return make([]types.Artifact, 0), total
+	}
+	end := offset + limit
+	if end > total {
+		end = total
+	}
+	return all[offset:end], total
+}
+
+// ListArtifacts returns artifacts in ID order, paginated, plus the total
+// number of artifacts ever minted.
+func ListArtifacts(offset, limit int64) ([]types.Artifact, int64) {
+	limit = validatePage(offset, limit)
+	all := make([]types.Artifact, 0, len(artifacts))
+	for id := int64(1); id < nextID; id++ {
+		if a, ok := artifacts[id]; ok {
+			all = append(all, a)
+		}
+	}
+	return pageArtifacts(all, offset, limit)
+}
+
+// ListByOwnerPaged returns artifacts owned by addr in ID order,
+// paginated, plus the total number owned by addr.
+func ListByOwnerPaged(addr address, offset, limit int64) ([]types.Artifact, int64) {
+	limit = validatePage(offset, limit)
+	all := make([]types.Artifact, 0)
+	for id := int64(1); id < nextID; id++ {
+		if a, ok := artifacts[id]; ok && a.Owner == addr {
+			all = append(all, a)
+		}
+	}
+	return pageArtifacts(all, offset, limit)
+}
+
+// ListByOwner returns copies of all artifacts owned by addr, in ID order.
+func ListByOwner(addr address) []types.Artifact {
+	out := make([]types.Artifact, 0)
+	for id := int64(1); id < nextID; id++ {
+		if a, ok := artifacts[id]; ok && a.Owner == addr {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// TotalArtifacts returns the number of artifacts ever minted.
+func TotalArtifacts() int64 {
+	return int64(len(artifacts))
+}
+
+// PlayerHasCrafted reports whether addr is recorded as the crafter of any
+// artifact (used by the Craftsman's Proof quest).
+func PlayerHasCrafted(addr address) bool {
+	for _, a := range artifacts {
+		if a.CraftedBy == addr {
+			return true
+		}
+	}
+	return false
+}
+
+// CountEquipped returns how many artifacts addr currently has equipped.
+func CountEquipped(addr address) int {
+	n := 0
+	for _, a := range artifacts {
+		if a.Owner == addr && a.Equipped {
+			n++
+		}
+	}
+	return n
+}
+
+
+===== FILE: realms/r4-artifacts/render.gno =====
+package artifacts
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+)
+
+// Render returns markdown pages for the artifacts realm.
+// Routes: "" (home: count + list), "artifacts/<id>" (detail with
+// provenance), "player/<address>" (that player's artifacts).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Artifacts\n\n")
+		b.WriteString("Living artifacts, forged only by the crafting realm. " +
+			"Each one records its origin realm, its crafter, its crafting " +
+			"history and the origin of its materials.\n\n")
+		b.WriteString("- Artifacts forged: " + strconv.FormatInt(TotalArtifacts(), 10) + "\n")
+		if TotalArtifacts() == 0 {
+			b.WriteString("\nNo artifacts yet. The forge waits.\n")
+			return b.String()
+		}
+		page, total := ListArtifacts(0, 50)
+		b.WriteString("- Showing " + strconv.Itoa(len(page)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
+		if total > 50 {
+			b.WriteString("- Next page: `ListArtifacts(50, 50)`.\n")
+		}
+		b.WriteString("\n")
+		for _, a := range page {
+			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+				types.RarityName(a.Rarity) + " " + a.Category +
+				" — owner `" + rules.SanitizeRender(a.Owner.String()) + "`")
+			if a.Equipped {
+				b.WriteString(" (equipped)")
+			}
+			b.WriteString("\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "artifacts" {
+		id, err := strconv.Atoi(parts[1])
+		if err != nil || id < 1 {
+			return "# Unknown artifact\n\nNo artifact exists with ID `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		a, ok := GetArtifact(int64(id))
+		if !ok {
+			return "# Unknown artifact\n\nNo artifact exists with ID `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		var b strings.Builder
+		b.WriteString("# " + a.Name + "\n\n")
+		b.WriteString("- ID: #" + strconv.FormatInt(a.ID, 10) + "\n")
+		b.WriteString("- Rarity: **" + types.RarityName(a.Rarity) + "**\n")
+		b.WriteString("- Category: " + a.Category + "\n")
+		b.WriteString("- Power: " + strconv.FormatInt(a.Power, 10) + "\n")
+		b.WriteString("- Defense: " + strconv.FormatInt(a.Defense, 10) + "\n")
+		b.WriteString("- Spirit Bonus: " + strconv.FormatInt(a.SpiritBonus, 10) + "\n")
+		b.WriteString("- Owner: `" + rules.SanitizeRender(a.Owner.String()) + "`\n")
+		if a.Equipped {
+			b.WriteString("- Status: **equipped**\n")
+		} else {
+			b.WriteString("- Status: unequipped\n")
+		}
+		b.WriteString("- Forged at height: " + strconv.FormatInt(a.CreatedHeight, 10) + "\n")
+		b.WriteString("\n## Provenance\n\n")
+		b.WriteString("- Origin realm: `" + a.OriginRealm + "`\n")
+		b.WriteString("- Crafted by: `" + rules.SanitizeRender(a.CraftedBy.String()) + "`\n")
+		b.WriteString("- Material origin: " + a.MaterialOrigin + "\n")
+		b.WriteString("- Craft history: " + a.CraftHistory + "\n")
+		return b.String()
+	}
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		list, total := ListByOwnerPaged(addr, 0, 50)
+		var b strings.Builder
+		b.WriteString("# Artifacts of `" + rules.SanitizeRender(parts[1]) + "`\n\n")
+		b.WriteString("- Artifacts owned: " + strconv.FormatInt(total, 10) + "\n")
+		b.WriteString("- Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
+		if total > 50 {
+			b.WriteString("- Next page: `ListByOwnerPaged(<address>, 50, 50)`.\n")
+		}
+		b.WriteString("- Equipped: " + strconv.Itoa(CountEquipped(addr)) + "\n")
+		b.WriteString("- Has crafted: ")
+		if PlayerHasCrafted(addr) {
+			b.WriteString("yes\n")
+		} else {
+			b.WriteString("no\n")
+		}
+		if len(list) == 0 {
+			b.WriteString("\nNo artifacts yet.\n")
+			return b.String()
+		}
+		b.WriteString("\n")
+		for _, a := range list {
+			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+				types.RarityName(a.Rarity) + " " + a.Category)
+			if a.Equipped {
+				b.WriteString(" (equipped)")
+			}
+			b.WriteString("\n")
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `artifacts/<id>`, or `player/<address>`.\n"
+}
+
+
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.

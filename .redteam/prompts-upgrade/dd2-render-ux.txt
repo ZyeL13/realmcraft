@@ -1,0 +1,1011 @@
+You are a careful senior code reviewer auditing Gno (gno v1.8.0) game code for UPGRADE opportunities. This is NOT a security audit — do not look for unintended gains, do not report security findings. Your job is to find concrete improvements that make the game cheaper to run, easier to maintain, or better to play.
+
+TARGET LANGUAGE: Gno. Key semantics: `cur.Previous().IsUserCall()` is true only for a direct EOA MsgCall (a realm calling another realm is NOT a user call). `cur.Previous().PkgPath()` is the calling realm's exact package path ("" for a direct user call). `cross(cur)` makes a cross-realm call. A panic aborts the whole transaction and reverts ALL state writes in it — there is no try/catch. `runtime.ChainHeight()` is the current block height. Realm state lives in package-level maps. Getters return value copies (a `GetPlayer` call copies the whole struct — repeated reads of the same player in one transaction cost gas each time).
+
+WHAT TO LOOK FOR, in priority order:
+1. GAS / PERFORMANCE: functions whose gas grows with collection size (loops over players, artifacts, sect members, techniques, quests); repeated storage reads/writes of the same record in one call; full scans where an index or early exit would do; sorting more than needed; Render functions that iterate everything to show one page. Where you can, ESTIMATE the gas saving (e.g. "O(n) per call at n players" vs "O(1) after the change") and say whether the number is measured, estimated from the code, or a guess.
+2. REDUNDANT WORK: the same value computed twice, the same record fetched twice, validation repeated across layers, string building repeated per row.
+3. CODE QUALITY / ARCHITECTURE: duplicated logic across realms that one shared helper could cover; functions doing two jobs; magic numbers that should be named constants; dead code or unreachable branches; inconsistent patterns (e.g. one realm paginates one way, another differently).
+4. GAMEPLAY / UX POLISH: validation messages that do not tell the player what to do next; missing guards that produce confusing failures instead of clear errors; Render pages that omit useful information the chain already has; pagination or navigation gaps.
+5. CORRECTNESS ADJACENT (only where it blocks an upgrade): a design choice that makes an upgrade impossible without changing behavior — note it, do not fix it.
+
+DO NOT RE-REPORT these — already reviewed and FIXED, or documented as intentional design:
+- RT-01 FIXED: `CreateCharacter` rejects a display name already taken (case-insensitive). Duplicate display names are NOT an upgrade item.
+- RT-02 FIXED: `craftsmans-proof` Requirement text matches the ever-crafted check.
+- RT-03 REFUTED: `SanitizeRender` link/image injection — echo sites are safe.
+- SOL-01 FIXED: `TopPlayers` now does a partial selection (only the first offset+limit positions are ordered) plus an early return when offset >= total. The leaderboard sort is NOT an upgrade item.
+- SOL-02 FIXED: `ListSects` iterates a live-sect index (`liveIDs`) instead of scanning deleted IDs.
+- SOL-03/SOL-04 FIXED: `SanitizeRender` neutralizes backtick, newlines, `*`, `_`, `[`, `]` and is applied at every user-controlled echo site.
+- Leaderless sect dead-end (fixed: last-member leave deletes the sect).
+- `AddReputation` without amount check / over-broad allow-list (fixed: quests-only, amt > 0).
+- `ConsumeMaterials` duplicate-material negative balance (fixed: duplicate material ID panics).
+- `CompleteQuest` switch missing `default` (fixed: default panics).
+- `MintArtifact` weak validation (fixed: name charset, non-empty recipient, non-negative stats, rarity/category checks).
+- `ListSects` unpaginated (fixed: `ListSectsPaged`, limit clamped 50).
+- Transfer keeping equipped state (fixed: transfer auto-unequips).
+- Deterministic `BreakthroughRoll` being timing-manipulable — INTENTIONAL, documented design ("choose an auspicious hour"), NOT an item.
+- Breakthrough success restoring spirit/HP to the new stage maxima — INTENTIONAL renewal, NOT an item.
+- `SetSect` cannot validate sect existence (import cycle) — accepted, call sites pass validated IDs.
+- Transferring an artifact to an address with no character — INTENTIONAL (artifacts are address-owned).
+
+OUTPUT FORMAT — upgrades ranked by value, one block per upgrade, nothing else (no intro, no generic advice section):
+```
+VALUE: High|Medium|Low
+TITLE: <short>
+LOCATION: <file>:<line>
+WHAT: <exact change — what to do, in one or two sentences>
+BENEFIT: <concrete benefit — gas saved / reads removed / duplication removed / UX gain; say whether the number is measured, estimated from the code, or a guess>
+EFFORT: Small|Medium|Large
+```
+If you find nothing worth upgrading in this unit, output exactly: `NO UPGRADES` followed by the single strongest near-miss you checked and why it is not worth doing.
+Rank honestly: High = large gas saving on a hot path, or a real UX gap every player hits. Medium = clear saving or cleanup with moderate impact. Low = nice-to-have polish. Also list, at the end, up to 3 items you checked and REJECTED as not worth doing, with one line each saying why.
+
+DEEP DIVE 2 — Render / frontend UX + pagination experience (cross-unit).
+Review the Render pages as a PLAYER experiences them. For each realm's Render: what information does the page show, what is missing that the chain already knows (e.g. a player cannot see their own cooldown remaining, a sect member cannot see who can promote them, a crafter cannot see which materials they are short by), what navigation is missing (no link back, no next/previous page where paging exists), and what error or empty state is confusing (empty page vs an error message, a panic-looking output for a bad URL). Also check: pagination consistency across realms (same limit? same offset handling? same empty-page behavior?), and whether any page renders a full list where a paged list would be better. Rank the top 5 UX upgrades by player impact with effort. This is about the experience, not security.
+
+SOURCE CODE:
+
+===== FILE: realms/r1-world/render.gno =====
+package world
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"
+)
+
+// materialIDs is the fixed display order for material inventories.
+var materialIDs = []string{
+	"spirit_herb", "iron_ore", "spirit_stone",
+	"beast_core", "moon_petal", "ancient_shard",
+}
+
+// Render returns markdown pages for the world realm. It is an aggregator:
+// it reads other realms through their READ functions only and never
+// mutates state.
+//
+// Routes:
+// "" — world home; "player" — help; "player/<addr>" — dashboard;
+// "player/<addr>/inventory", ".../techniques", ".../cultivation";
+// "world" / "world/locations" — locations; "world/quests" — quests;
+// "artifacts" — artifact totals; "sects" — sect list;
+// "leaderboard" — top 10 cultivators; "leaderboard/<offset>" — the page
+// of 10 starting at that offset, with the total; anything else — unknown path.
+func Render(path string) string {
+	switch path {
+	case "":
+		return renderHome()
+	case "player":
+		return "# Find a cultivator\n\nAppend an address: `/player/<address>`.\n"
+	case "world", "world/locations":
+		return renderLocations()
+	case "world/quests":
+		return renderQuests()
+	case "artifacts":
+		return renderArtifacts()
+	case "sects":
+		return renderSects()
+	case "leaderboard":
+		return renderLeaderboard()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) >= 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !players.HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		if len(parts) == 2 {
+			return renderDashboard(addr)
+		}
+		if len(parts) == 3 {
+			switch parts[2] {
+			case "inventory":
+				return renderInventory(addr)
+			case "techniques":
+				return renderTechniques(addr)
+			case "cultivation":
+				return renderCultivation(addr)
+			}
+		}
+	}
+	if len(parts) == 2 && parts[0] == "leaderboard" {
+		off, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || off < 0 {
+			return unknownPath(path)
+		}
+		return renderLeaderboardPage(off)
+	}
+	return unknownPath(path)
+}
+
+// unknownPath is the shared "no such route" page.
+func unknownPath(path string) string {
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, `world/locations`, `world/quests`, `artifacts`, `sects`, `leaderboard`, or `leaderboard/<offset>`.\n"
+}
+
+func renderHome() string {
+	var b strings.Builder
+	b.WriteString("# RealmCraft — The World\n\n")
+	b.WriteString("A cultivation RPG on Gno.land. One character per soul; " +
+		"harvest materials, cultivate qi, break through the stages, forge " +
+		"living artifacts, learn techniques, found sects, and complete quests.\n\n")
+	b.WriteString("## How to begin\n\n")
+	b.WriteString("1. `CreateCharacter(name)` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players`.\n")
+	b.WriteString("2. `Harvest(\"azure-river\")` here to gather Spirit Herbs.\n")
+	b.WriteString("3. `Cultivate()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation`, then `Breakthrough()`.\n\n")
+	b.WriteString("## Locations (" + strconv.Itoa(len(rules.Locations())) + ")\n\n")
+	for _, l := range rules.Locations() {
+		b.WriteString("- **" + l.Name + "** (`" + l.ID + "`) — " + rules.MaterialName(l.MaterialID) +
+			" x" + strconv.FormatInt(l.MaterialAmt, 10) + " — requires " + l.MinStage.Name() + "\n")
+	}
+	b.WriteString("\n## Routes\n\n")
+	b.WriteString("- `/player/<address>` — dashboard; add `/inventory`, `/techniques`, or `/cultivation`.\n")
+	b.WriteString("- `/world/locations` — harvest info; `/world/quests` — quests.\n")
+	b.WriteString("- `/artifacts` — artifacts; `/sects` — sects; `/leaderboard` — top cultivators.\n")
+	b.WriteString("\n- Characters registered: " + strconv.FormatInt(players.TotalPlayers(), 10) + "\n")
+	b.WriteString("- Artifacts forged: " + strconv.FormatInt(artifacts.TotalArtifacts(), 10) + "\n")
+	return b.String()
+}
+
+func renderDashboard(addr address) string {
+	p := players.GetPlayer(addr)
+	var b strings.Builder
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + "\n\n")
+	b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+	b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+	b.WriteString("- HP: " + strconv.FormatInt(p.HP, 10) + "/" + strconv.FormatInt(p.MaxHP, 10) + "\n")
+	b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+	b.WriteString("- Reputation: " + strconv.FormatInt(p.Reputation, 10) + "\n")
+	if p.SectID != 0 {
+		if s, ok := sects.GetSect(p.SectID); ok {
+			b.WriteString("- Sect: **" + rules.SanitizeRender(s.Name) + "** (#" + strconv.FormatInt(p.SectID, 10) + ")\n")
+		} else {
+			b.WriteString("- Sect: #" + strconv.FormatInt(p.SectID, 10) + "\n")
+		}
+	} else {
+		b.WriteString("- Sect: none\n")
+	}
+	b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+		" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+	xpCost, spiritCost, matID, matAmt, chance := cultivation.Requirements(p.Stage)
+	if p.Stage == types.StageAscendant {
+		b.WriteString("- Next stage: none — Ascendant, the peak of the path.\n")
+	} else {
+		b.WriteString("- Next breakthrough: " + strconv.FormatInt(xpCost, 10) + " XP, " +
+			strconv.FormatInt(spiritCost, 10) + " spirit")
+		if matID != "" {
+			b.WriteString(", " + rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10))
+		}
+		b.WriteString(" — " + strconv.Itoa(chance) + "% chance\n")
+	}
+	arts := artifacts.ListByOwner(addr)
+	equipped := artifacts.CountEquipped(addr)
+	b.WriteString("- Artifacts: " + strconv.Itoa(len(arts)) + " owned (" +
+		strconv.Itoa(equipped) + " equipped)\n")
+	learned := techniques.LearnedList(addr)
+	b.WriteString("- Techniques learned: " + strconv.Itoa(len(learned)) + "\n")
+	done := quests.CompletedList(addr)
+	b.WriteString("- Quests completed: " + strconv.Itoa(len(done)) + " of " +
+		strconv.Itoa(len(quests.ListQuests())) + "\n")
+	rec, fought := quests.GetGuardianRecord(addr)
+	if !fought {
+		b.WriteString("- Ashen Guardian: never fought — combat power " +
+			strconv.FormatInt(quests.GuardianPower(addr), 10) + ", win chance " +
+			strconv.Itoa(quests.WinChance(addr)) + "%\n")
+	} else {
+		b.WriteString("- Ashen Guardian: " + strconv.FormatInt(rec.Attempts, 10) +
+			" attempts, " + strconv.FormatInt(rec.Victories, 10) + " victories, " +
+			strconv.FormatInt(rec.Defeats, 10) + " defeats (last: " + rec.LastOutcome +
+			") — combat power " + strconv.FormatInt(quests.GuardianPower(addr), 10) +
+			", win chance " + strconv.Itoa(quests.WinChance(addr)) + "%\n")
+	}
+	b.WriteString("\nMore: `/player/" + addr.String() + "/inventory`, `/techniques`, `/cultivation`.\n")
+	return b.String()
+}
+
+func renderInventory(addr address) string {
+	p := players.GetPlayer(addr)
+	var b strings.Builder
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Inventory\n\n")
+	b.WriteString("## Materials\n\n")
+	hasAny := false
+	for _, id := range materialIDs {
+		amt := players.GetMaterial(addr, id)
+		if amt > 0 {
+			b.WriteString("- " + rules.MaterialName(id) + " x" + strconv.FormatInt(amt, 10) + "\n")
+			hasAny = true
+		}
+	}
+	if !hasAny {
+		b.WriteString("No materials. Harvest at `/world/locations`.\n")
+	}
+	b.WriteString("\n## Artifacts\n\n")
+	arts := artifacts.ListByOwner(addr)
+	if len(arts) == 0 {
+		b.WriteString("No artifacts yet. Forge one with the crafting realm.\n")
+		return b.String()
+	}
+	for _, a := range arts {
+		b.WriteString("- **" + a.Name + "** (#" + strconv.FormatInt(a.ID, 10) + ") — " +
+			types.RarityName(a.Rarity) + " " + a.Category +
+			" — Power " + strconv.FormatInt(a.Power, 10) +
+			", Defense " + strconv.FormatInt(a.Defense, 10) +
+			", Spirit +" + strconv.FormatInt(a.SpiritBonus, 10))
+		if a.Equipped {
+			b.WriteString(" [equipped]")
+		}
+		b.WriteString("\n  Provenance: " + a.CraftHistory + " — origin: " + a.MaterialOrigin + "\n")
+	}
+	return b.String()
+}
+
+func renderTechniques(addr address) string {
+	p := players.GetPlayer(addr)
+	learned := techniques.LearnedList(addr)
+	var b strings.Builder
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Techniques\n\n")
+	b.WriteString("## Learned\n\n")
+	hasAny := false
+	for _, t := range techniques.ListTechniques() {
+		if lvl, ok := learned[t.ID]; ok && lvl > 0 {
+			b.WriteString("- **" + t.Name + "** — level " + strconv.Itoa(lvl) + "/" +
+				strconv.Itoa(t.MaxLevel) + "\n")
+			hasAny = true
+		}
+	}
+	if !hasAny {
+		b.WriteString("No techniques learned yet.\n")
+	}
+	b.WriteString("\n## Library\n\n")
+	for _, t := range techniques.ListTechniques() {
+		b.WriteString("- **" + t.Name + "** (`" + t.ID + "`) — requires " + t.MinStage.Name() +
+			", " + strconv.FormatInt(t.EnergyCost, 10) + " spirit, max level " + strconv.Itoa(t.MaxLevel))
+		if t.Prereq != "" {
+			b.WriteString(", requires " + t.Prereq)
+		}
+		if t.OriginRealm == types.RealmSects {
+			b.WriteString(", sect-bound (registered per sect)")
+		}
+		b.WriteString("\n  " + t.Desc + "\n")
+	}
+	return b.String()
+}
+
+func renderCultivation(addr address) string {
+	p := players.GetPlayer(addr)
+	var b strings.Builder
+	b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Cultivation\n\n")
+	b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+	b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+	b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+	b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+		" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+	b.WriteString("\n## Path of stages\n\n")
+	for s := types.StageMortal; s <= types.StageAscendant; s++ {
+		mark := "  "
+		if s == p.Stage {
+			mark = "> "
+		}
+		b.WriteString(mark + s.Name())
+		if s < types.StageAscendant {
+			xpCost, spiritCost, matID, matAmt, chance := cultivation.Requirements(s)
+			b.WriteString(" — next: " + strconv.FormatInt(xpCost, 10) + " XP, " +
+				strconv.FormatInt(spiritCost, 10) + " spirit")
+			if matID != "" {
+				b.WriteString(", " + rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10))
+			}
+			b.WriteString(", " + strconv.Itoa(chance) + "% chance")
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\nThe breakthrough roll is deterministic: it depends on the " +
+		"block height, your address, and your attempt count. Success iff the " +
+		"roll is below the chance — choose an auspicious hour. It is timing-" +
+		"manipulable by design, not secure randomness.\n")
+	return b.String()
+}
+
+func renderLocations() string {
+	var b strings.Builder
+	b.WriteString("# The World — Locations\n\n")
+	b.WriteString("Harvest with `Harvest(\"<location-id>\")`. Each location grants one " +
+		"material and then needs " + strconv.FormatInt(rules.HarvestCooldownBlocks, 10) +
+		" blocks to recover before you can harvest it again.\n\n")
+	for _, l := range rules.Locations() {
+		b.WriteString("## " + l.Name + " (`" + l.ID + "`)\n\n")
+		b.WriteString(l.Desc + "\n\n")
+		b.WriteString("- Yields: " + rules.MaterialName(l.MaterialID) + " x" + strconv.FormatInt(l.MaterialAmt, 10) + "\n")
+		b.WriteString("- Requires: " + l.MinStage.Name() + "\n")
+		b.WriteString("- Danger: " + l.Danger + "\n\n")
+	}
+	return b.String()
+}
+
+func renderQuests() string {
+	var b strings.Builder
+	b.WriteString("# Quests\n\n")
+	for _, q := range quests.ListQuests() {
+		b.WriteString("## " + q.Name + " (`" + q.ID + "`)\n\n")
+		b.WriteString(q.Desc + "\n\n")
+		b.WriteString("- Requirement: " + q.Requirement + "\n")
+		b.WriteString("- Rewards: " + strconv.FormatInt(q.RewardXP, 10) + " XP, " +
+			strconv.FormatInt(q.RewardSpirit, 10) + " spirit")
+		if q.RewardMaterial != "" {
+			b.WriteString(", " + rules.MaterialName(q.RewardMaterial) + " x" + strconv.FormatInt(q.RewardMaterialAmt, 10))
+		}
+		b.WriteString(", reputation +" + strconv.FormatInt(q.RewardReputation, 10) + "\n\n")
+	}
+	b.WriteString("## The Ashen Guardian — combat\n\n")
+	b.WriteString("Challenge the guardian with `FightGuardian()` on `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests`. " +
+		"Each attempt costs 30 spirit + 1 Spirit Herb and attempts are " +
+		strconv.FormatInt(rules.GuardianCooldownBlocks, 10) + " blocks apart.\n\n")
+	b.WriteString("Combat power = stage x20 + equipped artifact power + equipped defense / 2 + " +
+		"total technique levels x10 + equipped spirit bonus / 5. The guardian's power is " +
+		strconv.FormatInt(rules.GuardianPower, 10) + "; win chance is 30% at even power, " +
+		"+/-1% per power above/below, clamped to 10-90%. The roll is deterministic (block " +
+		"height, your address, attempt count) — choose an auspicious hour. Defeat costs 20 HP " +
+		"(never below 1); victory completes the quest, grants its rewards, and restores HP to full.\n")
+	return b.String()
+}
+
+func renderArtifacts() string {
+	return "# Artifacts\n\n" +
+		"Living artifacts carry their provenance on-chain: who forged them, " +
+		"from what materials, and where those materials came from.\n\n" +
+		"- Artifacts forged: " + strconv.FormatInt(artifacts.TotalArtifacts(), 10) + "\n" +
+		"- See one in detail at `gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts` — `/artifacts/<id>`.\n" +
+		"- See yours at `/player/<address>/inventory`.\n"
+}
+
+func renderSects() string {
+	list, total := sects.ListSectsPaged(0, 50)
+	var b strings.Builder
+	b.WriteString("# Sects\n\n")
+	b.WriteString("Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " sects.\n\n")
+	if len(list) == 0 {
+		b.WriteString("No sects yet. Found one with `CreateSect(name, motto)` — it costs 100 XP.\n")
+		return b.String()
+	}
+	for _, s := range list {
+		b.WriteString("## " + rules.SanitizeRender(s.Name) + " (#" + strconv.FormatInt(s.ID, 10) + ")\n\n")
+		b.WriteString("\"" + rules.SanitizeRender(s.Motto) + "\"\n\n")
+		b.WriteString("- Members: " + strconv.FormatInt(s.MemberCount, 10) +
+			" — Reputation: " + strconv.FormatInt(s.Reputation, 10) +
+			" — Achievements: " + strconv.FormatInt(s.AchievementCount, 10) + "\n")
+		if len(s.Achievements) > 0 {
+			for _, a := range s.Achievements {
+				b.WriteString("  - " + a + "\n")
+			}
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func renderLeaderboard() string {
+	return renderLeaderboardPage(0)
+}
+
+// renderLeaderboardPage returns one page of the XP leaderboard:
+// TopPlayers(offset, 10) plus the total, so callers can page through
+// it. Ranks are absolute (offset + position). An offset past the end
+// returns an empty page and the total, not an error.
+func renderLeaderboardPage(offset int64) string {
+	top, total := players.TopPlayers(offset, 10)
+	var b strings.Builder
+	b.WriteString("# Leaderboard — Top Cultivators\n\n")
+	b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
+	if len(top) == 0 {
+		b.WriteString("No cultivators yet. The mountain waits.\n")
+		return b.String()
+	}
+	for i, p := range top {
+		b.WriteString(strconv.Itoa(int(offset)+i+1) + ". **" + rules.SanitizeRender(p.Name) + "** — " +
+			p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
+	}
+	if offset > 0 {
+		prev := offset - 10
+		if prev < 0 {
+			prev = 0
+		}
+		b.WriteString("\nPrevious page: `leaderboard/" + strconv.FormatInt(prev, 10) + "`.\n")
+	}
+	if offset+int64(len(top)) < total {
+		b.WriteString("\nNext page: `leaderboard/" + strconv.FormatInt(offset+10, 10) + "`.\n")
+	}
+	return b.String()
+}
+
+
+===== FILE: realms/r2-players/render.gno =====
+package players
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+)
+
+// Render returns markdown pages for the players realm.
+// Routes: "" (home), "player/<address>" (profile), "leaderboard".
+func Render(path string) string {
+	if path == "" {
+		return "# RealmCraft — Players\n\n" +
+			"The First Ascendant keeps one character per soul. " +
+			"Call `CreateCharacter(name)` to begin as a Mortal.\n\n" +
+			"- Characters registered: " + strconv.FormatInt(total, 10) + "\n" +
+			"- Routes: `/player/<address>` for a profile, `/leaderboard` for the top cultivators.\n"
+	}
+	if path == "leaderboard" {
+		top, total := TopPlayers(0, 10)
+		var b strings.Builder
+		b.WriteString("# Leaderboard — Top Cultivators\n\n")
+		b.WriteString("Showing " + strconv.Itoa(len(top)) + " of " + strconv.FormatInt(total, 10) + " cultivators.\n\n")
+		if len(top) == 0 {
+			b.WriteString("No cultivators yet. The mountain waits.\n")
+			return b.String()
+		}
+		for i, p := range top {
+			b.WriteString(strconv.Itoa(i+1) + ". **" + rules.SanitizeRender(p.Name) + "** — " +
+				p.Stage.Name() + " — " + strconv.FormatInt(p.XP, 10) + " XP\n")
+		}
+		if total > 10 {
+			b.WriteString("\nNext page: `TopPlayers(10, 10)`.\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + "\n\n")
+		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+		b.WriteString("- HP: " + strconv.FormatInt(p.HP, 10) + "/" + strconv.FormatInt(p.MaxHP, 10) + "\n")
+		b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+		b.WriteString("- Reputation: " + strconv.FormatInt(p.Reputation, 10) + "\n")
+		if p.SectID != 0 {
+			b.WriteString("- Sect: #" + strconv.FormatInt(p.SectID, 10) + "\n")
+		} else {
+			b.WriteString("- Sect: none\n")
+		}
+		b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+			" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+		b.WriteString("- Materials: ")
+		first := true
+		for _, id := range []string{"spirit_herb", "iron_ore", "spirit_stone", "beast_core", "moon_petal", "ancient_shard"} {
+			amt := GetMaterial(addr, id)
+			if amt > 0 {
+				if !first {
+					b.WriteString(", ")
+				}
+				b.WriteString(rules.MaterialName(id) + " x" + strconv.FormatInt(amt, 10))
+				first = false
+			}
+		}
+		if first {
+			b.WriteString("none")
+		}
+		b.WriteString("\n")
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `player/<address>`, or `leaderboard`.\n"
+}
+
+
+===== FILE: realms/r3-cultivation/render.gno =====
+package cultivation
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+// Render returns markdown pages for the cultivation realm.
+// Routes: "" (stage table + how breakthrough works), "player/<address>"
+// (progress).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Cultivation\n\n")
+		b.WriteString("Sit, breathe, ascend. `Cultivate()` once every 5 blocks (+8 XP, +5 spirit). " +
+			"`Breakthrough()` spends XP, spirit and a material to reach the next stage — " +
+			"the roll is deterministic, so choose an auspicious hour. A failed breakthrough " +
+			"costs only spirit and leaves +5 XP of insight.\n\n")
+		b.WriteString("| Stage | XP | Spirit | Material | Chance |\n")
+		b.WriteString("|---|---:|---:|---|---:|\n")
+		for s := types.StageMortal; s <= types.StageAscendant; s++ {
+			xp, spirit, matID, matAmt, chance := rules.StageReq(s)
+			b.WriteString("| " + s.Name() + " | ")
+			if s == types.StageAscendant {
+				b.WriteString("— | — | — | peak |\n")
+				continue
+			}
+			b.WriteString(strconv.FormatInt(xp, 10) + " | " + strconv.FormatInt(spirit, 10) + " | ")
+			if matID == "" {
+				b.WriteString("—")
+			} else {
+				b.WriteString(rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10))
+			}
+			b.WriteString(" | " + strconv.Itoa(chance) + "% |\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !players.HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := players.GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Cultivation\n\n")
+		b.WriteString("- Stage: **" + p.Stage.Name() + "**\n")
+		b.WriteString("- XP: " + strconv.FormatInt(p.XP, 10) + "\n")
+		b.WriteString("- Spirit: " + strconv.FormatInt(p.Spirit, 10) + "/" + strconv.FormatInt(p.MaxSpirit, 10) + "\n")
+		b.WriteString("- Breakthroughs: " + strconv.FormatInt(p.Breakthroughs, 10) +
+			" (failed: " + strconv.FormatInt(p.FailedBreakthroughs, 10) + ")\n")
+		if p.Stage == types.StageAscendant {
+			b.WriteString("\nYou stand at the peak. There is no higher stage.\n")
+			return b.String()
+		}
+		xp, spirit, matID, matAmt, chance := rules.StageReq(p.Stage)
+		b.WriteString("\n## Next breakthrough: " + (p.Stage + 1).Name() + "\n\n")
+		b.WriteString("- XP needed: " + strconv.FormatInt(xp, 10) + " (you have " + strconv.FormatInt(p.XP, 10) + ")\n")
+		b.WriteString("- Spirit needed: " + strconv.FormatInt(spirit, 10) + " (you have " + strconv.FormatInt(p.Spirit, 10) + ")\n")
+		if matID == "" {
+			b.WriteString("- Material: none\n")
+		} else {
+			b.WriteString("- Material: " + rules.MaterialName(matID) + " x" + strconv.FormatInt(matAmt, 10) +
+				" (you have " + strconv.FormatInt(players.GetMaterial(addr, matID), 10) + ")\n")
+		}
+		b.WriteString("- Success chance: " + strconv.Itoa(chance) + "%\n")
+		if last, ok := lastCultivate[addr]; ok {
+			b.WriteString("\nLast cultivated at height " + strconv.FormatInt(last, 10) + ".\n")
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home) or `player/<address>`.\n"
+}
+
+
+===== FILE: realms/r4-artifacts/render.gno =====
+package artifacts
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+)
+
+// Render returns markdown pages for the artifacts realm.
+// Routes: "" (home: count + list), "artifacts/<id>" (detail with
+// provenance), "player/<address>" (that player's artifacts).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Artifacts\n\n")
+		b.WriteString("Living artifacts, forged only by the crafting realm. " +
+			"Each one records its origin realm, its crafter, its crafting " +
+			"history and the origin of its materials.\n\n")
+		b.WriteString("- Artifacts forged: " + strconv.FormatInt(TotalArtifacts(), 10) + "\n")
+		if TotalArtifacts() == 0 {
+			b.WriteString("\nNo artifacts yet. The forge waits.\n")
+			return b.String()
+		}
+		page, total := ListArtifacts(0, 50)
+		b.WriteString("- Showing " + strconv.Itoa(len(page)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
+		if total > 50 {
+			b.WriteString("- Next page: `ListArtifacts(50, 50)`.\n")
+		}
+		b.WriteString("\n")
+		for _, a := range page {
+			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+				types.RarityName(a.Rarity) + " " + a.Category +
+				" — owner `" + rules.SanitizeRender(a.Owner.String()) + "`")
+			if a.Equipped {
+				b.WriteString(" (equipped)")
+			}
+			b.WriteString("\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "artifacts" {
+		id, err := strconv.Atoi(parts[1])
+		if err != nil || id < 1 {
+			return "# Unknown artifact\n\nNo artifact exists with ID `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		a, ok := GetArtifact(int64(id))
+		if !ok {
+			return "# Unknown artifact\n\nNo artifact exists with ID `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		var b strings.Builder
+		b.WriteString("# " + a.Name + "\n\n")
+		b.WriteString("- ID: #" + strconv.FormatInt(a.ID, 10) + "\n")
+		b.WriteString("- Rarity: **" + types.RarityName(a.Rarity) + "**\n")
+		b.WriteString("- Category: " + a.Category + "\n")
+		b.WriteString("- Power: " + strconv.FormatInt(a.Power, 10) + "\n")
+		b.WriteString("- Defense: " + strconv.FormatInt(a.Defense, 10) + "\n")
+		b.WriteString("- Spirit Bonus: " + strconv.FormatInt(a.SpiritBonus, 10) + "\n")
+		b.WriteString("- Owner: `" + rules.SanitizeRender(a.Owner.String()) + "`\n")
+		if a.Equipped {
+			b.WriteString("- Status: **equipped**\n")
+		} else {
+			b.WriteString("- Status: unequipped\n")
+		}
+		b.WriteString("- Forged at height: " + strconv.FormatInt(a.CreatedHeight, 10) + "\n")
+		b.WriteString("\n## Provenance\n\n")
+		b.WriteString("- Origin realm: `" + a.OriginRealm + "`\n")
+		b.WriteString("- Crafted by: `" + rules.SanitizeRender(a.CraftedBy.String()) + "`\n")
+		b.WriteString("- Material origin: " + a.MaterialOrigin + "\n")
+		b.WriteString("- Craft history: " + a.CraftHistory + "\n")
+		return b.String()
+	}
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		list, total := ListByOwnerPaged(addr, 0, 50)
+		var b strings.Builder
+		b.WriteString("# Artifacts of `" + rules.SanitizeRender(parts[1]) + "`\n\n")
+		b.WriteString("- Artifacts owned: " + strconv.FormatInt(total, 10) + "\n")
+		b.WriteString("- Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " artifacts.\n")
+		if total > 50 {
+			b.WriteString("- Next page: `ListByOwnerPaged(<address>, 50, 50)`.\n")
+		}
+		b.WriteString("- Equipped: " + strconv.Itoa(CountEquipped(addr)) + "\n")
+		b.WriteString("- Has crafted: ")
+		if PlayerHasCrafted(addr) {
+			b.WriteString("yes\n")
+		} else {
+			b.WriteString("no\n")
+		}
+		if len(list) == 0 {
+			b.WriteString("\nNo artifacts yet.\n")
+			return b.String()
+		}
+		b.WriteString("\n")
+		for _, a := range list {
+			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+				types.RarityName(a.Rarity) + " " + a.Category)
+			if a.Equipped {
+				b.WriteString(" (equipped)")
+			}
+			b.WriteString("\n")
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home), `artifacts/<id>`, or `player/<address>`.\n"
+}
+
+
+===== FILE: realms/r5-techniques/render.gno =====
+package techniques
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
+)
+
+// Render returns markdown pages for the techniques realm.
+// Routes: "" (library table), "player/<address>" (learned list).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Techniques\n\n")
+		b.WriteString("The library of the mountain. `LearnTechnique(id)` spends spirit to learn " +
+			"a technique or raise it a level; sect-bound arts are bestowed by a sect elder.\n\n")
+		b.WriteString("| Technique | Stage | Energy | Prereq | Max | Sect |\n")
+		b.WriteString("|---|---:|---:|---|---:|---|\n")
+		for _, t := range rules.Techniques() {
+			b.WriteString("| " + t.Name + " (`" + t.ID + "`) | " + t.MinStage.Name() + " | " +
+				strconv.FormatInt(t.EnergyCost, 10) + " | ")
+			if t.Prereq == "" {
+				b.WriteString("—")
+			} else if pre, ok := rules.GetTechnique(t.Prereq); ok {
+				b.WriteString(pre.Name)
+			} else {
+				b.WriteString(t.Prereq)
+			}
+			b.WriteString(" | " + strconv.Itoa(t.MaxLevel) + " | ")
+			if t.OriginRealm == types.RealmSects {
+				b.WriteString("sect-bound")
+			} else {
+				b.WriteString("open")
+			}
+			b.WriteString(" |\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		if !players.HasPlayer(addr) {
+			return "# Unknown cultivator\n\nNo character exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		p := players.GetPlayer(addr)
+		var b strings.Builder
+		b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Techniques\n\n")
+		mine := LearnedList(addr)
+		if len(mine) == 0 {
+			b.WriteString("No techniques learned yet. The library waits.\n")
+			return b.String()
+		}
+		for _, t := range rules.Techniques() {
+			if lvl, ok := mine[t.ID]; ok {
+				b.WriteString("- **" + t.Name + "** — level " + strconv.Itoa(lvl) + "/" + strconv.Itoa(t.MaxLevel) + "\n")
+			}
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home) or `player/<address>`.\n"
+}
+
+
+===== FILE: realms/r6-sects/render.gno =====
+// Render returns markdown pages for the sects realm.
+// Routes: "" (sect list), "sects/<id>" (detail with members + achievements).
+package sects
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+)
+
+// Render returns markdown for the given path.
+func Render(path string) string {
+	if path == "" {
+		list, total := ListSectsPaged(0, 50)
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Sects\n\n")
+		b.WriteString("Sects are fellowships of cultivators. Found one with `CreateSect(name, motto)` (100 XP), join one, rise to Elder, and share sect-bound techniques.\n\n")
+		b.WriteString("Showing " + strconv.Itoa(len(list)) + " of " + strconv.FormatInt(total, 10) + " sects.\n\n")
+		if len(list) == 0 {
+			b.WriteString("No sects yet. The mountain waits for its first banner.\n")
+			return b.String()
+		}
+		for _, s := range list {
+			b.WriteString("- **#" + strconv.FormatInt(s.ID, 10) + " " + rules.SanitizeRender(s.Name) + "**")
+			if s.Motto != "" {
+				b.WriteString(" — *" + rules.SanitizeRender(s.Motto) + "*")
+			}
+			b.WriteString(" — " + strconv.FormatInt(s.MemberCount, 10) + " members, " +
+				strconv.FormatInt(s.Reputation, 10) + " reputation\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "sects" {
+		id, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil {
+			return "# Unknown sect\n\nNo sect exists for `" + rules.SanitizeRender(parts[1]) + "`.\n"
+		}
+		s, ok := GetSect(id)
+		if !ok {
+			return "# Unknown sect\n\nNo sect exists with ID " + strconv.FormatInt(id, 10) + ".\n"
+		}
+		var b strings.Builder
+		b.WriteString("# " + rules.SanitizeRender(s.Name) + "\n\n")
+		if s.Motto != "" {
+			b.WriteString("*" + rules.SanitizeRender(s.Motto) + "*\n\n")
+		}
+		b.WriteString("- Leader: `" + rules.SanitizeRender(s.Leader.String()) + "`\n")
+		b.WriteString("- Founder: `" + rules.SanitizeRender(s.Founder.String()) + "`\n")
+		b.WriteString("- Members: " + strconv.FormatInt(s.MemberCount, 10) + "\n")
+		b.WriteString("- Reputation: " + strconv.FormatInt(s.Reputation, 10) + "\n")
+		b.WriteString("- Achievements: " + strconv.FormatInt(s.AchievementCount, 10) + "\n")
+		b.WriteString("\n## Members\n\n")
+		hasMembers := false
+		if mm, ok := members[s.ID]; ok {
+			for _, m := range mm {
+				hasMembers = true
+				b.WriteString("- `" + rules.SanitizeRender(m.Addr.String()) + "` — " + RankName(m.Rank) +
+					" — contributed " + strconv.FormatInt(m.Contribution, 10) + " XP\n")
+			}
+		}
+		if !hasMembers {
+			b.WriteString("No members. The banner stands alone.\n")
+		}
+		b.WriteString("\n## Achievements\n\n")
+		if len(s.Achievements) == 0 {
+			b.WriteString("No achievements yet.\n")
+		} else {
+			for _, a := range s.Achievements {
+				b.WriteString("- " + a + "\n")
+			}
+		}
+		return b.String()
+	}
+	return "# Unknown path\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (sect list) or `sects/<id>`.\n"
+}
+
+
+===== FILE: realms/r7-crafting/render.gno =====
+package crafting
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+)
+
+// Render returns markdown pages for the crafting realm.
+// Routes: "" (recipe list + totals), "player/<address>" (that player's
+// craft count and crafted/owned artifacts).
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Crafting\n\n")
+		b.WriteString("The forge turns gathered materials into living artifacts. " +
+			"Crafting consumes the recipe's materials and mints one artifact, " +
+			"recording you as its crafter.\n\n")
+		b.WriteString("- Artifacts crafted (all cultivators): " + strconv.FormatInt(TotalCrafted(), 10) + "\n\n")
+		b.WriteString("## Recipes\n\n")
+		for _, r := range ListRecipes() {
+			b.WriteString("### " + r.Name + " (`" + r.ID + "`)\n\n")
+			b.WriteString("- Result: **" + r.ResultName + "** — " +
+				types.RarityName(r.ResultRarity) + " " + r.ResultCategory + "\n")
+			b.WriteString("- Materials: " + formatMats(r) + "\n")
+			b.WriteString("- Material origin: " + r.MaterialOrigin + "\n\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		owned := artifacts.ListByOwner(addr)
+		var b strings.Builder
+		b.WriteString("# Crafting of `" + rules.SanitizeRender(parts[1]) + "`\n\n")
+		b.WriteString("- Artifacts crafted: " + strconv.FormatInt(CraftCount(addr), 10) + "\n")
+		b.WriteString("- Artifacts owned: " + strconv.Itoa(len(owned)) + "\n")
+		crafted := 0
+		for _, a := range owned {
+			if a.CraftedBy == addr {
+				crafted++
+			}
+		}
+		b.WriteString("- Crafted artifacts still owned: " + strconv.Itoa(crafted) + "\n")
+		if len(owned) == 0 {
+			b.WriteString("\nNo artifacts yet. Gather materials and forge your first.\n")
+			return b.String()
+		}
+		b.WriteString("\n")
+		for _, a := range owned {
+			b.WriteString("- #" + strconv.FormatInt(a.ID, 10) + " **" + a.Name + "** — " +
+				a.Category)
+			if a.CraftedBy == addr {
+				b.WriteString(" (crafted by you)")
+			}
+			b.WriteString("\n")
+		}
+		return b.String()
+	}
+	return "# The mists shift...\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (home) or `player/<address>`.\n"
+}
+
+// formatMats renders a recipe's material list as "3x iron_ore" /
+// "2x spirit_herb + 1x spirit_stone".
+func formatMats(r types.Recipe) string {
+	mats := ""
+	for _, m := range r.Mats {
+		if m.ID == "" {
+			continue
+		}
+		if mats != "" {
+			mats += " + "
+		}
+		mats += strconv.FormatInt(m.Amt, 10) + "x " + m.ID
+	}
+	return mats
+}
+
+
+===== FILE: realms/r8-quests/render.gno =====
+// Render returns markdown pages for the quests realm.
+// Routes: "" (quest list), "player/<address>" (completion status).
+package quests
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
+)
+
+// Render returns markdown for the given path.
+func Render(path string) string {
+	if path == "" {
+		var b strings.Builder
+		b.WriteString("# RealmCraft — Quests\n\n")
+		b.WriteString("Four trials, each completable once. Call `CompleteQuest(questID)` when you meet the requirement.\n\n")
+		for _, q := range ListQuests() {
+			b.WriteString("## " + q.Name + " (`" + q.ID + "`)\n\n")
+			b.WriteString(q.Desc + "\n\n")
+			b.WriteString("- Requirement: " + q.Requirement + "\n")
+			b.WriteString("- Rewards: +" + strconv.FormatInt(q.RewardXP, 10) + " XP")
+			if q.RewardSpirit > 0 {
+				b.WriteString(", +" + strconv.FormatInt(q.RewardSpirit, 10) + " spirit")
+			}
+			if q.RewardMaterial != "" && q.RewardMaterialAmt > 0 {
+				b.WriteString(", +" + strconv.FormatInt(q.RewardMaterialAmt, 10) + "x " + rules.MaterialName(q.RewardMaterial))
+			}
+			if q.RewardReputation != 0 {
+				b.WriteString(", +" + strconv.FormatInt(q.RewardReputation, 10) + " reputation")
+			}
+			b.WriteString("\n\n")
+		}
+		return b.String()
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) == 2 && parts[0] == "player" {
+		addr := address(parts[1])
+		done := CompletedList(addr)
+		doneSet := make(map[string]bool)
+		for _, id := range done {
+			doneSet[id] = true
+		}
+		var b strings.Builder
+		b.WriteString("# Quest Status — `" + rules.SanitizeRender(parts[1]) + "`\n\n")
+		b.WriteString("Completed: " + strconv.Itoa(len(done)) + " of " + strconv.Itoa(len(ListQuests())) + "\n\n")
+		for _, q := range ListQuests() {
+			mark := "[ ]"
+			if doneSet[q.ID] {
+				mark = "[x]"
+			}
+			b.WriteString("- " + mark + " **" + q.Name + "** — " + q.Requirement + "\n")
+		}
+		b.WriteString("\n## The Ashen Guardian\n\n")
+		rec, fought := GetGuardianRecord(addr)
+		if !fought {
+			b.WriteString("Never fought. Combat power " + strconv.FormatInt(GuardianPower(addr), 10) +
+				" — win chance " + strconv.Itoa(WinChance(addr)) + "% against guardian power " +
+				strconv.FormatInt(rules.GuardianPower, 10) + ".\n")
+		} else {
+			b.WriteString("Attempts: " + strconv.FormatInt(rec.Attempts, 10) +
+				" — Victories: " + strconv.FormatInt(rec.Victories, 10) +
+				" — Defeats: " + strconv.FormatInt(rec.Defeats, 10) + "\n")
+			b.WriteString("Last outcome: " + rec.LastOutcome +
+				" (height " + strconv.FormatInt(rec.LastAttemptHeight, 10) + ")\n")
+			b.WriteString("Best power: " + strconv.FormatInt(rec.BestPower, 10) +
+				" — current power " + strconv.FormatInt(GuardianPower(addr), 10) +
+				" — win chance " + strconv.Itoa(WinChance(addr)) + "%\n")
+		}
+		b.WriteString("Each attempt costs 30 spirit + 1 Spirit Herb; attempts are " +
+			strconv.FormatInt(rules.GuardianCooldownBlocks, 10) +
+			" blocks apart. Defeat costs 20 HP (never below 1); victory restores HP to full.\n")
+		return b.String()
+	}
+	return "# Unknown path\n\nUnknown path `" + rules.SanitizeRender(path) + "`. Try `` (quest list) or `player/<address>`.\n"
+}
+
+
+
+
+HOW TO ANSWER: reply with your findings directly in this message. Do not run any tools, do not read files, do not execute commands — all source code you need is included in this prompt.
