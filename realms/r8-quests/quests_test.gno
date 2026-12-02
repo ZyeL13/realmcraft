@@ -152,6 +152,48 @@ func TestCraftsmansProofAfterTransferAway(cur realm, t *testing.T) {
 	}
 }
 
+func TestCraftsmansProofUsesCraftCount(cur realm, t *testing.T) {
+	// UP-04: the requirement reads crafting.CraftCount, not a scan of
+	// every artifact. A fresh character has count 0 and cannot
+	// complete; one craft sets it to 1; transferring the artifact away
+	// leaves the count at 1, so the quest still completes (ever-crafted
+	// semantics, as in TestCraftsmansProofAfterTransferAway).
+	smith := address("g1up04smith0000000000000000000000000000000")
+	testing.SetOriginCaller(smith)
+	players.CreateCharacter(cross(cur), "UpSmith")
+	if crafting.CraftCount(smith) != 0 {
+		t.Errorf("expected CraftCount 0 before crafting, got %d", crafting.CraftCount(smith))
+	}
+	aborted := revive(func() {
+		CompleteQuest(cross(cur), "craftsmans-proof")
+	})
+	msg, ok := aborted.(string)
+	if !ok || !strings.Contains(msg, "requires an artifact you crafted") {
+		t.Errorf("expected crafted-artifact abort, got %#v", aborted)
+	}
+	// Ember Blade needs 3 iron ore (1 starter + 2 provisioned).
+	guardianGrant(cur, smith, "iron_ore", 2)
+	testing.SetOriginCaller(smith)
+	bladeID := crafting.Craft(cross(cur), "ember-blade")
+	if crafting.CraftCount(smith) != 1 {
+		t.Errorf("expected CraftCount 1 after one craft, got %d", crafting.CraftCount(smith))
+	}
+	other := address("g1up04other0000000000000000000000000000000")
+	testing.SetOriginCaller(smith)
+	artifacts.Transfer(cross(cur), bladeID, other)
+	if crafting.CraftCount(smith) != 1 {
+		t.Errorf("expected CraftCount to stay 1 after transfer-away, got %d", crafting.CraftCount(smith))
+	}
+	if len(artifacts.ListByOwner(smith)) != 0 {
+		t.Errorf("expected 0 owned artifacts after transfer")
+	}
+	testing.SetOriginCaller(smith)
+	CompleteQuest(cross(cur), "craftsmans-proof")
+	if !IsCompleted(smith, "craftsmans-proof") {
+		t.Errorf("expected craftsmans-proof completed via CraftCount")
+	}
+}
+
 func TestUnknownQuest(cur realm, t *testing.T) {
 	erin := address("g1erin000000000000000000000000000000000000")
 	testing.SetOriginCaller(erin)

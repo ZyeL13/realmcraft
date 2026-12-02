@@ -28,12 +28,21 @@ var (
 	// (auto-unequips). MintArtifact creates artifacts unequipped.
 	// Invariant: a.Equipped == (equipped[a.Owner][a.Category] == a.ID).
 	equipped map[address]map[string]int64
+	// byOwner indexes owner -> artifact IDs in ascending ID order, so
+	// owner reads never scan every artifact minted by everyone
+	// (UP-05). Writers: MintArtifact (append — IDs are strictly
+	// increasing, so append keeps the slice sorted) and Transfer
+	// (ordered removal from the sender, ordered insertion into the
+	// recipient). Invariant: byOwner[o] is exactly the sorted set of
+	// IDs a with a.Owner == o.
+	byOwner map[address][]int64
 )
 
 func init() {
 	artifacts = make(map[int64]types.Artifact)
 	nextID = 1
 	equipped = make(map[address]map[string]int64)
+	byOwner = make(map[address][]int64)
 }
 
 // setEquipped records id as owner's equipped artifact for category.
@@ -55,6 +64,46 @@ func clearEquipped(owner address, category string, id int64) {
 			delete(m, category)
 		}
 	}
+}
+
+// findOwnerPos returns the index of id in owner's sorted ID slice, or
+// the position where id would be inserted to keep the slice sorted.
+func findOwnerPos(owner address, id int64) int {
+	ids := byOwner[owner]
+	lo, hi := 0, len(ids)
+	for lo < hi {
+		mid := (lo + hi) / 2
+		if ids[mid] < id {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo
+}
+
+// removeFromOwner drops id from owner's sorted ID slice (no-op if absent;
+// defensive: the index is only ever written by MintArtifact/Transfer).
+func removeFromOwner(owner address, id int64) {
+	ids := byOwner[owner]
+	pos := findOwnerPos(owner, id)
+	if pos < len(ids) && ids[pos] == id {
+		byOwner[owner] = append(ids[:pos], ids[pos+1:]...)
+	}
+}
+
+// insertIntoOwner inserts id into owner's sorted ID slice at its ordered
+// position (no-op if already present; defensive).
+func insertIntoOwner(owner address, id int64) {
+	ids := byOwner[owner]
+	pos := findOwnerPos(owner, id)
+	if pos < len(ids) && ids[pos] == id {
+		return
+	}
+	ids = append(ids, 0)
+	copy(ids[pos+1:], ids[pos:])
+	ids[pos] = id
+	byOwner[owner] = ids
 }
 
 // requireUser returns the calling user address, panicking unless this is a
@@ -133,6 +182,9 @@ func MintArtifact(cur realm, to address, name string, rarity int, category strin
 		CreatedHeight:  runtime.ChainHeight(),
 		Equipped:       false,
 	}
+	// UP-05: IDs are strictly increasing, so appending keeps the
+	// owner's slice sorted.
+	byOwner[to] = append(byOwner[to], id)
 	return id
 }
 
@@ -160,6 +212,9 @@ func Transfer(cur realm, id int64, to address) {
 	a.Owner = to
 	a.Equipped = false
 	artifacts[id] = a
+	// UP-05: move the ID between the owners' sorted slices.
+	removeFromOwner(me, id)
+	insertIntoOwner(to, id)
 }
 
 // Equip equips an artifact. User only; the caller must own it. Equipping
@@ -226,19 +281,31 @@ func validatePage(offset, limit int64) int64 {
 	return limit
 }
 
-// pageArtifacts returns the [offset, offset+limit) window of an already
-// ordered list plus the total length. An offset beyond the end returns an
-// empty slice and the total (not an error).
-func pageArtifacts(all []types.Artifact, offset, limit int64) ([]types.Artifact, int64) {
+// pageIDs returns the [offset, offset+limit) window of an already
+// ordered ID list plus the total length. An offset beyond the end returns
+// an empty slice and the total (not an error).
+func pageIDs(all []int64, offset, limit int64) ([]int64, int64) {
 	total := int64(len(all))
 	if offset >= total {
-		return make([]types.Artifact, 0), total
+		return make([]int64, 0), total
 	}
 	end := offset + limit
 	if end > total {
 		end = total
 	}
 	return all[offset:end], total
+}
+
+// loadArtifacts returns copies of the artifacts with the given IDs, in
+// the order given. Every ID in an owner index is guaranteed to exist.
+func loadArtifacts(ids []int64) []types.Artifact {
+	out := make([]types.Artifact, 0, len(ids))
+	for _, id := range ids {
+		if a, ok := artifacts[id]; ok {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // ListArtifacts returns artifacts in ID order, paginated, plus the total
@@ -269,26 +336,22 @@ func ListArtifacts(offset, limit int64) ([]types.Artifact, int64) {
 
 // ListByOwnerPaged returns artifacts owned by addr in ID order,
 // paginated, plus the total number owned by addr.
+//
+// Window-first (UP-05): the owner's sorted ID slice is paged before any
+// record is loaded, so a page costs O(limit) instead of scanning every
+// artifact minted by everyone.
 func ListByOwnerPaged(addr address, offset, limit int64) ([]types.Artifact, int64) {
 	limit = validatePage(offset, limit)
-	all := make([]types.Artifact, 0)
-	for id := int64(1); id < nextID; id++ {
-		if a, ok := artifacts[id]; ok && a.Owner == addr {
-			all = append(all, a)
-		}
-	}
-	return pageArtifacts(all, offset, limit)
+	ids, total := pageIDs(byOwner[addr], offset, limit)
+	return loadArtifacts(ids), total
 }
 
 // ListByOwner returns copies of all artifacts owned by addr, in ID order.
+//
+// Index read (UP-05): loads only the owner's own artifacts instead of
+// scanning every artifact minted by everyone.
 func ListByOwner(addr address) []types.Artifact {
-	out := make([]types.Artifact, 0)
-	for id := int64(1); id < nextID; id++ {
-		if a, ok := artifacts[id]; ok && a.Owner == addr {
-			out = append(out, a)
-		}
-	}
-	return out
+	return loadArtifacts(byOwner[addr])
 }
 
 // TotalArtifacts returns the number of artifacts ever minted.

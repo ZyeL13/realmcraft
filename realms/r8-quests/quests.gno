@@ -26,6 +26,7 @@ import (
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/rules"
 	"gno.land/p/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/types"
 	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts"
+	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting"
 	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players"
 	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects"
 	"gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques"
@@ -85,7 +86,12 @@ func CompleteQuest(cur realm, questID string) string {
 			panic("quests: ashen-guardian requires defeating the guardian (call FightGuardian)")
 		}
 	case "craftsmans-proof":
-		if !artifacts.PlayerHasCrafted(me) {
+		// UP-04: CraftCount is exactly equivalent to PlayerHasCrafted
+		// (every craft mints exactly one artifact with CraftedBy == me,
+		// and Craft increments the counter in the same transaction as
+		// the mint) but reads one map entry instead of scanning every
+		// artifact ever minted.
+		if crafting.CraftCount(me) == 0 {
 			panic("quests: craftsmans-proof requires an artifact you crafted")
 		}
 	case "sect-oath":

@@ -495,7 +495,10 @@ Crossing:
   without a victory panics "defeating the guardian"). No spirit is spent
   by CompleteQuest for ashen-guardian (the 30-spirit cost is paid per
   attempt inside FightGuardian). craftsmans-proof:
-  artifacts.PlayerHasCrafted(me). sect-oath: player.SectID != 0.
+  crafting.CraftCount(me) > 0 (UP-04: exactly equivalent to the former
+  artifacts.PlayerHasCrafted(me) check — every craft mints exactly one
+  artifact with CraftedBy == me; PlayerHasCrafted itself is unchanged
+  and still used by the artifacts Render page). sect-oath: player.SectID != 0.
   Mark completed FIRST, then grant rewards: GrantXP, GrantSpirit,
   AddMaterial if RewardMaterial != "", AddReputation; for sect-oath also
   sects.RecordAchievement(cross(cur), sectID, "Oathsworn").

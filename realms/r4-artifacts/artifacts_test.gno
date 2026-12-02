@@ -675,3 +675,166 @@ func TestEquippedList(cur realm, t *testing.T) {
 	assertEquippedList(t, other, []int64{plate})
 	assertEquippedList(t, owner, []int64{blade2})
 }
+
+// ownerIDsByScan is the pre-UP-05 algorithm (full ID-range scan) kept as
+// the differential oracle: the owner index must agree with it exactly.
+func ownerIDsByScan(addr address) []int64 {
+	out := make([]int64, 0)
+	for id := int64(1); id < nextID; id++ {
+		if a, ok := GetArtifact(id); ok && a.Owner == addr {
+			out = append(out, a.ID)
+		}
+	}
+	return out
+}
+
+func assertOwnerIDs(t *testing.T, what string, addr address, want []int64) {
+	got := make([]int64, 0)
+	for _, a := range ListByOwner(addr) {
+		got = append(got, a.ID)
+	}
+	if len(got) != len(want) {
+		t.Errorf("%s: ListByOwner(%q) = %v, want %v", what, addr.String(), got, want)
+		return
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("%s: ListByOwner(%q) = %v, want %v", what, addr.String(), got, want)
+			return
+		}
+	}
+}
+
+// TestListByOwnerPagedWindowFirst (UP-05): paged owner reads must return
+// exactly the requested window of the owner's ID-ordered artifacts,
+// verified against the full-scan oracle for a matrix of offsets/limits
+// including edges (limit past the end, offset at the end, offset beyond
+// the end) and an owner with zero artifacts.
+func TestListByOwnerPagedWindowFirst(cur realm, t *testing.T) {
+	ivan := address("g1wfivan00000000000000000000000000000000000")
+	judy := address("g1wfjudy00000000000000000000000000000000000")
+	carol := address("g1wfcarol0000000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	before := TotalArtifacts()
+	// Interleaved mints: ivan owns before+1, +3, +5; judy +2, +4.
+	mintAsCrafting(cur, ivan, "Blade One", 1, "Weapon", 25, 0, 0, ivan, "Forged by Ivan", "Ashen Ruins")
+	mintAsCrafting(cur, judy, "Ring One", 2, "Ring", 0, 0, 30, judy, "Forged by Judy", "Azure River Valley")
+	mintAsCrafting(cur, ivan, "Blade Two", 1, "Weapon", 25, 0, 0, ivan, "Forged by Ivan", "Ashen Ruins")
+	mintAsCrafting(cur, judy, "Ring Two", 2, "Ring", 0, 0, 30, judy, "Forged by Judy", "Azure River Valley")
+	mintAsCrafting(cur, ivan, "Blade Three", 1, "Weapon", 25, 0, 0, ivan, "Forged by Ivan", "Ashen Ruins")
+	ivanWant := []int64{before + 1, before + 3, before + 5}
+	judyWant := []int64{before + 2, before + 4}
+	assertOwnerIDs(t, "setup", ivan, ivanWant)
+	assertOwnerIDs(t, "setup", judy, judyWant)
+	// The index must agree with the full-scan oracle.
+	for _, tc := range []struct {
+		addr address
+		want []int64
+	}{
+		{ivan, ivanWant},
+		{judy, judyWant},
+		{carol, []int64{}},
+	} {
+		oracle := ownerIDsByScan(tc.addr)
+		if len(oracle) != len(tc.want) {
+			t.Errorf("oracle: ListByOwner(%q) scan = %v, want %v", tc.addr.String(), oracle, tc.want)
+		}
+		for i := range tc.want {
+			if i < len(oracle) && oracle[i] != tc.want[i] {
+				t.Errorf("oracle: ListByOwner(%q) scan = %v, want %v", tc.addr.String(), oracle, tc.want)
+			}
+		}
+	}
+	// Paged matrix over ivan's 3 artifacts (offsets relative to ivan).
+	for _, tc := range [][2]int64{{0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 2}, {0, 10}, {3, 10}} {
+		off, lim := tc[0], tc[1]
+		page, tot := ListByOwnerPaged(ivan, off, lim)
+		if tot != 3 {
+			t.Errorf("ListByOwnerPaged(ivan,%d,%d): expected total 3, got %d", off, lim, tot)
+		}
+		end := off + lim
+		if end > 3 {
+			end = 3
+		}
+		var want []int64
+		if off < 3 {
+			want = ivanWant[off:end]
+		}
+		if len(page) != len(want) {
+			t.Errorf("ListByOwnerPaged(ivan,%d,%d): expected %d entries, got %d", off, lim, len(want), len(page))
+			continue
+		}
+		for i, w := range want {
+			if page[i].ID != w {
+				t.Errorf("ListByOwnerPaged(ivan,%d,%d): entry %d expected #%d, got #%d", off, lim, i, w, page[i].ID)
+			}
+		}
+	}
+	// Owner with zero artifacts: empty page + total 0.
+	empty, tot := ListByOwnerPaged(carol, 0, 10)
+	if len(empty) != 0 || tot != 0 {
+		t.Errorf("ListByOwnerPaged(carol,0,10): expected empty + total 0, got %d entries total %d", len(empty), tot)
+	}
+	// Offset beyond the end: empty page + total, not an error.
+	empty, tot = ListByOwnerPaged(ivan, 99, 10)
+	if len(empty) != 0 || tot != 3 {
+		t.Errorf("ListByOwnerPaged(ivan,99,10): expected empty + total 3, got %d entries total %d", len(empty), tot)
+	}
+}
+
+// TestOwnerIndexTransferKeepsOrder (UP-05): transfers must move the ID
+// between the owners' sorted slices — including insertion into the middle
+// of a recipient slice that already holds a higher ID, and into an empty
+// slice — so every owner's list stays ID-sorted and complete.
+func TestOwnerIndexTransferKeepsOrder(cur realm, t *testing.T) {
+	alice := address("g1owalice0000000000000000000000000000000000")
+	bob := address("g1owbob000000000000000000000000000000000000")
+	carol := address("g1owcarol000000000000000000000000000000000")
+	testing.SetRealm(testing.NewCodeRealm(types.RealmCrafting))
+	before := TotalArtifacts()
+	mintAsCrafting(cur, alice, "Blade A", 1, "Weapon", 25, 0, 0, alice, "Forged by Alice", "Ashen Ruins")
+	mintAsCrafting(cur, bob, "Ring B", 2, "Ring", 0, 0, 30, bob, "Forged by Bob", "Azure River Valley")
+	mintAsCrafting(cur, alice, "Blade B", 1, "Weapon", 25, 0, 0, alice, "Forged by Alice", "Ashen Ruins")
+	mintAsCrafting(cur, bob, "Ring C", 2, "Ring", 0, 0, 30, bob, "Forged by Bob", "Azure River Valley")
+	mintAsCrafting(cur, alice, "Blade C", 1, "Weapon", 25, 0, 0, alice, "Forged by Alice", "Ashen Ruins")
+	// alice: [b+1, b+3, b+5]; bob: [b+2, b+4]; carol: [].
+	assertOwnerIDs(t, "setup", alice, []int64{before + 1, before + 3, before + 5})
+	assertOwnerIDs(t, "setup", bob, []int64{before + 2, before + 4})
+	assertOwnerIDs(t, "setup", carol, []int64{})
+	// Transfer alice's middle artifact to bob: bob's slice gains it in
+	// the middle ([b+2, b+3, b+4]); alice loses it.
+	testing.SetOriginCaller(alice)
+	Transfer(cross(cur), before+3, bob)
+	assertOwnerIDs(t, "after middle transfer", alice, []int64{before + 1, before + 5})
+	assertOwnerIDs(t, "after middle transfer", bob, []int64{before + 2, before + 3, before + 4})
+	// Transfer alice's lowest artifact to carol (empty slice).
+	testing.SetOriginCaller(alice)
+	Transfer(cross(cur), before+1, carol)
+	assertOwnerIDs(t, "after transfer to empty", alice, []int64{before + 5})
+	assertOwnerIDs(t, "after transfer to empty", carol, []int64{before + 1})
+	// Transfer bob's highest artifact to carol: appended at the end.
+	testing.SetOriginCaller(bob)
+	Transfer(cross(cur), before+4, carol)
+	assertOwnerIDs(t, "after append transfer", bob, []int64{before + 2, before + 3})
+	assertOwnerIDs(t, "after append transfer", carol, []int64{before + 1, before + 4})
+	// Ownership on the records agrees with the index, and nothing was
+	// lost or duplicated: total still before+5.
+	if TotalArtifacts() != before+5 {
+		t.Errorf("expected total %d after transfers, got %d", before+5, TotalArtifacts())
+	}
+	for _, tc := range []struct {
+		id   int64
+		want address
+	}{
+		{before + 1, carol},
+		{before + 2, bob},
+		{before + 3, bob},
+		{before + 4, carol},
+		{before + 5, alice},
+	} {
+		a, ok := GetArtifact(tc.id)
+		if !ok || a.Owner != tc.want {
+			t.Errorf("expected artifact #%d owned by %q, got %+v", tc.id, tc.want.String(), a)
+		}
+	}
+}
