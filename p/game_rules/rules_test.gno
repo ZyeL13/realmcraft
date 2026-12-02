@@ -228,3 +228,39 @@ func TestValidatePageAndPageWindow(t *testing.T) {
 		t.Errorf("PageWindow(0, 0, 10) = (%d, %d), want (0, 0)", start, end)
 	}
 }
+
+// TestMaterialLookup (UP-16): the single registry returns the display
+// name for every known material, and IsMaterial/MaterialName delegate
+// to it — including MaterialName's fallback of returning an unknown ID
+// unchanged.
+func TestMaterialLookup(t *testing.T) {
+	want := map[string]string{
+		"spirit_herb":  "Spirit Herb",
+		"iron_ore":     "Iron Ore",
+		"spirit_stone": "Spirit Stone",
+		"beast_core":   "Beast Core",
+		"moon_petal":   "Moon Petal",
+		"ancient_shard": "Ancient Shard",
+	}
+	for id, name := range want {
+		got, ok := MaterialLookup(id)
+		if !ok || got != name {
+			t.Errorf("MaterialLookup(%q) = (%q, %v), want (%q, true)", id, got, ok, name)
+		}
+		if !IsMaterial(id) {
+			t.Errorf("IsMaterial(%q) = false, want true", id)
+		}
+		if MaterialName(id) != name {
+			t.Errorf("MaterialName(%q) = %q, want %q", id, MaterialName(id), name)
+		}
+	}
+	if name, ok := MaterialLookup("no-such-material"); ok || name != "" {
+		t.Errorf("MaterialLookup(unknown) = (%q, %v), want (\"\", false)", name, ok)
+	}
+	if IsMaterial("no-such-material") {
+		t.Errorf("IsMaterial(unknown) = true, want false")
+	}
+	if MaterialName("no-such-material") != "no-such-material" {
+		t.Errorf("MaterialName(unknown) = %q, want the ID unchanged", MaterialName("no-such-material"))
+	}
+}

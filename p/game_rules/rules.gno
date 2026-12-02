@@ -277,34 +277,42 @@ func StarterMaterials() [2]types.MaterialReq {
 	}
 }
 
-// IsMaterial reports whether id is a known material.
-func IsMaterial(id string) bool {
+// MaterialLookup returns the display name of a material and whether the
+// ID is known — the single material registry (UP-16). Adding a material
+// means adding one row here; IsMaterial and MaterialName both delegate
+// to it, so the two old six-entry switches can never drift apart again.
+func MaterialLookup(id string) (name string, ok bool) {
 	switch id {
-	case "spirit_herb", "iron_ore", "spirit_stone", "beast_core", "moon_petal", "ancient_shard":
-		return true
+	case "spirit_herb":
+		return "Spirit Herb", true
+	case "iron_ore":
+		return "Iron Ore", true
+	case "spirit_stone":
+		return "Spirit Stone", true
+	case "beast_core":
+		return "Beast Core", true
+	case "moon_petal":
+		return "Moon Petal", true
+	case "ancient_shard":
+		return "Ancient Shard", true
 	default:
-		return false
+		return "", false
 	}
 }
 
-// MaterialName returns the display name of a material.
+// IsMaterial reports whether id is a known material.
+func IsMaterial(id string) bool {
+	_, ok := MaterialLookup(id)
+	return ok
+}
+
+// MaterialName returns the display name of a material. Unknown IDs pass
+// through unchanged (the fallback callers rely on).
 func MaterialName(id string) string {
-	switch id {
-	case "spirit_herb":
-		return "Spirit Herb"
-	case "iron_ore":
-		return "Iron Ore"
-	case "spirit_stone":
-		return "Spirit Stone"
-	case "beast_core":
-		return "Beast Core"
-	case "moon_petal":
-		return "Moon Petal"
-	case "ancient_shard":
-		return "Ancient Shard"
-	default:
-		return id
+	if name, ok := MaterialLookup(id); ok {
+		return name
 	}
+	return id
 }
 
 // locationIDs lists location IDs in display order. Each row is defined

@@ -201,9 +201,13 @@ type GuardianRecord struct {
   in ID order, so getter and list can never disagree).
 - `IsMaterial(id string) bool` — true for the six material IDs above;
   used by players.AddMaterial / ConsumeMaterialFor to reject unknown IDs.
+  Delegates to `MaterialLookup` (UP-16).
 - `MaterialName(id string) string` — display names ("Spirit Herb",
   "Iron Ore", "Spirit Stone", "Beast Core", "Moon Petal", "Ancient Shard";
-  unknown IDs pass through unchanged).
+  unknown IDs pass through unchanged). Delegates to `MaterialLookup` (UP-16).
+- `MaterialLookup(id string) (name string, ok bool)` — the single
+  material registry (UP-16): one row per material; adding a material
+  means adding one row here, and both functions above read it.
 - `ValidateMotto(m string) bool` — at most 80 chars, same charset as
   names plus basic punctuation `.,!?'"`. `MaxMottoLen = 80`.
 - `SanitizeRender(s string) string` — strips markdown-breaking characters
@@ -475,7 +479,10 @@ the dashboard used to copy the whole map just to count it),
 the map directly instead of copying it via LearnedList first),
 `IsRegistered(sectID int64, techID string) bool` (registry lookup).
 Render: `""` library table (sect-bound shown via OriginRealm, not SectID);
-`"player/<addr>"` learned list.
+`"player/<addr>"` learned list — each learned technique shows its ID,
+energy cost per level, and the `LearnTechnique("<id>")` command while
+below max level ("max level" at the cap; UP-21); the empty state links
+to the library (techniques realm home).
 
 ## 8. Sects realm (r6-sects) — package `sects`
 
@@ -537,6 +544,10 @@ Render: `""` sect list (first page of 50 + Previous/Next links);
 members (first page of 50, join order) + achievements;
 `"sects/<id>/members/<offset>"` one page of 50. An offset past the end
 is an empty page with an out-of-range note, not the empty-collection text.
+(UP-15 was already covered by UP-10's member pages — verified by
+rendering `sects/1` + `sects/1/members/0` + `sects/1/members/50` on a
+local chain: "Showing 2 of 2 members", out-of-range note at offset 50;
+no code change.)
 
 ## 9. Crafting realm (r7-crafting) — package `crafting`
 
@@ -565,6 +576,12 @@ counts); `"player/<addr>/<offset>"` one page of 50 with Previous/Next
 links (UP-10; the crafted-still-owned count stays global via
 `CountOwnedCraftedBy`, not page-scoped). An offset past the end is an
 empty page with an out-of-range note, not the empty-collection text.
+UP-20: the recipe list shows each result's stats beside the result
+with the artifact pages' labels — `(Power N, Defense N, Spirit Bonus N)`.
+UP-21: the profile (first page only) adds a per-recipe material
+checklist — required vs owned vs shortage per material (holdings read
+once per distinct material), each shortage naming the world location
+that yields the material (`/world/locations`).
 
 ## 10. Quests realm (r8-quests) — package `quests`
 
@@ -669,7 +686,10 @@ Render (aggregator; call other realms' READ functions only):
 - `"player/<addr>/inventory"` — materials + first page (10) of artifacts;
   `"player/<addr>/inventory/<offset>"` — one page (10) with Previous/Next
   links (UP-10).
-- `"player/<addr>/techniques"` — learned techniques + library.
+- `"player/<addr>/techniques"` — learned techniques + library. The
+  learned lines match the techniques realm page (ID, energy cost,
+  `LearnTechnique("<id>")` command below max level — UP-21); the empty
+  state points at the Library below.
 - `"player/<addr>/cultivation"` — stage, XP progress, requirements, attempts.
 - `"world"` / `"world/locations"` — location list + harvest info.
 - `"world/quests"` — quest list (quests.ListQuests).

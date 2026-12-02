@@ -50,12 +50,23 @@ func Render(path string) string {
 		b.WriteString("# " + rules.SanitizeRender(p.Name) + " — Techniques\n\n")
 		mine := LearnedList(addr)
 		if len(mine) == 0 {
-			b.WriteString("No techniques learned yet. The library waits.\n")
+			// UP-21: the empty state links to the library (the
+			// techniques realm home lists every technique).
+			b.WriteString("No techniques learned yet. The library waits — open the techniques realm home to browse every technique.\n")
 			return b.String()
 		}
 		for _, t := range rules.Techniques() {
 			if lvl, ok := mine[t.ID]; ok {
-				b.WriteString("- **" + t.Name + "** — level " + strconv.Itoa(lvl) + "/" + strconv.Itoa(t.MaxLevel) + "\n")
+				// UP-21: ID + energy cost + the level-up command
+				// (only while below max level).
+				b.WriteString("- **" + t.Name + "** (`" + t.ID + "`) — level " + strconv.Itoa(lvl) + "/" + strconv.Itoa(t.MaxLevel) +
+					" — " + strconv.FormatInt(t.EnergyCost, 10) + " spirit per level")
+				if lvl < t.MaxLevel {
+					b.WriteString(" — level up with `LearnTechnique(\"" + t.ID + "\")`")
+				} else {
+					b.WriteString(" — max level")
+				}
+				b.WriteString("\n")
 			}
 		}
 		return b.String()

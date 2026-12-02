@@ -284,6 +284,11 @@ func TestRender(cur realm, t *testing.T) {
 	if !strings.Contains(home, "90%") {
 		t.Errorf("home render missing chance column: %q", home)
 	}
+	// UP-17/UP-22: the gains text says "up to +5 spirit" (the reply
+	// reports the spirit actually gained).
+	if !strings.Contains(home, "up to +5 spirit") {
+		t.Errorf("home render missing honest gains text: %q", home)
+	}
 	frank := address("g1cultk00000000000000000000000000000000000")
 	mkChar(cur, frank, "Frank")
 	prof := Render("player/" + frank.String())

@@ -415,3 +415,33 @@ func TestLearnedCountAndTotalLevels(cur realm, t *testing.T) {
 		t.Errorf("TotalLevels %d disagrees with LearnedList sum %d", TotalLevels(ivan), sum)
 	}
 }
+
+// TestRenderPlayerPageActionable (UP-21): the learned list shows each
+// technique's ID + energy cost + the LearnTechnique command below max
+// level, and "max level" at the cap; the empty state links to the library.
+func TestRenderPlayerPageActionable(cur realm, t *testing.T) {
+	mia := address("g1techmia00000000000000000000000000000000")
+	mkChar(cur, mia, "Mia")
+	empty := Render("player/" + mia.String())
+	if !strings.Contains(empty, "techniques realm home") {
+		t.Errorf("expected empty page to link to the library, got %q", empty)
+	}
+	learnOnce(cur, mia, "silent-mountain")
+	prof := Render("player/" + mia.String())
+	if !strings.Contains(prof, "(`silent-mountain`)") || !strings.Contains(prof, "5 spirit per level") {
+		t.Errorf("expected learned line to show ID + energy cost, got %q", prof)
+	}
+	if !strings.Contains(prof, "LearnTechnique(\"silent-mountain\")") {
+		t.Errorf("expected level-up command, got %q", prof)
+	}
+	for i := 0; i < 4; i++ {
+		learnOnce(cur, mia, "silent-mountain")
+	}
+	prof = Render("player/" + mia.String())
+	if !strings.Contains(prof, "level 5/5") || !strings.Contains(prof, "max level") {
+		t.Errorf("expected max-level line, got %q", prof)
+	}
+	if strings.Contains(prof, "LearnTechnique(\"silent-mountain\")") {
+		t.Errorf("expected no level-up command at max level, got %q", prof)
+	}
+}

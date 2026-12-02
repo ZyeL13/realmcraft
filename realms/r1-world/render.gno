@@ -286,13 +286,21 @@ func renderTechniques(addr address) string {
 	allTechs := techniques.ListTechniques()
 	for _, t := range allTechs {
 		if lvl, ok := learned[t.ID]; ok && lvl > 0 {
-			b.WriteString("- **" + t.Name + "** — level " + strconv.Itoa(lvl) + "/" +
-				strconv.Itoa(t.MaxLevel) + "\n")
+			// UP-21: ID + energy cost + the level-up command (only
+			// while below max level), same as the techniques realm page.
+			b.WriteString("- **" + t.Name + "** (`" + t.ID + "`) — level " + strconv.Itoa(lvl) + "/" +
+				strconv.Itoa(t.MaxLevel) + " — " + strconv.FormatInt(t.EnergyCost, 10) + " spirit per level")
+			if lvl < t.MaxLevel {
+				b.WriteString(" — level up with `LearnTechnique(\"" + t.ID + "\")`")
+			} else {
+				b.WriteString(" — max level")
+			}
+			b.WriteString("\n")
 			hasAny = true
 		}
 	}
 	if !hasAny {
-		b.WriteString("No techniques learned yet.\n")
+		b.WriteString("No techniques learned yet. See the Library below.\n")
 	}
 	b.WriteString("\n## Library\n\n")
 	for _, t := range allTechs {

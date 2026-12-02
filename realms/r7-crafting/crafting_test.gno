@@ -371,3 +371,62 @@ func TestRenderPlayerPaged(cur realm, t *testing.T) {
 		t.Errorf("out-of-range profile page must be an empty page with an out-of-range note: %q", far)
 	}
 }
+
+// TestRenderRecipeStats (UP-20): the recipe list shows each result's
+// stats with the artifact pages' labels.
+func TestRenderRecipeStats(cur realm, t *testing.T) {
+	home := Render("")
+	for _, want := range []string{
+		"Ember Blade** — Rare Weapon (Power 25, Defense 0, Spirit Bonus 0)",
+		"Ring of Flowing Qi** — Epic Ring (Power 0, Defense 0, Spirit Bonus 30)",
+		"Mountain Heart Plate** — Epic Armor (Power 0, Defense 30, Spirit Bonus 0)",
+	} {
+		if !strings.Contains(home, want) {
+			t.Errorf("home render missing recipe stats %q", want)
+		}
+	}
+}
+
+// TestRenderProfileChecklist (UP-21): the crafting profile lists every
+// recipe's required vs owned vs shortage, with the harvest location for
+// each shortage; a recipe whose materials are all held reads ready.
+func TestRenderProfileChecklist(cur realm, t *testing.T) {
+	check := address("g1check00000000000000000000000000000000000")
+	testing.SetOriginCaller(check)
+	createChar(cur, check, "Check")
+	// Starter materials: 2x spirit_herb, 1x iron_ore, nothing else.
+	page := Render("player/" + check.String())
+	for _, want := range []string{
+		"Recipe checklist",
+		"Ember Blade (`ember-blade`) — missing materials",
+		"Iron Ore: need 3, have 1 — short 2 — harvest at Ashen Ruins",
+		"Ring of Flowing Qi (`spirit-ring`) — missing materials",
+		"Spirit Herb: need 2, have 2",
+		"Spirit Stone: need 1, have 0 — short 1 — harvest at Forgotten Mountain",
+		"Mountain Heart Plate (`mountain-plate`) — missing materials",
+		"Beast Core: need 1, have 0 — short 1 — harvest at Spirit Beast Forest",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("profile checklist missing %q", want)
+		}
+	}
+	// Grant the 2 missing iron ore: ember-blade becomes ready, and the
+	// mountain-plate's ore line is satisfied (beast core still short).
+	testing.SetRealm(testing.NewCodeRealm(types.RealmWorld))
+	grantMaterial(cur, check, "iron_ore", 2)
+	page = Render("player/" + check.String())
+	if !strings.Contains(page, "Ember Blade (`ember-blade`) — ready to craft") {
+		t.Errorf("expected ember-blade ready after granting ore, got %q", page)
+	}
+	if !strings.Contains(page, "Iron Ore: need 3, have 3") {
+		t.Errorf("expected ore line to show have 3, got %q", page)
+	}
+	if strings.Contains(page, "Ember Blade (`ember-blade`) — missing materials") {
+		t.Errorf("ember-blade must not read missing after granting ore")
+	}
+	// The checklist is first-page only: page 2 has no checklist.
+	page2 := Render("player/" + check.String() + "/50")
+	if strings.Contains(page2, "Recipe checklist") {
+		t.Errorf("checklist must not repeat on page 2")
+	}
+}

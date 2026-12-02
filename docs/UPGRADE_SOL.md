@@ -792,3 +792,160 @@ parked. Gas-wanted lesson: sects used 80,628,494 gas — past the old
 80M `deploy.sh` cap — so the default is now 100M.
 
 Remaining open from this review: UP-11 onwards.
+
+## 8. Fixed — UP-11 + UP-12 + UP-13 + UP-14 + UP-22 + UP-23 cleanup batch (2 Dec 2026, commit `04ed3da`)
+
+Scope note: this commit also completed UP-17, UP-18, and UP-19, which
+were inseparable from the UP-11/UP-22 work (ApplyCultivate's return
+value IS the UP-17 mechanism; mustHaveCharacter's return IS UP-18; the
+UP-22 render edits touched the same lines as UP-19). Batch B below
+therefore covers UP-15, UP-16, UP-20, and UP-21 only.
+
+- UP-11: new players-side batched ops — `ApplyCultivate` (one write:
+  +XP, up-to-+spirit capped, returns spirit actually gained),
+  `ApplyBreakthroughFailure` (one write: spirit cost +
+  `FailedBreakthroughs++` + `BreakthroughInsightXP`), and
+  `ApplyBreakthroughSuccess` (one write: costs + `Stage++` + caps via
+  `MaxSpiritForStage`/`MaxHPForStage` + Spirit/HP renewed to the new
+  maxima + `Breakthroughs++`). `Cultivate` now does an existence-only
+  `HasPlayer` check, then one `ApplyCultivate`. Failure = 1 write;
+  success = 1 player write + a separate `ConsumeMaterial` (material
+  inventory, not the player record). Exact outcomes preserved — already
+  pinned by the pre-existing `TestBreakthroughFailureThenSuccess`
+  (XP 400→405 insight, spirit 90→10, `FailedBreakthroughs` 1, spirit
+  stone kept).
+- UP-12: Craft's preliminary `GetMaterial` loop deleted;
+  `ConsumeMaterials` already checks every material before deducting.
+  Its failure message (and `ConsumeMaterial`/`ConsumeMaterialFor`)
+  now names the material, the required amount, and the amount held:
+  `"players: insufficient material: <id> (need <n>, have <m>)"`.
+- UP-13: count-only getters — `artifacts.CountOwned(addr)` (from the
+  UP-05 `byOwner` index, O(1)), `techniques.LearnedCount(addr)`,
+  `quests.CompletedCount(addr)` + `quests.TotalQuests()`; the world
+  dashboard render uses these scalars instead of `ListByOwner` +
+  `LearnedList` + `CompletedList` + `len(ListQuests())`.
+- UP-14: `GetLocation`/`GetRecipe`/`GetTechnique`/`GetQuest` now
+  dispatch on ID directly via switches; each row defined once; the
+  list APIs assemble the same rows in ID order.
+- UP-17 (done in this batch): `GrantSpirit` now returns `int64` gained
+  after the cap; `Cultivate` replies `"+8 XP, +<gained> spirit"` (e.g.
+  `+0` at full spirit). Grants still +8 XP and up to +5 spirit.
+  Partial gains of 1–4 are unreachable through current tuning (every
+  spirit amount in the game is a multiple of 5). `scripts/smoke-gnodev.sh`
+  assertion updated to a regex; `docs/TUTORIAL.md` (3 spots) and
+  `docs/DEMO.md` updated to "up to +5 spirit".
+- UP-18 (done in this batch): `CreateSect` and `JoinSect` assign
+  `mustHaveCharacter(me)`'s result to `p` and drop the second
+  `players.GetPlayer(me)` call.
+- UP-19 (done in this batch): `rules.Locations()` fetched once in
+  `renderHome`; `techniques.ListTechniques()` once per techniques page
+  (`allTechs`); `ListQuests()` once in the quests render (`allQuests`).
+- UP-22: (a) `rules.ValidatePage(offset, limit, who)` (panics with
+  realm-prefixed messages, clamps limit to new `MaxPageSize = 50`) +
+  `rules.PageWindow(total, offset, limit) (start, end)`; every realm's
+  `validatePage` delegates with its own name (panic wording unchanged).
+  (b) `players.LookupPlayer(addr) (types.Player, bool)` (non-panicking);
+  used in `mustHaveCharacter` in cultivation/techniques/sects,
+  `MemberSect`, `CompleteQuest`, `FightGuardian`, `Craft`. (c) quests
+  `markCompleted` + `grantRewards` private helpers (one reward mutator:
+  XP, spirit, material, reputation, each only when positive) shared by
+  `CompleteQuest` and guardian victory; mark-completed-FIRST-then-grant
+  order preserved. Smaller extractions: `formatRecipeMats` shared by
+  `BuildCraftHistory` and the crafting render's `formatMats`;
+  `guardianRequirement()` in rules (byte-identical string, pinned by
+  test); guardian cost/cooldown/defeat text in quests + world renders;
+  cultivation 8/5 gains + insight XP in `Cultivate`/`Breakthrough`/
+  render (new const `BreakthroughInsightXP = 5`, new const
+  `GuardianHerbID = "spirit_herb"`); `CreateCharacter` caps from
+  `rules.MaxHPForStage`/`MaxSpiritForStage(types.StageMortal)` instead
+  of hardcoded 100/100/50/50. `SetStage`/`RecordBreakthrough` are
+  KEPT (frozen binding interface). The report's claimed UP-22 benefit
+  "two full ListByOwner scans" is stale (UP-03/UP-05 already indexed
+  those paths) — the double-compute itself was still real.
+- UP-23: `ConsumeMaterials`/`ConsumeMaterial`/`ConsumeMaterialFor`
+  cache `inventory := materials[from]` once; `GrantSpirit`/`RestoreHP`/
+  `DamageHP` skip the record write-back when the value didn't change;
+  players render profile uses one direct map read instead of
+  `HasPlayer` + `GetPlayer`; techniques `LearnTechnique`/`GrantTechnique`
+  fetch the learned map once and reuse it;
+  `techniques.TotalLevels(addr)` sums `learned[addr]` directly (used
+  by `GuardianPower` in quests, replacing the `LearnedList` copy).
+
+Verification: `gno fmt -diff` clean, lint clean, **137/137 tests**
+(129 + 8 new: `TestCatalogDispatchEquivalence`,
+`TestGuardianRequirementText`, `TestValidatePageAndPageWindow`,
+`TestLookupPlayer`, `TestCultivateSpiritMessage`,
+`TestLearnedCountAndTotalLevels`, `TestCompletedCountAndTotalQuests`,
+`TestCountOwned`), gnodev smoke 96/0/0 (isolated run dir
+`.redteam/runs/run-20261202-up11-23-smoke/`, ports 27657/18888; the
+smoke confirmed the UP-11 failure path live: "failure kept the
+material (spirit_stone x2) and the stage", "dashboard records
+FailedBreakthroughs 1"). `docs/CONTRACTS.md` updated for the new
+signatures/getters. Re-submission: see re-submission #7 (combined
+with Batch B — one re-submission of only the changed packages).
+
+## 9. Fixed — UP-15–UP-21 polish batch (2 Dec 2026, commit TBD)
+
+Actual content: UP-15 (verified covered by UP-10, no code change),
+UP-16, UP-20, UP-21. UP-17, UP-18, and UP-19 were already completed
+in Batch A above (commit `04ed3da`).
+
+- UP-15: VERIFIED COVERED by UP-10 — `realms/r6-sects/render.gno`
+  already has `sects/<id>/members/<offset>` (50/page via
+  `ListMembersPaged` + the `memberOrder` index, Previous/Next links,
+  out-of-range note distinct from the empty-sect text); each member
+  row shows address, rank, contribution XP. Verified by rendering on
+  a local chain (qrender run
+  `.redteam/runs/run-20261202-up11-23-qrender/`, 16/16 checks):
+  `sects/1` "Showing 2 of 2 members", `sects/1/members/0` lists
+  both members, `sects/1/members/50` shows the out-of-range note.
+  No code change; noted in `docs/CONTRACTS.md`.
+- UP-16: `rules.MaterialLookup(id) (name string, ok bool)` is the
+  single registry (one six-entry switch); `IsMaterial` and
+  `MaterialName` delegate to it, preserving the fallback of returning
+  an unknown ID unchanged.
+- UP-20: the crafting home recipe list shows each result's stats
+  beside the result with the artifact pages' labels:
+  `**Ember Blade** — Rare Weapon (Power 25, Defense 0, Spirit Bonus 0)`,
+  `**Ring of Flowing Qi** — Epic Ring (Power 0, Defense 0, Spirit Bonus 30)`,
+  `**Mountain Heart Plate** — Epic Armor (Power 0, Defense 30, Spirit Bonus 0)`.
+  Zero new realm reads.
+- UP-21: (a) the techniques realm player page shows each learned
+  technique's ID + energy cost + `LearnTechnique("<id>")` command
+  when below max level, "max level" at the cap; the empty state links
+  to the library. The same treatment was applied to the world's
+  `player/<addr>/techniques` page (the page the dashboard links to —
+  its Learned section was a second copy of the same list). (b) The
+  crafting profile (first page only) now has a "Recipe checklist —
+  your materials" section: per recipe, required vs owned vs shortage,
+  holdings read once per distinct material (cached map), each shortage
+  naming the harvest location (`harvest at Ashen Ruins
+  (/world/locations)` etc., resolved from `rules.Locations()` by
+  `MaterialID`); recipes with all materials held read "ready to craft".
+
+Verification: `gno fmt -diff` clean, lint clean, **141/141 tests**
+(137 + 4 new: `TestMaterialLookup`,
+`TestRenderPlayerPageActionable`, `TestRenderRecipeStats`,
+`TestRenderProfileChecklist`; the cultivation home gains text
+"up to +5 spirit" is also pinned by an added assertion in the
+existing `TestRender`), gnodev smoke 96/0/0 (isolated run dir
+`.redteam/runs/run-20261202-up11-23-smoke2/`, ports 27658/18889), qrender verification
+**16/16** on an isolated local chain (renamed `gnodev-qr` binary,
+ports 26679/8897, separate keybase): UP-17 `+8 XP, +0 spirit` at
+full spirit and `+8 XP, +5 spirit` after spending; UP-15 member
+pages; UP-20 stats on all three recipes; UP-21b checklist shortages
+with harvest locations; UP-21a learned lines with ID/cost/command
+on both technique pages; UP-13 dashboard counts ("Artifacts: 0 owned
+(0 equipped)", "Techniques learned: 1", "Quests completed: 0 of 4");
+UP-22 cultivation home gains text + guardian cost text.
+`docs/CONTRACTS.md` updated (MaterialLookup, recipe-stats +
+checklist renders, actionable technique lines, UP-15 covered note).
+`docs/TUTORIAL.md` unchanged — it already documents "Power 25" for
+Ember Blade and no Batch B fix changes a player-facing instruction,
+message, or route it documents. Re-submission: see re-submission #7
+(combined with Batch A — one re-submission of only the changed
+packages).
+
+Remaining open from this review: none — UP-01 through UP-23 are all
+fixed or verified covered.
+
