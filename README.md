@@ -112,6 +112,7 @@ Full demo script: `docs/DEMO.md`. Deployment: `docs/DEPLOYMENT.md`
 - `docs/DEVELOPER_GUIDE.md` — adding realms, techniques, recipes, quests
 - `docs/VERIFIED_APIS.md` — every API verified against toolchain v1.8.0
 - `docs/DEPLOYMENT.md` — testnet deployment (status: blocked, with cause)
+- `docs/TUTORIAL.md` — player tutorial: setup, the full journey, the frontend, FAQ (with in-game screenshots)
 - `docs/DEMO.md` — reproducible playable demo
 - `TEST_LOG.md` — exact test commands and outputs
 - `FINAL_REPORT.md` — what is done, partial, simulated, deployed
