@@ -31,7 +31,9 @@ re-submission (30 Nov 2026, § Re-submission): 98270100ugnot** (spent a
 further 200,000ugnot). **After the 2 Dec 2026 full re-submission
 (§ Re-submission #2): 97370100ugnot** (spent a further 900,000ugnot).
 **After the 2 Dec 2026 SOL-fix re-submission (§ Re-submission #3):
-96570100ugnot** (spent a further 800,000ugnot).
+96570100ugnot** (spent a further 800,000ugnot). **After the 2 Dec
+2026 UP-01+02+03 re-submission (§ Re-submission #4):
+96170100ugnot** (spent a further 400,000ugnot).
 
 **But the game is NOT live yet.** Onyx runs `code_submission_policy=inert`
 (active at genesis; proven from `misc/deployments/onyx.gno.land/README.md`
@@ -458,6 +460,105 @@ All 8 txs `success:true`, verified individually via `/tx?hash=`
 deposits/charges). Still 9/9 parked afterwards — the fresh submissions
 replaced the parked entries (quests still holds the #2 submission);
 gpao enablement still pending. The hourly gpao watch keeps running.
+
+### Re-submission #4 — UP-01 + UP-02 + UP-03 fixes (2 Dec 2026, commit `9dda4b1`)
+
+User approved the top three Sol upgrade-review items ("Gas, kerjain
+UP-01 + UP-02 + UP-03", 2 Dec 07:56 WIB; full detail in
+`docs/UPGRADE_SOL.md` § 6 "Fixed"). Only UP-01/02/03 — UP-04/UP-05
+and all other items are out of scope for this round.
+
+- **UP-01 (High, players/artifacts/sects):** `ListPlayers`,
+  `ListArtifacts`, `ListSectsPaged` copied the whole collection before
+  slicing. Now window-first: `ListPlayers` slices `order[offset:end]`
+  and copies only the window; `ListArtifacts` fetches only IDs
+  `offset+1..end` (IDs are contiguous 1..nextID-1, never deleted);
+  `ListSectsPaged` slices `liveIDs[offset:end]` and deep-copies only
+  window sects. Exact semantics preserved (ordering, offset/limit,
+  total; offset beyond end → empty + total). Regression tests
+  `TestListPlayersWindowFirst`, `TestListArtifactsWindowFirst`,
+  `TestListSectsPagedWindowFirst` (differential vs raw state, matrix
+  incl. edges). Gas (gnodev, same 150-key scenario as the review):
+  `ListPlayers(0,10)` 2,810,730 → 2,749,744 @N=0; 5,348,570 →
+  4,015,315 @25; 7,695,531 → 4,233,418 @50; 12,389,180 → 4,669,386
+  @100; 17,082,898 → **5,105,419** @150 — 3.35x cheaper; slope
+  ~95k → ~15.7k gas/player (residual is state-load cost, not a scan).
+  `ListArtifacts(0,10)` 2,618,962 → 2,535,661 @K=0; 3,577,947 →
+  3,499,617 @K=10; 4,058,175 → **3,524,917** @K=15 (K=10→15 was
+  +480,228 before, +25,300 after — page full at 10, the +25k is
+  state-load noise). `ListSectsPaged(0,1)` 3,633,072 → 3,450,439 @S=0;
+  3,953,636 → **3,819,521** @S=2 (S=1→S=2 was +91,819 before, +5,777
+  after; S=0→S=1 is a one-time structural shift in both).
+- **UP-02 (High, players):** `CreateCharacter` scanned all players
+  for the RT-01 duplicate-name check (~143k gas per existing player).
+  Now a folded-name index `names map[string]bool` keyed by the
+  existing `foldName` helper — one lookup + one insert per
+  registration. RT-01 semantics unchanged (case-insensitive
+  uniqueness, same panic message "players: name already taken");
+  names are never renamed/freed, so no backfill is needed. Regression
+  test `TestNameIndexRetainsEarlyNames` (12 names; duplicate of the
+  first + case-variant rejected, distinct succeeds). Gas (gnodev):
+  `CreateCharacter` 4,598,937 → 4,886,561 @N=0 (the index insert costs
+  ~288k more than a scan at N=0 — small fixed overhead); 8,282,496 →
+  5,972,006 @25; 11,889,153 → 7,047,139 @50; 19,262,996 → 9,206,930
+  @100; 26,552,738 → **11,356,406** @150 — 2.34x cheaper; slope ~146k
+  → ~43k gas/player (residual is state serialization on write);
+  the 20M default-gas crossover moves from N≈103 to N≈340.
+- **UP-03 (High, artifacts/quests):** `Equip`/`CountEquipped` scanned
+  the whole artifacts map and `GuardianPower` called `ListByOwner`
+  (full global scan) per fight/render. Now an equipped-slot index
+  `equipped map[address]map[string]int64` (owner → category → artifact
+  ID), maintained in `Equip`/`Unequip`/`Transfer` (auto-unequip
+  clears); new `EquippedList(addr)` (bounded by category count; order
+  is map order — callers must not rely on it) feeds `GuardianPower`
+  directly. `ListByOwner` itself unchanged (UP-05 is out of scope).
+  Semantics unchanged (one equipped artifact per slot; GuardianPower
+  values identical — covered by existing `TestGuardianPowerFormula`:
+  115 with blade, 121 with blade+ring). Regression test
+  `TestEquippedList` (equip/swap/unequip/transfer + set-compare).
+  Gas (gnodev): `CountEquipped` 2,389,934 → 3,727,777 across K=0→15
+  before, **exactly 2,457,692 at every K after** (O(1) confirmed);
+  `GuardianPower` 7,081,364 → 8,772,936 before, **exactly 7,248,490
+  at every K after**; `Equip(1)` 3,411,946 → 4,356,846 before
+  (+94k/artifact), 3,717,414 → **3,810,024** after (+9.3k/artifact —
+  state-load only).
+
+Verification after the fixes: `gno fmt -diff` clean, lint clean,
+**112/112 tests pass** (107 + 5 new; all 5 new tests individually
+confirmed), gnodev smoke 96/0/0 (`.smoke-runs/run-up-fix2.log`),
+gas before/after measured on local gnodev with the same 150-key
+scenario as the review (`.redteam/measure-up-fix.sh`; before
+`.redteam/runs/run-20261202-011135-upfix/measure.txt`, after
+`.redteam/runs/run-20261202-012209-upfix/measure.txt` — after-numbers
+reproduced identically in 3 separate runs; M1/M2 match the review
+report exactly). Honest residual: reads/writes still carry
+state-load cost, so M1/M2 are not perfectly flat — 3.35x / 2.34x
+cheaper at N=150, not O(1).
+
+Pre-check (height 1,561,613): still 9/9 parked, nothing live except
+`types` (not re-submitted); balance 96,570,100ugnot. VPS synced via the
+tar-over-SSH method first (VPS HEAD verified `9dda4b1` = local HEAD).
+Only the 4 packages whose code actually changed were re-submitted
+(`rules`, `cultivation`, `techniques`, `crafting`, `world` unchanged;
+`types` live — none touched), in dependency order, with the same flags
+as `deploy.sh` (`KEY=realmcraft7`, empty password via
+`-insecure-password-stdin`): simulated first (`-simulate only`, 4/4
+OK), then broadcast (`-simulate test`).
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| players | `1oy1cBnJnTEzFEm60IwJM6aOw4OowfueiMzpAyRzENg=` | 1561623 | 54,821,658 | PARKED (inert) |
+| artifacts | `FVOT4U9Ui8RmeDVknB156xNXIHdvPf4sB8RPwW3q2dA=` | 1561624 | 57,048,636 | PARKED (inert) |
+| sects | `OzvWOQjQp98c8rSrrohRegpA1GxpWyrPACGpyCa3x7c=` | 1561625 | 68,787,530 | PARKED (inert) |
+| quests | `/8gW9eGYHtdzR9/bYu6zkueMQTB76C8pYhN0PG0zoH4=` | 1561626 | 52,374,687 | PARKED (inert) |
+
+All 4 txs `success:true`, verified individually via `/tx?hash=`
+(height + `success:true` — all 4 match). Heights consecutive
+1561623–1561626. Total gas used 233,032,511. Balance 96,570,100 →
+96,170,100ugnot (spent 400,000ugnot ≈ 233,033 fees + ≈ 166,967
+deposits/charges). Still 9/9 parked afterwards — the fresh submissions
+replaced the parked entries; gpao enablement still pending. The hourly
+gpao watch keeps running.
 
 ### Re-check activation (do this before claiming anything live)
 

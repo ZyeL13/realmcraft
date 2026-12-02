@@ -173,6 +173,14 @@ only) and re-verified on commit `6ad363c`: `fmt -diff` clean, `lint`
 clean, 99/99 PASS. The final Phase-3 HEAD `f8400bb` re-verified the
 same way: `fmt -diff` clean, `lint` clean, 99/99 PASS (see TEST_LOG.md).
 
+**UP-01+02+03 fix round (2 Dec 2026, commit `9dda4b1`):** the suite is
+now **112/112 PASS** (107 + 5 new regression tests:
+`TestListPlayersWindowFirst`, `TestNameIndexRetainsEarlyNames`,
+`TestListArtifactsWindowFirst`, `TestEquippedList`,
+`TestListSectsPagedWindowFirst`), `fmt -diff` clean, `lint` clean,
+gnodev smoke 96/0/0 (`.smoke-runs/run-up-fix2.log`). Gas before/after
+on local gnodev: see `docs/DEPLOYMENT.md` § Re-submission #4.
+
 Key toolchain facts verified by probe (see `docs/VERIFIED_APIS.md`): the
 v1.8.0 `realm`/`cross()` model, `cur.Previous()` auth (never
 `unsafe.OriginCaller()`), `revive` abort assertions, `ChainHeight` /
@@ -264,6 +272,25 @@ log; raw log `/root/realmcraft/.deploy-real.log`.
   1559747–1559754, total gas 337,913,664. Balance 97,370,100 →
   96,570,100ugnot (spent 800,000). Still 9/9 parked afterwards. Full
   tx table: `docs/DEPLOYMENT.md` § Re-submission #3.
+- **Re-submission #4 — UP-01+02+03 fixes (2 Dec 2026, commit
+  `9dda4b1`).** User approved the top three Sol upgrade-review items
+  (`docs/UPGRADE_SOL.md`). UP-01: window-first pagination in
+  `ListPlayers` / `ListArtifacts` / `ListSectsPaged` — `ListPlayers(0,10)`
+  gas 17,082,898 → **5,105,419** @N=150 (3.35x). UP-02: folded-name
+  index for `CreateCharacter` — registration gas 26,552,738 →
+  **11,356,406** @N=150 (2.34x; 20M crossover N≈103 → N≈340). UP-03:
+  equipped-slot index — `CountEquipped` and `GuardianPower` exactly
+  flat across artifact counts (2,457,692 / 7,248,490 at every K);
+  `Equip(1)` slope +94k → +9.3k/artifact. Honest residual: state-load
+  cost remains, so M1/M2 are not perfectly flat. Verified: fmt/lint
+  clean, **112/112 tests** (107 + 5 new), gnodev smoke 96/0/0.
+  Only the 4 changed packages re-submitted (players, artifacts, sects,
+  quests; rules/cultivation/techniques/crafting/world unchanged, types
+  live): 4/4 simulations OK, 4/4 broadcasts `success:true`,
+  consecutive heights 1561623–1561626, total gas 233,032,511.
+  Balance 96,570,100 → 96,170,100ugnot (spent 400,000). Still 9/9
+  parked afterwards. Full tx table: `docs/DEPLOYMENT.md`
+  § Re-submission #4.
 - **Earlier blockers, all resolved:** SSH auth from this VM to the VPS
   (root cause: ssh looks in `/root/.ssh/`, key at
   `/home/hatch/.ssh/id_ed25519` — pass `-i` + proxy wrapper); the

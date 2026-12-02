@@ -11,6 +11,10 @@ GPT-public group, 1x rate)
 no code changes, nothing touches the chain, keys, or wallets. All gas
 measurements ran on a LOCAL gnodev chain only.
 
+**Status (2 Dec 2026, ~07:56–08:20 WIB): UP-01 + UP-02 + UP-03 FIXED
+(commit `9dda4b1`, re-submitted to Onyx as re-submission #4) — see
+§ 6 "Fixed". UP-04/UP-05 and all other items remain open.**
+
 ## Verdict
 
 Yes — there is still meaningful upgrade headroom, and it is
@@ -573,3 +577,55 @@ Note: any fix round re-submits the changed packages to Onyx
 parked under gpao, so fixes land in the live version via
 re-submission as the same submitter). No re-submission was done
 in this round.
+
+## 6. Fixed — UP-01 + UP-02 + UP-03 (2 Dec 2026)
+
+User approved the top three items ("Gas, kerjain UP-01 + UP-02 +
+UP-03", 2 Dec 07:56 WIB). Code commit `9dda4b1` ("Implement UP-01
+window-first pagination, UP-02 name index, UP-03 equipped-slot
+index"); 7 files changed (players, artifacts, sects, quests + their
+tests). Only UP-01/02/03 — UP-04/UP-05 and all other items untouched.
+
+- **UP-01:** window-first pagination — `ListPlayers` slices
+  `order[offset:end]` and copies only the window; `ListArtifacts`
+  fetches only IDs `offset+1..end`; `ListSectsPaged` slices
+  `liveIDs[offset:end]` and deep-copies only window sects. Exact
+  semantics preserved (ordering, offset/limit, total). Tests:
+  `TestListPlayersWindowFirst`, `TestListArtifactsWindowFirst`,
+  `TestListSectsPagedWindowFirst` (differential vs raw state).
+- **UP-02:** folded-name index `names map[string]bool` in players
+  (keyed by the existing `foldName` helper) — one lookup + one insert
+  per registration; RT-01 semantics unchanged (same panic message).
+  Test: `TestNameIndexRetainsEarlyNames`.
+- **UP-03:** equipped-slot index `equipped map[address]map[string]int64`
+  in artifacts (owner → category → artifact ID), maintained in
+  Equip/Unequip/Transfer; new `EquippedList(addr)` feeds
+  `GuardianPower` directly; `ListByOwner` unchanged (UP-05 out of
+  scope). Test: `TestEquippedList`; GuardianPower values unchanged
+  (existing `TestGuardianPowerFormula`).
+
+Gas before → after (gnodev, same 150-key scenario as § 2;
+before `.redteam/runs/run-20261202-011135-upfix/measure.txt`, after
+`.redteam/runs/run-20261202-012209-upfix/measure.txt`, after-numbers
+reproduced identically in 3 runs):
+
+| Call | Before | After | Improvement |
+|---|---|---|---|
+| `ListPlayers(0,10)` @N=150 | 17,082,898 | 5,105,419 | 3.35x |
+| `CreateCharacter` @N=150 | 26,552,738 | 11,356,406 | 2.34x |
+| `ListArtifacts(0,10)` @K=15 | 4,058,175 | 3,524,917 | 1.15x (K=10→15: +480,228 → +25,300) |
+| `CountEquipped` @K=0→15 | 2,389,934 → 3,727,777 | 2,457,692 at every K | exactly flat (O(1)) |
+| `GuardianPower` @K=0→15 | 7,081,364 → 8,772,936 | 7,248,490 at every K | exactly flat (O(1)) |
+| `Equip(1)` @K=5→15 | 3,411,946 → 4,356,846 | 3,717,414 → 3,810,024 | slope +94k → +9.3k/artifact |
+| `ListSectsPaged(0,1)` @S=2 | 3,953,636 | 3,819,521 | S=1→S=2: +91,819 → +5,777 |
+
+Honest residual: reads/writes still carry state-load cost, so
+`ListPlayers`/`CreateCharacter` are not perfectly flat (slopes
+~15.7k and ~43k gas/player remain, vs ~95k/~146k before); the small
+fixed overhead at tiny N is real (`CreateCharacter` @N=0 costs ~288k
+more than before — the index insert). Verification: `gno fmt -diff`
+clean, lint clean, **112/112 tests** (107 + 5 new), gnodev smoke
+96/0/0. Re-submission #4 (players, artifacts, sects, quests only):
+4/4 `success:true`, heights 1561623–1561626, balance 96,570,100 →
+96,170,100ugnot; still 9/9 parked. Full table:
+`docs/DEPLOYMENT.md` § Re-submission #4.
