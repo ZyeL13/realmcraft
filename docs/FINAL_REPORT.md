@@ -195,6 +195,38 @@ All 9 txs `success:true`, verified individually via
 — the fresh submissions replaced the parked entries; gpao
 enablement still pending. The hourly gpao watch keeps running.
 
+## Re-submission #8 (3 Dec 2026)
+
+No code changes since #7 — identical code, re-submitted fresh to
+reset gpao's reoffer clock (same rationale as #2), after the 5th
+gpao stall notice (04:32 WIB 3 Dec). VPS HEAD verified `c54c609` =
+local code HEAD, tree md5-verified. Parked status checked FIRST
+via `vm/qinertpaths` at height 1,588,325: 9/9 parked, `types` live
+— no package was live. Simulated first (`-simulate only`, 9/9
+OK), then broadcast (`-simulate test`), same flags as `deploy.sh`
+(`KEY=realmcraft7`, empty password via `-insecure-password-stdin`,
+`GAS_WANTED=100000000`).
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| rules | `x0LceZg7zY1bN2V0QI67+szUcmIcNNgHVMlWNA+3gxk=` | 1588363 | 40,266,961 | PARKED (inert) |
+| players | `n+UBKE/X6t+4No2FyPXHO1yEYR/CKY0oSChWxREdunA=` | 1588364 | 68,929,383 | PARKED (inert) |
+| artifacts | `qnQIwPqVu+LdNmE9sk/TI2GJO97aDvbIrzxM35d2srQ=` | 1588365 | 81,055,318 | PARKED (inert) |
+| cultivation | `mck4JJ8vN7mlwubaVGtiuqzr/1mSlnVVJkz8oCis8ak=` | 1588366 | 35,030,258 | PARKED (inert) |
+| techniques | `xhnE0si4xNtp47ATXTesJVfpNPjlbMprBWKal2q1z3E=` | 1588367 | 42,101,408 | PARKED (inert) |
+| sects | `qRlxWbqo5sKmpZ49aGk4k8ifkQWqZvceSxpRvpqIf8U=` | 1588368 | 80,910,599 | PARKED (inert) |
+| crafting | `NKa4VsidQHwMMaghcTADwe00tpEIAxcvpsCMNADcZdk=` | 1588369 | 39,740,492 | PARKED (inert) |
+| quests | `MYAUitawhCnzKdTZ+jWKr0DZcsftux9unv3fKLe8dmE=` | 1588370 | 65,759,233 | PARKED (inert) |
+| world | `ehUpF8zRGw6XohWAh0ODefr9pUWO1RZo3185ZXvOdWQ=` | 1588371 | 65,559,326 | PARKED (inert) |
+
+All 9 txs `success:true`, verified individually via
+`/tx?hash=` (height + `success:true` in the `Log` field +
+`GasUsed`). Heights 1588363–1588371, consecutive. Total gas used
+519,352,978. Balance 94,370,100 → **93,470,100ugnot** (spent
+900,000ugnot = 9 × 100,000 fee). Still **9/9 parked** afterwards
+— the fresh submissions replaced the parked entries; gpao
+enablement still pending. The hourly gpao watch keeps running.
+
 ## Docs updated
 
 - `docs/UPGRADE_SOL.md` — "Fixed" sections §8 (Batch A) and §9
@@ -204,6 +236,8 @@ enablement still pending. The hourly gpao watch keeps running.
   technique lines, UP-15 covered note.
 - `docs/DEPLOYMENT.md` — "Re-submission #7" section with the tx
   table.
+- `docs/DEPLOYMENT.md` — "Re-submission #8" section with the tx
+  table (3 Dec 2026, no code changes, fresh-submission retry).
 - `docs/TUTORIAL.md` — unchanged (it already documents "Power 25"
   for Ember Blade; no Batch B fix changes a player-facing
   instruction, message, or route it documents).

@@ -848,6 +848,48 @@ entries; gpao enablement still pending. The hourly gpao watch
 keeps running. This completes UP-01 through UP-23: every item in
 the Sol upgrade review is now fixed or verified covered.
 
+### Re-submission #8 — fresh-submission retry, no code changes (3 Dec 2026)
+
+User tapped "Gas, resubmit #8" after the 5th gpao stall notice
+(04:32 WIB 3 Dec; 12h window 17:32 2 Dec – 04:32 3 Dec, all 9/9
+parked). No code changes since re-submission #7 — identical code,
+re-submitted fresh to reset gpao's reoffer clock (same rationale as
+re-submission #2, which followed the same pattern after stall
+notices).
+
+Pre-checks: VPS HEAD verified `c54c609` = local code HEAD, tree
+md5-verified (`docs/DEPLOYMENT.md`, `realms/r1-world/world.gno`,
+`p/game_rules/rules.gno` identical); parked status checked FIRST
+via `vm/qinertpaths` at height 1,588,325: 9/9 parked, `types` live
+— no package was live. Balance 94,370,100ugnot. Simulated first
+(`-simulate only`, 9/9 OK), then broadcast (`-simulate test`),
+same flags as `deploy.sh` (`KEY=realmcraft7`, empty password via
+`-insecure-password-stdin`, `GAS_WANTED=100000000`). Script
+`.redteam/runs/resubmit8.sh` (kept under the workspace, not /tmp —
+the /tmp-full lesson from the #7 round); broadcast log
+`/root/resubmit8-broadcast.log`.
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| rules | `x0LceZg7zY1bN2V0QI67+szUcmIcNNgHVMlWNA+3gxk=` | 1588363 | 40,266,961 | PARKED (inert) |
+| players | `n+UBKE/X6t+4No2FyPXHO1yEYR/CKY0oSChWxREdunA=` | 1588364 | 68,929,383 | PARKED (inert) |
+| artifacts | `qnQIwPqVu+LdNmE9sk/TI2GJO97aDvbIrzxM35d2srQ=` | 1588365 | 81,055,318 | PARKED (inert) |
+| cultivation | `mck4JJ8vN7mlwubaVGtiuqzr/1mSlnVVJkz8oCis8ak=` | 1588366 | 35,030,258 | PARKED (inert) |
+| techniques | `xhnE0si4xNtp47ATXTesJVfpNPjlbMprBWKal2q1z3E=` | 1588367 | 42,101,408 | PARKED (inert) |
+| sects | `qRlxWbqo5sKmpZ49aGk4k8ifkQWqZvceSxpRvpqIf8U=` | 1588368 | 80,910,599 | PARKED (inert) |
+| crafting | `NKa4VsidQHwMMaghcTADwe00tpEIAxcvpsCMNADcZdk=` | 1588369 | 39,740,492 | PARKED (inert) |
+| quests | `MYAUitawhCnzKdTZ+jWKr0DZcsftux9unv3fKLe8dmE=` | 1588370 | 65,759,233 | PARKED (inert) |
+| world | `ehUpF8zRGw6XohWAh0ODefr9pUWO1RZo3185ZXvOdWQ=` | 1588371 | 65,559,326 | PARKED (inert) |
+
+All 9 txs `success:true`, verified individually via `/tx?hash=`
+(height + `success:true` in the `Log` field + `GasUsed` — all
+match). Heights 1588363–1588371, consecutive (no other submitters'
+txs in between). Total gas used 519,352,978. Balance 94,370,100 →
+93,470,100ugnot (spent 900,000ugnot = 9 × 100,000 fee). Still 9/9
+parked afterwards — the fresh submissions replaced the parked
+entries; gpao enablement still pending. The hourly gpao watch
+keeps running.
+
 ### Re-check activation (do this before claiming anything live)
 
 ```bash
