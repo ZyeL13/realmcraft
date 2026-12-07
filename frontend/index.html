@@ -322,10 +322,12 @@
       <code>/leaderboard</code>. The character, guardian, and leaderboard
       panels on this page also query the quests realm
       (<code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests</code> route
-      <code>player/&lt;address&gt;</code>) and the techniques realm
-      (<code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques</code> route
       <code>player/&lt;address&gt;</code>) directly for per-quest and
-      per-technique detail the world dashboard only summarises as counts.</p>
+      guardian detail the world dashboard only summarises as counts.
+      Per-technique detail comes from the world route
+      <code>/player/&lt;address&gt;/techniques</code> instead — the
+      techniques realm itself is not queried directly (its home page
+      lists the library as a table this page does not parse).</p>
   </section>
 
   <section id="play">

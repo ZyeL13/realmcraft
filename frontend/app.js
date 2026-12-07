@@ -64,7 +64,6 @@
   };
   var WORLD_PKG = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world";
   var QUESTS_PKG = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests";
-  var TECHNIQUES_PKG = "gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques";
   var KEY_NAME = "wanderer";
 
   var STAGES = ["Mortal", "Body Tempering", "Qi Gathering",
