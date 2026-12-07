@@ -209,8 +209,14 @@
       if (/^## Learned/.test(line)) { section = "learned"; return; }
       if (/^## Library/.test(line)) { section = "library"; return; }
       if (section === "learned") {
-        var lm = line.match(/^- \*\*(.+?)\*\* — level (\d+)\/(\d+)$/);
-        if (lm) out.learned.push({ name: lm[1], level: parseInt(lm[2], 10), max: parseInt(lm[3], 10) });
+        // UP-21 emitter format (world renderTechniques, same as the
+        // techniques realm player page): "- **Name** (`id`) — level N/M
+        // — K spirit per level — level up with `LearnTechnique("id")`"
+        // while below max, "— max level" at max. The LearnTechnique id
+        // must match the backticked id (\2): a line whose ids disagree
+        // is not a learned technique, it is a corrupt/drifted line.
+        var lm = line.match(/^- \*\*(.+?)\*\* \(`(.+?)`\) — level (\d+)\/(\d+) — \d+ spirit per level — (?:level up with `LearnTechnique\("\2"\)`|max level)$/);
+        if (lm) out.learned.push({ id: lm[2], name: lm[1], level: parseInt(lm[3], 10), max: parseInt(lm[4], 10) });
       } else if (section === "library") {
         // Render emits sect-bound arts as ", sect-bound (registered per
         // sect)" with NO sect number: binding lives in the per-sect
