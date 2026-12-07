@@ -1,0 +1,8 @@
+# RealmCraft .gitignore
+# .toolchain/ holds the built gno/gnokey/gnodev v1.8.0 binaries (142 MB,
+# rebuildable from gnolang/gno tag v1.8.0 with Go 1.25.9) — excluded.
+.toolchain/
+# .smoke-runs/ is intentionally TRACKED: the gnodev smoke evidence
+# (run logs + transcripts, ~340 KB total) is part of the verification record.
+# gnodev chain data lives in a temp dir created by scripts/smoke-gnodev.sh
+# and is never written into this repo.
