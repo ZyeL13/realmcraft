@@ -1,431 +1,545 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RealmCraft — A Cultivation RPG on Gno.land</title>
+<title>RealmCraft — The First Ascendant</title>
 <style>
+  @font-face {
+    font-family: "Press Start 2P";
+    src: url("assets/fonts/press-start-2p-latin.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+
   :root {
-    --bg: #0d0a14;
-    --bg2: #171226;
-    --card: #1d1730;
-    --gold: #c9a227;
-    --gold-dim: #8f7420;
-    --ink: #e8e0d0;
-    --muted: #a99f8a;
-    --red: #c0392b;
-    --green: #4caf7d;
-    --amber: #d99a2b;
-    --border: #3a2f55;
+    --rc-ink: #0d0b08;
+    --rc-panel: #171310;
+    --rc-panel-2: #1f1813;
+    --rc-panel-line: #3a2f24;
+    --rc-gold: #d9a441;
+    --rc-gold-bright: #f2c14e;
+    --rc-gold-dim: #8a6a2f;
+    --rc-parchment: #e8dcc0;
+    --rc-parchment-dim: #b3a586;
+    --rc-ember: #c65a2e;
+    --rc-jade: #6fae7e;
+    --rc-azure: #5b8fb0;
+    --rc-crimson: #a63a3a;
+    --rc-violet: #b08fc7;
+    --rc-unknown: #e0a83c;
+    --tile: 32px;
   }
+  @media (min-width: 1024px) {
+    :root { --tile: 48px; }
+  }
+
   * { box-sizing: border-box; }
+  html { background: var(--rc-ink); }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font-family: Georgia, 'Times New Roman', serif; line-height: 1.6;
+    margin: 0;
+    background: var(--rc-ink);
+    color: var(--rc-parchment);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    line-height: 1.5;
+    padding: 12px;
   }
-  header {
-    background: linear-gradient(180deg, #241a3d, var(--bg));
-    border-bottom: 1px solid var(--border);
-    padding: 3rem 1.25rem 2rem; text-align: center;
+  body.demo { padding-top: 52px; }
+  main, header.site-head, footer { max-width: 1200px; margin: 0 auto; }
+  h1, h2, h3, .display {
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-weight: 400;
+    color: var(--rc-gold);
+    line-height: 1.6;
   }
-  header h1 { margin: 0; font-size: 2.6rem; letter-spacing: .12em; color: var(--gold); }
-  header p { margin: .5rem auto 0; max-width: 640px; color: var(--muted); font-style: italic; }
-  main { max-width: 920px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
-  section { margin-bottom: 2.5rem; }
-  h2 { color: var(--gold); border-bottom: 1px solid var(--border); padding-bottom: .35rem; letter-spacing: .06em; }
-  h3 { color: var(--gold); margin-bottom: .3rem; }
-  .banner {
-    border: 1px solid var(--red); background: #2a1210; color: #f0c9c2;
-    padding: 1rem 1.25rem; border-radius: 8px; margin-bottom: 2rem;
+  h1 { font-size: 18px; margin: 8px 0 4px; }
+  h2 { font-size: 13px; margin: 24px 0 8px; }
+  h3 { font-size: 10px; margin: 16px 0 8px; color: var(--rc-parchment); }
+  p { margin: 8px 0; }
+  a { color: var(--rc-gold-bright); }
+  img { image-rendering: pixelated; }
+  .num { font-variant-numeric: tabular-nums; }
+  body.demo .num { color: var(--rc-ember); }
+
+  /* ---- DEMO treatment (00 §7) ---- */
+  .demo-ribbon {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 20;
+    background: var(--rc-ember);
+    color: var(--rc-ink);
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 10px;
+    text-align: center;
+    padding: 12px 8px;
+    letter-spacing: 1px;
   }
-  .banner strong { color: #ff8a7a; letter-spacing: .08em; }
-  .banner.local { border-color: var(--amber); background: #2a2110; color: #f0dfc2; }
-  .banner.local strong { color: #ffce7a; }
-  .banner.live { border-color: var(--green); background: #10241a; color: #c9ecd6; }
-  .banner.live strong { color: #7ddba4; }
-  .banner.unknown { border-color: var(--border); background: var(--bg2); color: var(--muted); }
-  .banner.unknown strong { color: var(--gold); }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.25rem; margin: .75rem 0; }
-  table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { color: var(--gold); }
-  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .88em; color: #ffd97a; }
-  pre {
-    background: #0a0712; border: 1px solid var(--border); border-radius: 8px;
-    padding: 1rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
-    font-size: .88rem; line-height: 1.5; margin: .5rem 0;
+  .watermark {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    overflow: hidden;
   }
-  pre.cmd { position: relative; }
-  .cmdrow { display: flex; gap: .5rem; align-items: flex-start; }
-  .cmdrow pre { flex: 1; margin: 0; }
-  button {
-    background: var(--gold); color: #1a1206; border: none; border-radius: 6px;
-    padding: .45rem .9rem; font-weight: bold; cursor: pointer; font-family: inherit;
+  .watermark span {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 220%;
+    text-align: center;
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 28px;
+    color: var(--rc-ember);
+    opacity: .08;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    letter-spacing: 12px;
     white-space: nowrap;
   }
-  button:hover { background: #ddb93a; }
-  button:disabled { background: #4a4258; color: #8f887a; cursor: not-allowed; }
-  button.ghost { background: transparent; color: var(--gold); border: 1px solid var(--gold-dim); }
-  button.ghost:disabled { color: #6f6a5e; border-color: #4a4258; }
-  button.active-preset { outline: 2px solid #ffd97a; }
-  input[type=text] {
-    background: #0a0712; color: var(--ink); border: 1px solid var(--border);
-    border-radius: 6px; padding: .5rem .7rem; font-family: ui-monospace, monospace;
-    width: 100%; max-width: 420px;
+
+  /* ---- banner (never decorative, never collapsed) ---- */
+  .banner {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    border: 2px solid var(--rc-ember);
+    background: var(--rc-panel);
+    padding: 12px;
+    margin: 0 auto 16px;
+    max-width: 1200px;
   }
-  input[type=text].wide { max-width: 560px; }
-  .muted { color: var(--muted); font-size: .92rem; }
-  .ok { color: var(--green); }
-  .bad { color: #ff8a7a; }
-  .warn { color: #ffce7a; }
-  .pill {
-    display: inline-block; border: 1px solid var(--gold-dim); color: var(--gold);
-    border-radius: 999px; padding: .05rem .6rem; font-size: .8rem; margin-right: .3rem;
+  .banner h2 { margin: 0 0 4px; font-size: 11px; }
+  .banner p { margin: 0; font-size: 14px; color: var(--rc-parchment); }
+  .banner-sigil { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+  .banner--unreachable { border-color: var(--rc-ember); }
+  .banner--unreachable h2 { color: var(--rc-ember); }
+  .banner--parked { border-color: var(--rc-ember); }
+  .banner--parked h2 { color: var(--rc-ember); }
+  .banner--live { border-color: var(--rc-jade); }
+  .banner--live h2 { color: var(--rc-jade); }
+  .banner--unknown { border-style: dashed; border-color: var(--rc-unknown); }
+  .banner--unknown h2 { color: var(--rc-unknown); }
+
+  /* ---- header / endpoint switcher ---- */
+  .site-head { margin-bottom: 8px; }
+  .tagline { color: var(--rc-parchment-dim); margin: 0 0 16px; font-style: italic; }
+  .endpoint {
+    border: 2px solid var(--rc-panel-line);
+    background: var(--rc-panel);
+    padding: 12px;
   }
-  footer { border-top: 1px solid var(--border); padding: 1.5rem; text-align: center; color: var(--muted); font-size: .9rem; }
-  a { color: #e0b93c; }
-  /* Checklist + journey states: only ever set from parsed Render output. */
-  ul.checklist, ol.journey { list-style: none; padding-left: 0; }
-  ul.checklist li, ol.journey li {
-    padding: .45rem .6rem; margin: .3rem 0; border: 1px solid var(--border);
-    border-radius: 6px; background: #0a0712;
+  .endpoint label {
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 9px;
+    color: var(--rc-gold);
+    display: block;
+    margin-bottom: 8px;
   }
-  ul.checklist li.done, ol.journey li.done { border-color: var(--green); }
-  ul.checklist li.todo, ol.journey li.todo { border-color: var(--border); }
-  ul.checklist li.unknown, ol.journey li.unknown { border-color: var(--amber); }
-  .mark { font-weight: bold; margin-right: .5rem; }
-  li.done .mark { color: var(--green); }
-  li.todo .mark { color: var(--muted); }
-  li.unknown .mark { color: var(--amber); }
-  .item-note { display: block; color: var(--muted); font-size: .88rem; margin-top: .15rem; }
-  .endpoint-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
-  .endpoint-row input[type=text] { flex: 1; min-width: 260px; }
-  details { margin: .5rem 0; }
-  details summary { cursor: pointer; color: var(--gold); }
-  .pager { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; }
-  .pager span { color: var(--muted); }
+  .endpoint-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .endpoint-row input[type="url"], .endpoint-row input[type="text"] {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+  .ep-status { font-size: 13px; color: var(--rc-parchment-dim); margin: 8px 0 0; }
+  .ep-status .ok { color: var(--rc-jade); }
+  .ep-status .bad { color: var(--rc-ember); }
+
+  input[type="text"], input[type="url"] {
+    background: var(--rc-ink);
+    color: var(--rc-parchment);
+    border: 2px solid var(--rc-panel-line);
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    border-radius: 0;
+  }
+  input[type="text"]:focus, input[type="url"]:focus {
+    outline: 2px solid var(--rc-gold);
+    outline-offset: 0;
+    border-color: var(--rc-gold);
+  }
+
+  /* ---- buttons: 44px minimum touch target ---- */
+  .btn {
+    display: inline-block;
+    min-height: 44px;
+    padding: 12px 16px;
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 10px;
+    line-height: 1.4;
+    color: var(--rc-ink);
+    background: var(--rc-gold);
+    border: 2px solid var(--rc-gold-bright);
+    cursor: pointer;
+    border-radius: 0;
+    text-align: center;
+  }
+  .btn:hover:not(:disabled) { background: var(--rc-gold-bright); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.secondary {
+    background: transparent;
+    color: var(--rc-parchment);
+    border-color: var(--rc-panel-line);
+  }
+  .btn.secondary:hover:not(:disabled) { border-color: var(--rc-gold); background: transparent; }
+  .btn.active { background: var(--rc-gold-bright); border-color: var(--rc-gold-bright); }
+  .btn.small { min-height: 36px; padding: 8px 12px; font-size: 9px; }
+
+  /* ---- panels ---- */
+  .panel {
+    border: 2px solid var(--rc-panel-line);
+    background: var(--rc-panel);
+    padding: 16px;
+    margin: 16px 0;
+  }
+  .panel h2 { margin-top: 0; }
+  .panel h3 { margin-top: 16px; }
+  .fact { margin: 4px 0; }
+  .fact .lack { color: var(--rc-crimson); }
+  .note { font-size: 13px; color: var(--rc-parchment-dim); }
+  .tag {
+    display: inline-block;
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 8px;
+    padding: 4px 6px;
+    border: 1px solid var(--rc-gold-dim);
+    color: var(--rc-gold);
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .tag.jade { border-color: var(--rc-jade); color: var(--rc-jade); }
+  .tag.crimson { border-color: var(--rc-crimson); color: var(--rc-crimson); }
+
+  /* ---- world map ---- */
+  .totals { font-size: 14px; color: var(--rc-parchment-dim); }
+  .map-scroll { overflow: auto; border: 2px solid var(--rc-panel-line); background: var(--rc-panel); }
+  .map-frame {
+    display: grid;
+    grid-template-columns: repeat(18, var(--tile));
+    grid-template-rows: repeat(12, var(--tile));
+    position: relative;
+    width: calc(18 * var(--tile));
+    height: calc(12 * var(--tile));
+  }
+  .tile {
+    width: var(--tile);
+    height: var(--tile);
+    background-image: url("assets/rc-tileset-world.png");
+    background-size: 400% 600%;
+    background-repeat: no-repeat;
+  }
+  .tile.frame {
+    background-image: url("assets/rc-tileset-frame.png");
+    background-size: 400% 100%;
+  }
+  .node {
+    position: absolute;
+    width: 48px; height: 48px;
+    transform: translate(-50%, -50%);
+    background: transparent;
+    border: 2px solid transparent;
+    padding: 0;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .node img { width: 32px; height: 32px; display: block; margin: 6px auto 0; }
+  .node-label {
+    position: absolute;
+    top: 50px; left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 7px;
+    color: var(--rc-parchment);
+    background: var(--rc-ink);
+    border: 1px solid var(--rc-panel-line);
+    padding: 3px 5px;
+    z-index: 3;
+  }
+  .node.selected { border-color: var(--rc-gold-bright); background: rgba(242, 193, 78, .15); }
+  .node:focus-visible { outline: 2px solid var(--rc-gold-bright); outline-offset: 2px; }
+  .map-selected { margin: 16px 0; }
+  .map-selected h3 { margin-top: 0; }
+  .char-chip {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    border: 2px solid var(--rc-panel-line);
+    background: var(--rc-panel);
+    padding: 8px 12px;
+    margin: 16px 0;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    color: var(--rc-parchment);
+    font-family: Georgia, serif;
+    font-size: 15px;
+  }
+  .char-chip:hover { border-color: var(--rc-gold); }
+  .char-chip img { width: 48px; height: 48px; flex: none; }
+  .char-chip .who { flex: 1; min-width: 0; }
+  .char-chip .name { font-family: "Press Start 2P", ui-monospace, monospace; font-size: 10px; color: var(--rc-gold); }
+  .char-chip .stage { color: var(--rc-parchment-dim); font-size: 13px; }
+
+  /* ---- location ---- */
+  dl.loc-facts { margin: 12px 0; }
+  dl.loc-facts dt {
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 9px;
+    color: var(--rc-gold);
+    margin-top: 12px;
+  }
+  dl.loc-facts dd { margin: 4px 0 0; }
+  .loc-facts .mat-line { display: flex; align-items: center; gap: 8px; }
+  .loc-facts .mat-line img { width: 16px; height: 16px; }
+  .gate { margin: 16px 0; padding: 12px; border: 2px solid var(--rc-panel-line); }
+  .gate.ok { border-color: var(--rc-jade); }
+  .gate.ok .gate-head { color: var(--rc-jade); }
+  .gate.locked { border-color: var(--rc-crimson); }
+  .gate.locked .gate-head { color: var(--rc-crimson); }
+  .gate-head { font-family: "Press Start 2P", ui-monospace, monospace; font-size: 10px; margin: 0 0 4px; }
+  .gate p { margin: 4px 0 0; }
+
+  /* ---- command card (the terminal-loop ritual) ---- */
+  .cmd {
+    border: 2px solid var(--rc-panel-line);
+    background: var(--rc-panel-2);
+    padding: 12px;
+    margin: 16px 0;
+  }
+  .cmd.copied-flash { border-color: var(--rc-gold-bright); }
+  .cmd h3 { margin-top: 0; display: flex; align-items: center; gap: 8px; }
+  .cmd h3 img { width: 16px; height: 16px; }
+  .cmd pre {
+    background: var(--rc-ink);
+    color: var(--rc-parchment);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 12px;
+    margin: 8px 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+    border: 1px solid var(--rc-panel-line);
+  }
+  .cmd .key-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .cmd .key-row label { font-size: 13px; color: var(--rc-parchment-dim); }
+  .cmd .key-row input { width: 160px; }
+  .cmd .cmd-note { font-size: 13px; color: var(--rc-parchment-dim); margin: 8px 0 0; }
+  .cmd .cmd-note.copied-ok { color: var(--rc-jade); }
+  .cmd .cmd-note.inert { color: var(--rc-unknown); }
+  .consult-status { font-size: 13px; color: var(--rc-parchment-dim); margin: 8px 0 0; }
+  .consult-status .changed-line { color: var(--rc-gold-bright); }
+  .consult-status .nothing-line { color: var(--rc-jade); }
+
+  /* ---- unknown state (designed, amber) ---- */
+  .unknown-box {
+    border: 2px dashed var(--rc-unknown);
+    padding: 12px;
+    margin: 16px 0;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .unknown-box .q {
+    flex: none;
+    width: 24px; height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--rc-unknown);
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 12px;
+  }
+  .unknown-box p { margin: 0; font-size: 14px; }
+  .unknown-box .why { color: var(--rc-parchment-dim); font-size: 13px; }
+
+  /* ---- character ---- */
+  .portrait-row { display: flex; gap: 16px; align-items: flex-start; }
+  .portrait-row img.portrait { width: 96px; height: 96px; flex: none; }
+  .sprite {
+    width: 48px; height: 72px;
+    flex: none;
+    background-image: url("assets/rc-char-wanderer.png");
+    background-size: 528px 216px;
+    background-position: 0 0;
+    animation: sprite-idle 1s steps(1) infinite;
+    align-self: flex-end;
+  }
+  @keyframes sprite-idle {
+    0%, 49.9% { background-position: 0 0; }
+    50%, 100% { background-position: -48px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sprite { animation: none; }
+  }
+  .who .name { font-family: "Press Start 2P", ui-monospace, monospace; font-size: 13px; color: var(--rc-gold); }
+  .who .stage { color: var(--rc-parchment); margin-top: 8px; }
+  .who .sect { color: var(--rc-parchment-dim); font-size: 14px; }
+  .vital { margin: 12px 0; }
+  .vital .lab { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .vital .lab img { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+  .bar { display: flex; gap: 2px; }
+  .bar i { display: block; width: 4px; height: 12px; background: var(--rc-panel-line); }
+  .bar.hp i.on { background: var(--rc-ember); }
+  .bar.sp i.on { background: var(--rc-azure); }
+  .bar.xp i.on { background: var(--rc-gold); }
+  .bar.changed i.on { background: var(--rc-gold-bright); }
+  .changed { color: var(--rc-gold-bright); }
+  .numrow { font-size: 14px; color: var(--rc-parchment-dim); margin: 12px 0 0; }
+  .mats { display: flex; flex-wrap: wrap; gap: 8px; }
+  .mat {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--rc-panel-line);
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  .mat img { width: 16px; height: 16px; }
+  .mat.zero { opacity: .55; }
+  .mat.changed { border-color: var(--rc-gold-bright); color: var(--rc-gold-bright); }
+  ul.check { list-style: none; padding: 0; margin: 8px 0; }
+  ul.check li { margin: 8px 0; font-size: 15px; }
+  ul.check .st-done { color: var(--rc-jade); }
+  ul.check .st-todo { color: var(--rc-parchment-dim); }
+  ul.check .st-unk { color: var(--rc-unknown); }
+  ul.check .why { display: block; font-size: 13px; color: var(--rc-parchment-dim); margin: 2px 0 0 24px; }
+  ul.check .note { display: block; font-size: 13px; color: var(--rc-parchment-dim); margin: 2px 0 0 24px; }
+  .tech { border-top: 1px solid var(--rc-panel-line); padding: 8px 0; }
+  .tech:first-of-type { border-top: none; }
+  .tech .tname { font-size: 15px; }
+  .tech .tmeta { font-size: 13px; color: var(--rc-parchment-dim); margin-top: 4px; }
+  .tech .bar { margin-top: 6px; }
+  .addr-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .addr-form input { flex: 1 1 260px; min-width: 0; }
+  .addr-note { font-size: 13px; color: var(--rc-parchment-dim); }
+  .addr-note.error { color: var(--rc-crimson); }
+
+  /* ---- advanced disclosure ---- */
+  details.advanced { border: 2px solid var(--rc-panel-line); background: var(--rc-panel); margin: 24px 0; }
+  details.advanced summary {
+    cursor: pointer;
+    padding: 12px;
+    font-family: "Press Start 2P", ui-monospace, monospace;
+    font-size: 9px;
+    color: var(--rc-gold);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  details.advanced pre {
+    margin: 0;
+    padding: 12px;
+    border-top: 1px solid var(--rc-panel-line);
+    background: var(--rc-ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--rc-parchment);
+    max-height: 320px;
+    overflow: auto;
+  }
+
+  footer { border-top: 2px solid var(--rc-panel-line); margin-top: 32px; padding: 16px 0; }
+  footer p { font-size: 13px; color: var(--rc-parchment-dim); }
+
+  .view[hidden] { display: none; }
+
+  @media (min-width: 640px) {
+    body { padding: 16px; }
+  }
+  @media (min-width: 1024px) {
+    body { padding: 24px; }
+    .char-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    .map-layout { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
+  }
+  @media (min-width: 1280px) {
+    body { padding: 32px; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>REALMCRAFT</h1>
-  <p>A cultivation RPG on Gno.land. One character per soul — harvest, cultivate,
-  break through, forge living artifacts, learn techniques, found sects, complete quests.</p>
-</header>
-<main>
 
-  <div class="banner unknown" id="deploy-banner">
-    <strong id="banner-head">CHECKING THE CHAIN…</strong>
-    <span id="banner-text">Asking the RPC which chain this is and whether RealmCraft is deployed on it.</span>
+<div id="demo-ribbon" class="demo-ribbon" hidden>DEMO — SAMPLE DATA, NOT THE CHAIN</div>
+<div id="demo-watermark" class="watermark" aria-hidden="true" hidden><span>DEMO&nbsp;&nbsp;DEMO&nbsp;&nbsp;DEMO&nbsp;&nbsp;DEMO&nbsp;&nbsp;DEMO</span></div>
+
+<div id="deploy-banner" class="banner banner--unknown" role="status">
+  <img id="banner-sigil" class="banner-sigil" src="assets/rc-icon-banner-unknown.png" alt="" width="16" height="16">
+  <div>
+    <h2 id="banner-head">DEPLOYMENT UNKNOWN</h2>
+    <p id="banner-text">The deployment state could not be determined.</p>
   </div>
+</div>
 
-  <section id="endpoint">
-    <h2>Which Chain Am I Talking To?</h2>
-    <p class="muted">Every panel on this page queries the RPC below — nothing is
-    simulated and no sample player data is ever shown as chain state. Pick a
-    preset, paste a custom RPC URL, or share a link with <code>?rpc=&lt;url&gt;</code>.
-    The banner above always names the chain the page is actually talking to
-    (chain-id + height, read live from <code>/status</code>).</p>
+<header class="site-head">
+  <h1>RealmCraft</h1>
+  <p class="tagline">The First Ascendant — a cultivation RPG on Gno.land</p>
+  <div class="endpoint" id="endpoint-box">
+    <label for="ep-custom">Chain</label>
     <div class="endpoint-row">
-      <button id="preset-local">Local gnodev</button>
-      <button id="preset-onyx">Onyx testnet</button>
-      <input type="text" class="wide" id="rpc-input" value="http://127.0.0.1:26657"
-        aria-label="RPC endpoint URL">
-      <button id="rpc-apply">Use this RPC</button>
+      <button type="button" class="btn small" id="ep-local">Local gnodev</button>
+      <button type="button" class="btn small" id="ep-onyx">Onyx testnet</button>
+      <input type="url" id="ep-custom" placeholder="Custom RPC URL, e.g. http://127.0.0.1:26657" aria-label="Custom RPC URL">
+      <button type="button" class="btn small secondary" id="ep-apply">Apply</button>
     </div>
-    <p>Chain: <span id="chain-status">loading…</span></p>
-    <p class="muted" id="chain-note">Default is the local gnodev chain
-    (<code>http://127.0.0.1:26657</code>), the Phase-3 smoke-test target.
-    Onyx testnet: <code>https://rpc.onyx.testnets.gno.land:443</code>
-    (chain-id <code>onyx-1</code>).</p>
-  </section>
+    <p id="ep-status" class="ep-status">The chain has not answered yet.</p>
+  </div>
+</header>
 
-  <section id="character">
-    <h2>My Character — First Steps</h2>
-    <p class="muted">Paste your <code>g1…</code> address. Everything below comes
-    from parsing the world realm's Render output for that address — never from
-    sample data. If the address has no character, the page shows the exact
-    <code>CreateCharacter</code> command instead of fake progress.</p>
-    <div class="endpoint-row">
-      <input type="text" class="wide" id="addr-input" placeholder="g1…" aria-label="Your gno address">
-      <button id="load-char">Load my character</button>
-      <button class="ghost" id="refresh-char">Refresh</button>
-    </div>
-    <p id="char-status" class="muted">No character loaded yet.</p>
-
-    <div id="nochar-box" class="card" hidden>
-      <h3>No character for this address</h3>
-      <p>The chain says <code>Unknown cultivator</code> for this address. Create one
-      with this exact command (uses the RPC + chain-id selected above; replace
-      <code>wanderer</code> with your key name and <code>YourName</code> with a
-      2–24 character name):</p>
-      <div class="cmdrow"><pre class="cmd" id="nochar-cmd"></pre><button class="copy-btn">Copy</button></div>
-      <p class="muted">This page has no wallet and never signs anything — the
-      command runs in your own terminal with <code>gnokey</code>.</p>
-    </div>
-
-    <div id="char-box" hidden>
-      <h3 id="char-name">—</h3>
-      <p id="char-summary" class="muted"></p>
-
-      <h3>First-steps checklist</h3>
-      <p class="muted">Each ✓ / ○ / ? comes from the Render output quoted in
-      “Raw Render output” below. “?” means the chain does not expose that fact
-      through Render — the page says so instead of guessing.</p>
-      <ul class="checklist" id="checklist"></ul>
-
-      <h3>The journey — 9 steps</h3>
-      <ol class="journey" id="journey"></ol>
-
-      <h3>Techniques</h3>
-      <div id="tech-panel" class="card">
-        <p class="muted">Not loaded yet.</p>
-      </div>
-
-      <details>
-        <summary>Raw Render output (what the chain actually returned)</summary>
-        <pre id="player-raw">—</pre>
-      </details>
-    </div>
-  </section>
-
-  <section id="guardian">
-    <h2>The Ashen Guardian</h2>
-    <p class="muted">The guardian encounter as the chain exposes it today: a real
-    <code>FightGuardian()</code> function on the quests realm
-    (<code>realms/r8-quests/quests.gno</code>) — a deterministic roll, not a
-    stage + spirit gate. Each attempt costs 30 spirit + 1 Spirit Herb, with
-    a 15-block cooldown; defeat costs 20 HP (never below 1), victory
-    restores HP to full and grants the quest reward once. The panel below
-    reads the live guardian record (attempts, victories, defeats, last
-    outcome, best power, win chance) from the quests realm Render
-    <code>player/&lt;address&gt;</code>, and the copyable command below is
-    the real <code>FightGuardian</code> call. Do not use
-    <code>CompleteQuest ashen-guardian</code> to fight — it panics unless
-    the guardian is already defeated.</p>
-    <div class="card" id="guardian-panel">
-      <p class="muted">Load a character above to see your guardian status.</p>
-    </div>
-    <div class="card">
-      <h3>Face the guardian (exact command)</h3>
-      <p class="muted">Calls <code>FightGuardian</code> (no arguments) on the
-      quests realm. Requires Qi Gathering stage, ≥ 30 spirit, and ≥ 1
-      Spirit Herb per attempt; attempts are 15 blocks apart. Victory
-      grants 150 XP, a Spirit Stone, rep +10, and restores HP to full;
-      defeat costs 20 HP (never below 1). Run it with the key whose
-      address you loaded above — this page has no wallet and sends no
-      transaction itself.</p>
-      <div class="cmdrow"><pre class="cmd" id="guardian-cmd"></pre><button class="copy-btn">Copy</button></div>
-      <p class="muted" id="guardian-cmd-note"></p>
-    </div>
-  </section>
-
-  <section id="leaderboard-section">
-    <h2>Leaderboard — Top Cultivators</h2>
-    <p class="muted">Read live from Render <code>/leaderboard</code> (top 10 by XP).
-    The world Render also serves <code>/leaderboard/&lt;offset&gt;</code> —
-    the page of 10 starting at that offset, with the total — so the
-    buttons below page through real pages: “Next” enables exactly when
-    the loaded page does not reach the total, “Prev” when a previous page
-    exists. A chain whose world realm predates the Phase-3 route answers
-    <code>leaderboard/&lt;offset&gt;</code> with the “mists shift”
-    unknown-path page, and the panel says so instead of paging.</p>
-    <div class="pager">
-      <button id="lb-prev">← Prev</button>
-      <span id="lb-page-label">Page 1</span>
-      <button id="lb-next">Next →</button>
-      <button class="ghost" id="lb-refresh">Refresh</button>
-    </div>
-    <div class="card" id="lb-list"><p class="muted">Loading…</p></div>
-    <p class="muted" id="lb-note"></p>
-  </section>
-
-  <section id="world">
+<main>
+  <section id="view-map" class="view" aria-label="World map">
     <h2>The World</h2>
-    <p>You begin as a <strong>Mortal</strong> and climb eight stages to
-    <strong>Ascendant</strong>: Mortal → Body Tempering → Qi Gathering →
-    Foundation Establishment → Golden Core → Nascent Soul → Soul Transformation →
-    Ascendant. Cultivation grants XP and spirit; a breakthrough spends XP, spirit,
-    and materials for a chance to ascend. The roll is deterministic — it depends on
-    the block height, your address, and your attempt count — so timing is part of
-    the game. It is <em>not</em> secure randomness, by design.</p>
-
-    <h3>Six locations</h3>
-    <table>
-      <tr><th>Location</th><th>Yields</th><th>Requires</th><th>Danger</th></tr>
-      <tr><td>Azure River Valley <code>azure-river</code></td><td>Spirit Herb ×2</td><td>Mortal</td><td>Slippery stones; harmless.</td></tr>
-      <tr><td>Forgotten Mountain <code>forgotten-mountain</code></td><td>Spirit Stone ×1</td><td>Body Tempering</td><td>Thin air; falling rocks.</td></tr>
-      <tr><td>Ashen Ruins <code>ashen-ruins</code></td><td>Iron Ore ×2</td><td>Body Tempering</td><td>A regional guardian stalks the halls.</td></tr>
-      <tr><td>Spirit Beast Forest <code>spirit-forest</code></td><td>Beast Core ×1</td><td>Qi Gathering</td><td>Spirit beasts defend their territory.</td></tr>
-      <tr><td>Ancient Sect Library <code>sect-library</code></td><td>Moon Petal ×1</td><td>Qi Gathering</td><td>Cursed tomes whisper at night.</td></tr>
-      <tr><td>Celestial Trial Grounds <code>celestial-trial</code></td><td>Ancient Shard ×1</td><td>Golden Core</td><td>Lightning trials. Only the strong ascend.</td></tr>
-    </table>
-    <p class="muted">After a harvest, the land needs 10 blocks to recover before that
-    location can be harvested again by the same cultivator.</p>
-
-    <h3>Techniques</h3>
-    <p><span class="pill">Ninefold Body Tempering</span>
-    <span class="pill">Silent Mountain Meditation</span>
-    <span class="pill">Void Step</span>
-    <span class="pill">Celestial Flame</span>
-    <span class="pill">Azure Dragon Sword Art — sect-bound</span>
-    <span class="pill">Crimson Oath Guard — sect-bound</span></p>
-    <p class="muted">Sect-bound techniques belong to whichever sects registered
-    them: a sect leader registers an art with
-    <code>RegisterSectTechnique(techID)</code> on the sects realm (and can
-    revoke it with <code>RevokeSectTechnique(techID)</code>); a sect-bound
-    art is learnable only in a sect where it is registered, and learned
-    levels are kept if you leave the sect. There is no fixed sect #1
-    binding — <code>Technique.SectID</code> is legacy and always 0. The
-    character panel above lists the sect-bound arts from the live Render
-    library; Render does not say which sects registered a given art, so
-    the panel reports that honestly instead of claiming an unlock.</p>
-
-    <h3>Recipes &amp; quests</h3>
-    <table>
-      <tr><th>Recipe</th><th>Costs</th><th>Forges</th></tr>
-      <tr><td><code>ember-blade</code></td><td>Iron Ore ×3</td><td>Ember Blade — Weapon, Rare, Power 25</td></tr>
-      <tr><td><code>spirit-ring</code></td><td>Spirit Herb ×2, Spirit Stone ×1</td><td>Ring of Flowing Qi — Ring, Epic, Spirit +30</td></tr>
-      <tr><td><code>mountain-plate</code></td><td>Iron Ore ×2, Beast Core ×1</td><td>Mountain Heart Plate — Armor, Epic, Defense 30</td></tr>
-    </table>
-    <table>
-      <tr><th>Quest</th><th>Requirement</th><th>Reward</th></tr>
-      <tr><td>First Steps <code>first-steps</code></td><td>Hold ≥ 3 Spirit Herbs</td><td>50 XP, 20 spirit, rep +2</td></tr>
-      <tr><td>The Ashen Guardian <code>ashen-guardian</code></td><td>Defeat the guardian with <code>FightGuardian</code> (Qi Gathering+, 30 spirit + 1 Spirit Herb per attempt, 15-block cooldown)</td><td>150 XP, Spirit Stone ×1, rep +10</td></tr>
-      <tr><td>Craftsman's Proof <code>craftsmans-proof</code></td><td>Forge any artifact with your own hands</td><td>200 XP, 50 spirit, rep +15</td></tr>
-      <tr><td>Sect Oath <code>sect-oath</code></td><td>Be a sect member</td><td>80 XP, 10 spirit, rep +5</td></tr>
-    </table>
+    <p id="map-totals" class="totals">The chain has not answered yet.</p>
+    <div class="map-layout">
+      <div>
+        <div class="map-scroll">
+          <div id="map-frame" class="map-frame" role="group" aria-label="World map — six locations"></div>
+        </div>
+        <div id="map-selected" class="map-selected panel" hidden></div>
+      </div>
+      <div>
+        <button type="button" class="char-chip" id="map-character-btn">
+          <img id="char-chip-portrait" src="assets/rc-portrait-mortal.png" alt="" width="48" height="48">
+          <span class="who">
+            <span class="name" id="char-chip-name">No character loaded</span><br>
+            <span class="stage" id="char-chip-stage">Enter an address to load your cultivator.</span>
+          </span>
+        </button>
+        <p class="note">Tap a location on the map to see what grows there, then harvest it from your terminal. The map is the navigation — there is no menu.</p>
+        <p><button type="button" class="btn" id="map-enter" hidden>Enter <span id="map-enter-name"></span></button></p>
+      </div>
+    </div>
+    <details class="advanced">
+      <summary>Advanced — see what the chain said</summary>
+      <pre id="map-advanced-pre">Nothing loaded yet.</pre>
+    </details>
   </section>
 
-  <section id="realms">
-    <h2>Realms &amp; Routes</h2>
-    <table>
-      <tr><th>Realm</th><th>Path</th><th>What lives there</th></tr>
-      <tr><td>World</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world</code></td><td>Locations, harvest, Render aggregator</td></tr>
-      <tr><td>Players</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players</code></td><td>Characters, materials, harvest ledger</td></tr>
-      <tr><td>Cultivation</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation</code></td><td>Cultivate, breakthrough, stage table</td></tr>
-      <tr><td>Artifacts</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/artifacts</code></td><td>Living artifacts + provenance</td></tr>
-      <tr><td>Techniques</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/techniques</code></td><td>Technique library, learned levels</td></tr>
-      <tr><td>Sects</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects</code></td><td>Sects, members, legacy achievements</td></tr>
-      <tr><td>Crafting</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting</code></td><td>Recipes, forge, craft counts</td></tr>
-      <tr><td>Quests</td><td><code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests</code></td><td>Quest completion, rewards</td></tr>
-    </table>
-    <p>Read the world realm in a browser (after deployment):
-      <a href="https://latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world">latest.testnets.gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world</a>.
-      Render routes: <code>/</code>, <code>/player/&lt;address&gt;</code>,
-      <code>/player/&lt;address&gt;/inventory</code>,
-      <code>/player/&lt;address&gt;/techniques</code>,
-      <code>/player/&lt;address&gt;/cultivation</code>,
-      <code>/techniques</code>,
-      <code>/cultivation</code>, <code>/world/locations</code>,
-      <code>/world/quests</code>, <code>/artifacts</code>, <code>/sects</code>,
-      <code>/leaderboard</code>. The character, guardian, and leaderboard
-      panels on this page also query the quests realm
-      (<code>gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests</code> route
-      <code>player/&lt;address&gt;</code>) directly for per-quest and
-      guardian detail the world dashboard only summarises as counts.
-      Per-technique detail comes from the world route
-      <code>/player/&lt;address&gt;/techniques</code> instead — the
-      techniques realm itself is not queried directly (its home page
-      lists the library as a table this page does not parse).</p>
+  <section id="view-location" class="view" aria-label="Location" hidden>
+    <div id="loc-body"></div>
+    <p><button type="button" class="btn secondary" id="loc-back">&larr; Back to the map</button></p>
+    <details class="advanced">
+      <summary>Advanced — see what the chain said</summary>
+      <pre id="loc-advanced-pre">Nothing loaded yet.</pre>
+    </details>
   </section>
 
-  <section id="play">
-    <h2>How to Play — exact gnokey commands</h2>
-    <p class="muted">The commands below follow the RPC + chain-id selected at the
-    top of the page (defaults: local gnodev, chain-id <code>dev</code>). Switch
-    the endpoint to Onyx and they rewrite themselves to chain-id
-    <code>onyx-1</code> and the Onyx RPC. Replace <code>wanderer</code> with
-    your key name and <code>YourName</code> with a 2–24 character name
-    (letters, digits, space, <code>_</code>, <code>-</code>).
-    Starting gas values: <code>--gas-fee 5000ugnot --gas-wanted 5000000</code>.
-    Confirm exact flags with <code>gnokey maketx call --help</code> before sending.
-    This page has no wallet: it never signs or sends a transaction.</p>
-
-    <div class="card">
-      <h3>0 · Key &amp; funds</h3>
-      <div class="cmdrow"><pre class="cmd">gnokey add wanderer</pre><button class="copy-btn">Copy</button></div>
-      <p class="muted">Fund it at the faucet:
-      <a href="https://faucet.gno.land">faucet.gno.land</a> (testnet GNOT; on a
-      local gnodev chain the faucet does not apply — fund from the dev keys instead).</p>
-    </div>
-
-    <div class="card">
-      <h3>1 · Create your character</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="create">gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/players --func CreateCharacter --args "YourName" --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <p class="muted">One character per address. You start as a Mortal with 100 HP,
-      50 spirit, 2 Spirit Herbs and 1 Iron Ore.</p>
-    </div>
-
-    <div class="card">
-      <h3>2 · Harvest</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="harvest">gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/world --func Harvest --args azure-river --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <p class="muted">Azure River is open to Mortals and yields Spirit Herb ×2.
-      Same location again only after 10 blocks.</p>
-    </div>
-
-    <div class="card">
-      <h3>3 · Cultivate &amp; break through</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="cultivate">gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation --func Cultivate --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <div class="cmdrow"><pre class="cmd" data-cmd="breakthrough">gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/cultivation --func Breakthrough --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <p class="muted">Cultivate: +8 XP, +5 spirit (5-block cooldown). First breakthrough
-      needs 50 XP + 20 spirit and always succeeds; later ones cost materials and
-      can fail — a failed attempt still costs spirit, but not XP.</p>
-    </div>
-
-    <div class="card">
-      <h3>4 · Craft</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="craft">gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/crafting --func Craft --args ember-blade --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <p class="muted">Ember Blade needs Iron Ore ×3 (harvest the Ashen Ruins once you
-      reach Body Tempering, or start with 1 and harvest twice). The artifact
-      records who forged it, from what, and where it came from.</p>
-    </div>
-
-    <div class="card">
-      <h3>5 · Quest &amp; sect</h3>
-      <div class="cmdrow"><pre class="cmd" data-cmd="quest">gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/quests --func CompleteQuest --args first-steps --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <div class="cmdrow"><pre class="cmd" data-cmd="sect">gnokey maketx call --pkgpath gno.land/r/g14ywrkae4z3uacryu0w5acwltv3u5uecdejp9g0/sects --func CreateSect --args "Azure Sect" --args "The river remembers." --gas-fee 5000ugnot --gas-wanted 5000000 --chainid dev --remote http://127.0.0.1:26657 wanderer</pre><button class="copy-btn">Copy</button></div>
-      <p class="muted">First Steps completes once you hold ≥ 3 Spirit Herbs (starter 2 +
-      one Azure River harvest). Founding a sect costs 100 XP.</p>
-    </div>
+  <section id="view-character" class="view" aria-label="Character" hidden>
+    <div id="char-body"></div>
+    <p><button type="button" class="btn secondary" id="char-back">&larr; Back to the map</button></p>
+    <details class="advanced">
+      <summary>Advanced — see what the chain said</summary>
+      <pre id="char-advanced-pre">Nothing loaded yet.</pre>
+    </details>
   </section>
-
-  <section id="live">
-    <h2>Live Chain Data — real RPC, nothing simulated</h2>
-    <p class="muted">This panel queries the selected RPC directly
-    (<code>abci_query</code>, <code>vm/qrender</code>) and shows exactly what the
-    chain returns — markdown on success, the chain's error on failure. If your
-    browser blocks the request (CORS), it says so; use the curl command instead.
-    Until RealmCraft is deployed on the selected chain, the chain answers
-    <code>InvalidPkgPathError</code>.</p>
-    <p>Chain status: <span id="chain-status-2">loading…</span></p>
-    <div class="card">
-      <label for="render-path">Render path</label><br>
-      <input type="text" id="render-path" value="" placeholder="(empty = world home)">
-      <button id="query-render">Query Render</button>
-      <button class="ghost" id="query-leaderboard">Leaderboard</button>
-      <pre id="render-output">Press “Query Render” to ask the chain.</pre>
-      <p class="muted">Equivalent curl (for the RPC selected above):</p>
-      <pre id="curl-cmd"></pre>
-    </div>
-    <p class="muted"><strong>Why curl sometimes works when the browser does not:</strong>
-    the Gno RPC does not send cross-origin (CORS) headers, so a page served
-    from another origin (including <code>localhost</code> via
-    <code>python3 -m http.server</code>) can be blocked by the browser while
-    the same request from curl succeeds. That is a browser policy, not a chain
-    failure — the curl command above queries the same endpoint and is the
-    fallback. This page never proxies through a third-party service and never
-    substitutes a canned response.</p>
-  </section>
-
 </main>
+
 <footer>
-  RealmCraft — a Gno.land cultivation RPG. Source:
-  <code>realms/r1-world</code> through <code>realms/r8-quests</code>,
-  <code>p/game_types</code>, <code>p/game_rules</code>.
-  Default chain: local gnodev (<code>http://127.0.0.1:26657</code>, chain-id
-  <code>dev</code>) · Onyx testnet (<code>onyx-1</code>) via the endpoint switcher.
+  <p>RealmCraft — The First Ascendant. All progression lives on-chain in Gno realms; this page only reads Render output and shows you the commands to run. It never signs anything, never moves funds, and never invents a number.</p>
+  <p>Source: <a href="https://github.com/ZyeL13/realmcraft">github.com/ZyeL13/realmcraft</a></p>
 </footer>
+
 <script src="app.js"></script>
 </body>
 </html>
