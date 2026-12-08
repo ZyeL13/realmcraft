@@ -8,10 +8,13 @@ eight small realms plus two pure packages, where the chain owns player
 identity, progression, artifacts, techniques, sects, crafting and quests —
 and where realms call each other through authorized cross-realm calls.
 
-> **Status (30 Nov 2026):** locally tested with gno v1.8.0. Testnet deployment
-> is **BLOCKED** — no gnokey key exists on this machine and there are no
-> faucet funds. See `docs/DEPLOYMENT.md` for the exact blocker and the
-> reproducible deploy commands. Nothing here is claimed as deployed.
+> **Status (7 Dec 2026):** deployed to Onyx testnet (`onyx-1`) on 30 Nov 2026 —
+> 10/10 submission txs `success:true` (heights 1521792–1521801). Onyx's inert
+> submission policy parks new packages until the gpao oracle enables them:
+> 1/10 live (`types`), 9/9 parked, re-submitted 8 times with the same verified
+> code (latest heights 1588363–1588371). See `docs/DEPLOYMENT.md` for the full
+> tx table and `docs/FINAL_REPORT.md` for the current state. Nothing here is
+> claimed as live/playable until gpao enables the parked packages.
 
 ## The world
 
