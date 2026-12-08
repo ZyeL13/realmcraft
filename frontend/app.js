@@ -156,6 +156,35 @@
     out.failedBreakthroughs = m ? parseInt(m[2], 10) : null;
     out.ascendant = /Next stage: none/.test(md);
     m = md.match(/— (\d+)% chance/m); out.nextChance = m ? parseInt(m[1], 10) : null;
+    // Next-breakthrough costs (audit L-02: the old parser extracted only
+    // the chance). Line: "- Next breakthrough: 1000 XP, 150 spirit,
+    // Spirit Stone x2 — 80% chance" (material segment absent when the
+    // stage needs none); Ascendant emits "- Next stage: none — ...".
+    m = md.match(/^- Next breakthrough: (\d+) XP, (\d+) spirit(?:, (.+?) x(\d+))? — (\d+)% chance/m);
+    if (m) {
+      out.nextXp = parseInt(m[1], 10);
+      out.nextSpirit = parseInt(m[2], 10);
+      out.nextMaterial = m[3] || null;
+      out.nextMaterialAmt = m[4] ? parseInt(m[4], 10) : null;
+      out.nextChance = parseInt(m[5], 10);
+    } else {
+      out.nextXp = null; out.nextSpirit = null;
+      out.nextMaterial = null; out.nextMaterialAmt = null;
+    }
+    // Cultivate readiness (UP-09): "- Cultivate: ready now" or
+    // "- Cultivate: ready in N blocks (height H)".
+    if (/^- Cultivate: ready now/m.test(md)) {
+      out.cultivateReady = true; out.cultivateReadyIn = 0; out.cultivateReadyHeight = null;
+    } else {
+      m = md.match(/^- Cultivate: ready in (\d+) blocks \(height (\d+)\)/m);
+      if (m) {
+        out.cultivateReady = false;
+        out.cultivateReadyIn = parseInt(m[1], 10);
+        out.cultivateReadyHeight = parseInt(m[2], 10);
+      } else {
+        out.cultivateReady = null; out.cultivateReadyIn = null; out.cultivateReadyHeight = null;
+      }
+    }
     m = md.match(/^- Artifacts: (\d+) owned \((\d+) equipped\)/m);
     out.artifactsOwned = m ? parseInt(m[1], 10) : null;
     out.equipped = m ? parseInt(m[2], 10) : null;
@@ -322,6 +351,158 @@
       artifacts: a ? parseInt(a[1], 10) : null };
   }
 
+  function parseLocations(md) {
+    // World Render "world/locations" (realms/r1-world/render.gno,
+    // renderLocations): "# The World — Locations", intro line, then per
+    // location "## <Name> (`<id>`)", desc, "- Yields: <Material> x<N>",
+    // "- Requires: <Stage>", "- Danger: <text>". Sections arrive in
+    // rules.locationIDs order. A missing field is null (unknown), never
+    // guessed; a section with no heading id is not a location.
+    var out = { locations: [] };
+    if (!md) return out;
+    md.split(/^## /m).slice(1).forEach(function (sec) {
+      var lines = sec.split("\n");
+      var hm = lines[0].match(/^(.+?) \(`(.+?)`\)\s*$/);
+      if (!hm) return;
+      var loc = { name: hm[1].trim(), id: hm[2], desc: null,
+        yieldName: null, yieldAmt: null, minStage: null, danger: null };
+      lines.slice(1).forEach(function (line) {
+        var ym = line.match(/^- Yields: (.+?) x(\d+)$/);
+        if (ym) { loc.yieldName = ym[1]; loc.yieldAmt = parseInt(ym[2], 10); return; }
+        var rm = line.match(/^- Requires: (.+)$/);
+        if (rm) { loc.minStage = rm[1].trim(); return; }
+        var dm = line.match(/^- Danger: (.+)$/);
+        if (dm) { loc.danger = dm[1].trim(); return; }
+        if (line.trim() !== "" && loc.desc === null) loc.desc = line.trim();
+      });
+      out.locations.push(loc);
+    });
+    return out;
+  }
+
+  function parseQuests(md) {
+    // World Render "world/quests" (realms/r1-world/render.gno,
+    // renderQuests): "# Quests", then per quest "## <Name> (`<id>`)",
+    // desc, "- Requirement: <text>", "- Rewards: <XP> XP, <Spirit>
+    // spirit[, <Material> x<N>], reputation +<N>". The trailing
+    // "## The Ashen Guardian — combat" section is not a quest: it has
+    // no backticked id and no Requirement line, so it is skipped.
+    var out = { quests: [] };
+    if (!md) return out;
+    md.split(/^## /m).slice(1).forEach(function (sec) {
+      var lines = sec.split("\n");
+      var hm = lines[0].match(/^(.+?) \(`(.+?)`\)\s*$/);
+      if (!hm) return;
+      var q = { name: hm[1].trim(), id: hm[2], desc: null, requirement: null,
+        rewardXp: null, rewardSpirit: null, rewardMaterial: null,
+        rewardMaterialAmt: null, rewardReputation: null };
+      lines.slice(1).forEach(function (line) {
+        var rm = line.match(/^- Requirement: (.+)$/);
+        if (rm) { q.requirement = rm[1].trim(); return; }
+        var wm = line.match(/^- Rewards: (\d+) XP, (\d+) spirit(?:, (.+?) x(\d+))?, reputation \+(\d+)$/);
+        if (wm) {
+          q.rewardXp = parseInt(wm[1], 10);
+          q.rewardSpirit = parseInt(wm[2], 10);
+          q.rewardMaterial = wm[3] || null;
+          q.rewardMaterialAmt = wm[4] ? parseInt(wm[4], 10) : null;
+          q.rewardReputation = parseInt(wm[5], 10);
+          return;
+        }
+        if (line.trim() !== "" && q.desc === null) q.desc = line.trim();
+      });
+      if (q.requirement === null) return; // not a quest section
+      out.quests.push(q);
+    });
+    return out;
+  }
+
+  function parseRecipes(md) {
+    // Crafting realm Render "" (realms/r7-crafting/render.gno):
+    // "# RealmCraft — Crafting", "- Artifacts crafted (all
+    // cultivators): N", "## Recipes", then per recipe
+    // "### <Name> (`<id>`)", "- Result: **<Name>** — <Rarity>
+    // <Category> (Power N, Defense N, Spirit Bonus N)",
+    // "- Materials: 3x iron_ore" / "2x spirit_herb + 1x spirit_stone",
+    // "- Material origin: <text>". Materials are recipe IDs
+    // (snake_case) as the emitter prints them.
+    var out = { totalCrafted: null, recipes: [] };
+    if (!md) return out;
+    var tm = md.match(/^- Artifacts crafted \(all cultivators\): (\d+)/m);
+    if (tm) out.totalCrafted = parseInt(tm[1], 10);
+    md.split(/^### /m).slice(1).forEach(function (sec) {
+      var lines = sec.split("\n");
+      var hm = lines[0].match(/^(.+?) \(`(.+?)`\)\s*$/);
+      if (!hm) return;
+      var r = { name: hm[1].trim(), id: hm[2], resultName: null, rarity: null,
+        category: null, power: null, defense: null, spiritBonus: null,
+        materials: [], materialsRaw: null, origin: null };
+      lines.slice(1).forEach(function (line) {
+        var rm = line.match(/^- Result: \*\*(.+?)\*\* — (.+?) (.+?) \(Power (-?\d+), Defense (-?\d+), Spirit Bonus (-?\d+)\)$/);
+        if (rm) {
+          r.resultName = rm[1]; r.rarity = rm[2]; r.category = rm[3];
+          r.power = parseInt(rm[4], 10); r.defense = parseInt(rm[5], 10);
+          r.spiritBonus = parseInt(rm[6], 10);
+          return;
+        }
+        var mm = line.match(/^- Materials: (.+)$/);
+        if (mm) {
+          r.materialsRaw = mm[1].trim();
+          mm[1].split(" + ").forEach(function (part) {
+            var pm = part.match(/^(\d+)x (\S+)$/);
+            if (pm) r.materials.push({ id: pm[2], amt: parseInt(pm[1], 10) });
+          });
+          return;
+        }
+        var om = line.match(/^- Material origin: (.+)$/);
+        if (om) { r.origin = om[1].trim(); return; }
+      });
+      out.recipes.push(r);
+    });
+    return out;
+  }
+
+  function parseCultivation(md) {
+    // World Render "player/<addr>/cultivation" (realms/r1-world/
+    // render.gno, renderCultivation): "# <Name> — Cultivation",
+    // "- Stage: **<Stage>**", "- XP: N", "- Spirit: N/M",
+    // "- Breakthroughs: N (failed: N)", "## Path of stages", then one
+    // line per stage: "> <Name> — next: <XP> XP, <Spirit> spirit[,
+    // <Material> x<N>], <chance>% chance" for the current stage (marked
+    // "> "), "  <Name> — next: ..." for the others; Ascendant has no
+    // "— next:" tail. The footer text about the deterministic roll is
+    // not data and is ignored.
+    var out = { exists: true, name: null, stage: null, xp: null,
+      spirit: null, maxSpirit: null, breakthroughs: null,
+      failedBreakthroughs: null, stages: [] };
+    if (!md) return out;
+    if (/^# Unknown cultivator/m.test(md)) { out.exists = false; return out; }
+    var m;
+    m = md.match(/^# (.+?) — Cultivation$/m); if (m) out.name = m[1].trim();
+    m = md.match(/^- Stage: \*\*(.+?)\*\*/m); if (m) out.stage = m[1];
+    m = md.match(/^- XP: (\d+)/m); if (m) out.xp = parseInt(m[1], 10);
+    m = md.match(/^- Spirit: (\d+)\/(\d+)/m);
+    if (m) { out.spirit = parseInt(m[1], 10); out.maxSpirit = parseInt(m[2], 10); }
+    m = md.match(/^- Breakthroughs: (\d+) \(failed: (\d+)\)/m);
+    if (m) { out.breakthroughs = parseInt(m[1], 10); out.failedBreakthroughs = parseInt(m[2], 10); }
+    md.split("\n").forEach(function (line) {
+      // The emitter's mark is "> " for the current stage and "  " (two
+      // spaces) for the others — the mark already includes its trailing
+      // space, so the regex takes the 2-char mark whole, with no extra
+      // space after it.
+      var sm = line.match(/^(> |  )(.+?)(?: — next: (\d+) XP, (\d+) spirit(?:, (.+?) x(\d+))?, (\d+)% chance)?$/);
+      if (!sm) return;
+      // Only stage rows count: the name must be one of the eight stages.
+      if (STAGES.indexOf(sm[2]) === -1) return;
+      out.stages.push({ stage: sm[2], current: sm[1] === "> ",
+        xpCost: sm[3] ? parseInt(sm[3], 10) : null,
+        spiritCost: sm[4] ? parseInt(sm[4], 10) : null,
+        matName: sm[5] || null,
+        matAmt: sm[6] ? parseInt(sm[6], 10) : null,
+        chance: sm[7] ? parseInt(sm[7], 10) : null });
+    });
+    return out;
+  }
+
   // Error type from a raw abci_query JSON body, e.g. "/vm.InvalidPkgPathError".
   function detectRenderError(d) {
     var resp = d && d.result && d.result.response;
@@ -439,6 +620,10 @@
       parseGuardian: parseGuardian,
       parseLeaderboard: parseLeaderboard,
       parseHomeTotals: parseHomeTotals,
+      parseLocations: parseLocations,
+      parseQuests: parseQuests,
+      parseRecipes: parseRecipes,
+      parseCultivation: parseCultivation,
       detectRenderError: detectRenderError,
       classifyChain: classifyChain,
       buildCommand: buildCommand,
