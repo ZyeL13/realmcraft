@@ -890,6 +890,47 @@ parked afterwards — the fresh submissions replaced the parked
 entries; gpao enablement still pending. The hourly gpao watch
 keeps running.
 
+### Re-submission #9 — fresh-submission retry, no code changes (8 Dec 2026)
+
+User tapped "Merge + resubmit #9" after being told plainly that a
+re-submission does not make the game playable — only gpao
+enablement does, and 8 prior re-submissions all stayed parked.
+No code changes since re-submission #8 — identical code,
+re-submitted fresh to reset gpao's reoffer clock (same rationale
+as re-submission #2 and #8). Safety check passed on the VPS:
+`git diff 3b93720 0bcb970 -- realms/ p/` empty (game code
+unchanged between the deployed tree and the merged branch).
+
+Pre-checks: parked status checked FIRST via `vm/qinertpaths` at
+height 1,706,250: 9/9 parked, `types` live — no package was live.
+Balance 93,470,100ugnot. Simulated first (`-simulate only`, 9/9
+OK), then broadcast (`-simulate test`), same flags as `deploy.sh`
+(`KEY=realmcraft7`, empty password via `-insecure-password-stdin`,
+`GAS_WANTED=100000000`). Script `.redteam/runs/resubmit9.sh`;
+broadcast log `/root/resubmit9-broadcast.log`.
+
+| Package | Tx hash | Height | Gas used | Status |
+|---|---|---|---|---|
+| rules | `qsQq/EecTA3Hx30dbCOWXbou/S8WAtjA8zJG+zResK8=` | 1706269 | 40,266,961 | PARKED (inert) |
+| players | `MfhrZqM54Gthl3IhMLEYsMyl2UXS/yUv3vE2G0EXd5I=` | 1706270 | 68,929,383 | PARKED (inert) |
+| artifacts | `mt5K35IMibuzkx4rDY6WB31Kf2NzI4da1ETufODDkxg=` | 1706271 | 81,055,318 | PARKED (inert) |
+| cultivation | `gHXaCQt1oa5vc2UF6blxVEQ5LKE1u189n5MjNuNmOSE=` | 1706272 | 35,030,258 | PARKED (inert) |
+| techniques | `L04soetZFMwsg7qO+eUlSCrW/LGu9NvFdMy2SVg3ADM=` | 1706273 | 42,101,408 | PARKED (inert) |
+| sects | `InzLVyiCXk9PXemiWOU5GTsuz7Qb0cBNSeEQEI8d++c=` | 1706274 | 80,910,599 | PARKED (inert) |
+| crafting | `s4oqEPrWxtJnz8Dm61vlvfooRvV+rnpJR57AvX9spWM=` | 1706275 | 39,740,492 | PARKED (inert) |
+| quests | `B0IQ1KNGyGP5OUjIb2OC9GqGf4COixUSqu5g52R+LRQ=` | 1706280 | 65,759,233 | PARKED (inert) |
+| world | `oZT13QKRJcm/s8xxkaUS05op1EX2/IXFOoa1Chm9rB4=` | 1706281 | 65,559,326 | PARKED (inert) |
+
+All 9 txs `success:true`, verified individually via `/tx?hash=`
+(height + `success:true` in the `Log` field + `GasUsed` — all
+match). Heights 1706269–1706281, not fully consecutive (gap
+1706276–1706279 between crafting and quests — other submitters'
+txs in between). Total gas used 519,352,978 (identical to #8).
+Balance 93,470,100 → 92,570,100ugnot (spent 900,000ugnot =
+9 × 100,000 fee). Still 9/9 parked afterwards — the fresh
+submissions replaced the parked entries; gpao enablement still
+pending. The hourly gpao watch keeps running.
+
 ### Re-check activation (do this before claiming anything live)
 
 ```bash
