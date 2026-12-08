@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RealmCraft — The First Ascendant</title>
+<link rel="icon" href="assets/rc-icon-seal.png">
 <style>
   @font-face {
     font-family: "Press Start 2P";
@@ -36,6 +37,7 @@
   }
 
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { background: var(--rc-ink); }
   body {
     margin: 0;
@@ -319,7 +321,7 @@
     padding: 12px;
     margin: 8px 0;
     white-space: pre-wrap;
-    word-break: break-all;
+    overflow-wrap: anywhere;
     border: 1px solid var(--rc-panel-line);
   }
   .cmd .key-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
@@ -386,6 +388,7 @@
   .bar.xp i.on { background: var(--rc-gold); }
   .bar.changed i.on { background: var(--rc-gold-bright); }
   .changed { color: var(--rc-gold-bright); }
+  .changed[data-dir]::after { content: " " attr(data-dir); }
   .numrow { font-size: 14px; color: var(--rc-parchment-dim); margin: 12px 0 0; }
   .mats { display: flex; flex-wrap: wrap; gap: 8px; }
   .mat {

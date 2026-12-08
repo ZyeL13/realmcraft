@@ -1131,11 +1131,14 @@
     var totals = el("map-totals");
     if (state.demo) {
       totals.textContent = "DEMO sample — totals unknown. Sample data only, not the chain.";
-    } else if (state.totals) {
-      totals.textContent = state.totals.players + " cultivators · " +
-        state.totals.questsDone + " quests completed · " +
-        state.totals.artifactsCrafted + " artifacts forged · " +
-        state.totals.sects + " sects";
+    } else if (state.totals && (state.totals.players != null || state.totals.artifacts != null)) {
+      // The home route reports exactly two totals (renderHome): characters
+      // registered and artifacts forged. There is no quests-completed or
+      // sects total on this route, so none is claimed.
+      var parts = [];
+      if (state.totals.players != null) parts.push(state.totals.players + " cultivators");
+      if (state.totals.artifacts != null) parts.push(state.totals.artifacts + " artifacts forged");
+      totals.textContent = parts.join(" · ");
     } else {
       totals.textContent = "Totals unknown — the chain has not answered yet.";
     }
@@ -1225,7 +1228,7 @@
       var inv = state.player && state.player.inv;
       var n = inv && inv.materials ? (inv.materials[matId] || 0) : 0;
       if (state.demo) n = (DEMO.inv.materials[matId] || 0);
-      held = "<p class='fact'>You hold <span class='num'>" + n + " × " + esc(loc.yieldName) + "</span>.</p>";
+      held = "<p class='fact'>You hold <span class='num' data-field='mat-" + matId + "'>" + n + " × " + esc(loc.yieldName) + "</span>.</p>";
     }
     var inert = state.demo;
     var cmd = harvestCommand(loc.id);
@@ -1327,10 +1330,18 @@
 
   function applyChanged(changed) {
     if (state.highlightTimer) { clearTimeout(state.highlightTimer); state.highlightTimer = null; }
-    document.querySelectorAll(".changed").forEach(function (n) { n.classList.remove("changed"); });
+    document.querySelectorAll(".changed").forEach(function (n) {
+      n.classList.remove("changed");
+      n.removeAttribute("data-dir");
+    });
     changed.forEach(function (c) {
       document.querySelectorAll("[data-field='" + c.field + "']").forEach(function (n) {
         n.classList.add("changed");
+        // Direction arrow on the value itself (bars show it through
+        // their gold-bright segments instead).
+        if (!n.classList.contains("bar")) {
+          n.setAttribute("data-dir", c.to > c.from ? "▲" : "▼");
+        }
       });
     });
     if (changed.length > 0) {
@@ -1391,7 +1402,11 @@
           st.innerHTML = "<span class='nothing-line'>Nothing changed — the chain reports the same state.</span>";
         } else {
           st.innerHTML = "<span class='changed-line'>Changed: " + changed.map(function (c) {
-            return esc(c.field.replace(/^mat-/, "")) + " " + c.from + " → " + c.to;
+            var name = c.field.indexOf("mat-") === 0
+              ? (MAT_ID_TO_NAME[c.field.slice(4)] || c.field.slice(4))
+              : c.field;
+            var arrow = c.to > c.from ? " ▲" : (c.to < c.from ? " ▼" : "");
+            return esc(name) + " " + c.from + " → " + c.to + arrow;
           }).join(", ") + ".</span>";
         }
       }
@@ -1429,6 +1444,10 @@
     return id;
   }
 
+  // Spec 01 §3 verbatim one-liner for the Cultivate unknown state
+  // (deriveProgress carries no `why` for this item, only a note).
+  var CULTIVATE_WHY = "Render cannot split cultivate XP from quest XP, so this cannot be confirmed from the chain.";
+
   function checkListHTML(items, keys) {
     var h = "<ul class='check'>";
     keys.forEach(function (key) {
@@ -1437,9 +1456,15 @@
       var mark = it.state === "done" ? "✓" : it.state === "todo" ? "○" : "?";
       var cls = it.state === "done" ? "st-done" : it.state === "todo" ? "st-todo" : "st-unk";
       var note = it.note || "";
-      // Live names for the quest note (deriveProgress only knows ids).
-      if (key === "quest" && note.indexOf("Completed: ") === 0) {
-        note = "Completed: " + note.slice("Completed: ".length).replace(/\.$/, "").split(", ").map(questName).join(", ") + ".";
+      var why = it.why || "";
+      if (key === "cultivated" && it.state === "unknown") why = CULTIVATE_WHY;
+      // Live names for the quest note (deriveProgress only knows ids:
+      // "<n> completed: first-steps, craftsmans-proof.").
+      if (key === "quest") {
+        var qm = note.match(/^(\d+) completed: (.*)\.$/);
+        if (qm) {
+          note = qm[1] + " completed: " + qm[2].split(", ").map(questName).join(", ") + ".";
+        }
       }
       // Live recipe for the craft note (deriveProgress hardcodes Ember Blade).
       if (key === "crafted" && note.indexOf("No artifacts owned yet.") === 0) {
@@ -1453,8 +1478,8 @@
         }
       }
       h += "<li><span class='" + cls + "'>" + mark + "</span> " + esc(it.label);
-      if (it.state === "unknown" && it.why) {
-        h += "<span class='why'>" + esc(it.why) + "</span>";
+      if (it.state === "unknown" && why) {
+        h += "<span class='why'>" + esc(why) + "</span>";
       } else if (note) {
         h += "<span class='note'>" + esc(note) + "</span>";
       }
@@ -1470,11 +1495,13 @@
     var addrVal = state.playerAddr || saved || "";
     var form =
       "<div class='addr-form'>" +
-      "<input type='text' id='char-addr-input' placeholder='g1…' value='" + esc(addrVal) + "' aria-label='Cultivator address'>" +
-      "<button type='button' class='btn' data-action='load-character'>Load character</button>" +
-      (saved ? "<button type='button' class='btn small secondary' data-action='forget-address'>Forget this address</button>" : "") +
+      "<input type='text' id='char-addr-input' placeholder='g1…' value='" + esc(addrVal) + "' aria-label='Cultivator address'" + (state.demo ? " disabled" : "") + ">" +
+      "<button type='button' class='btn' data-action='load-character'" + (state.demo ? " disabled" : "") + ">Load character</button>" +
+      (saved ? "<button type='button' class='btn small secondary' data-action='forget-address'" + (state.demo ? " disabled" : "") + ">Forget this address</button>" : "") +
       "</div>" +
-      "<p class='addr-note' id='char-addr-note'>Your address is remembered in this browser only, so the page can load your cultivator next time. It is never sent anywhere except the chain's own Render queries.</p>";
+      (state.demo
+        ? "<p class='addr-note'>Address loading is inert in DEMO mode — the fixture character is shown.</p>"
+        : "<p class='addr-note' id='char-addr-note'>Your address is remembered in this browser only, so the page can load your cultivator next time. It is never sent anywhere except the chain's own Render queries.</p>");
     var p = state.player;
     if (!p || !p.dash || !p.dash.exists) {
       var noChar = "";
@@ -1571,13 +1598,17 @@
     var checkHtml = "<section class='panel' aria-label='Checklist'><h2>First steps</h2>" +
       checkListHTML(items, ["created", "harvested", "cultivated", "breakthrough", "technique", "crafted", "quest", "sect"]) + "</section>";
     var journeyHtml = "<section class='panel' aria-label='Journey'><h2>The path so far</h2><ul class='check'>";
-    JOURNEY.forEach(function (j, i) {
+    JOURNEY.forEach(function (j) {
       var it = items[j[0]];
       if (!it) return;
       var mark = it.state === "done" ? "✓" : it.state === "todo" ? "○" : "?";
       var cls = it.state === "done" ? "st-done" : it.state === "todo" ? "st-todo" : "st-unk";
-      journeyHtml += "<li><span class='" + cls + "'>" + mark + "</span> " + (i + 1) + " · " + esc(j[1]);
-      if (it.state === "unknown" && it.why) journeyHtml += "<span class='why'>" + esc(it.why) + "</span>";
+      // JOURNEY labels already carry their step number ("1 · Create your
+      // character") — do not prefix another one.
+      journeyHtml += "<li><span class='" + cls + "'>" + mark + "</span> " + esc(j[1]);
+      var jwhy = it.why || "";
+      if (j[0] === "cultivated" && it.state === "unknown") jwhy = CULTIVATE_WHY;
+      if (it.state === "unknown" && jwhy) journeyHtml += "<span class='why'>" + esc(jwhy) + "</span>";
       journeyHtml += "</li>";
     });
     journeyHtml += "</ul></section>";
@@ -1758,21 +1789,26 @@
       }
       return;
     }
-    var id = e.target && e.target.id;
-    if (id === "map-enter") {
-      if (state.selectedLoc) { renderLocation(); showView("location"); }
-    } else if (id === "map-character-btn") {
-      renderCharacter();
-      showView("character");
-    } else if (id === "loc-back" || id === "char-back") {
-      showView("map");
-    } else if (id === "ep-local") {
-      setEndpoint(PRESETS.local.rpc);
-    } else if (id === "ep-onyx") {
-      setEndpoint(PRESETS.onyx.rpc);
-    } else if (id === "ep-apply") {
-      var custom = el("ep-custom");
-      if (custom && custom.value) setEndpoint(custom.value);
+    // Id-based buttons: use closest() — clicks land on the inner img/span,
+    // whose own id is different (or empty).
+    var btn = e.target.closest("#map-enter, #map-character-btn, #loc-back, #char-back, #ep-local, #ep-onyx, #ep-apply");
+    if (btn) {
+      var id = btn.id;
+      if (id === "map-enter") {
+        if (state.selectedLoc) { renderLocation(); showView("location"); }
+      } else if (id === "map-character-btn") {
+        renderCharacter();
+        showView("character");
+      } else if (id === "loc-back" || id === "char-back") {
+        showView("map");
+      } else if (id === "ep-local") {
+        setEndpoint(PRESETS.local.rpc);
+      } else if (id === "ep-onyx") {
+        setEndpoint(PRESETS.onyx.rpc);
+      } else if (id === "ep-apply") {
+        var custom = el("ep-custom");
+        if (custom && custom.value) setEndpoint(custom.value);
+      }
     }
   });
 
@@ -1815,6 +1851,10 @@
       renderMap();
       renderCharacter();
       showView("map");
+      // Endpoint switcher + status line also reflect the URL in DEMO mode
+      // (setEndpoint's demo path only syncs the switcher, never fetches).
+      setEndpoint(rpcFromUrl() || PRESETS.local.rpc, false);
+      loadStatus();
       return;
     }
     var rpc = rpcFromUrl() || PRESETS.local.rpc;
